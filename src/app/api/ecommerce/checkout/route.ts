@@ -421,8 +421,11 @@ export async function POST(req: NextRequest) {
           const u = await prisma.qRUser.findUnique({ where: { id: qrUserId }, select: { savedAddresses: true } });
           if (u) {
             const addr = deliveryAddress.trim();
-            const prev = (Array.isArray(u.savedAddresses) ? (u.savedAddresses as { address: string; lat?: number | null; lng?: number | null }[]) : []).filter((a) => a?.address && a.address !== addr);
-            const next = [{ address: addr, lat: Number.isFinite(Number(deliveryLat)) ? Number(deliveryLat) : null, lng: Number.isFinite(Number(deliveryLng)) ? Number(deliveryLng) : null }, ...prev].slice(0, 5);
+            const todas = Array.isArray(u.savedAddresses) ? (u.savedAddresses as { address: string; lat?: number | null; lng?: number | null; label?: string | null }[]) : [];
+            // Si ya estaba guardada conserva su nombre (Casa, Trabajo… que el cliente le puso en Mi cuenta).
+            const label = todas.find((a) => a?.address === addr)?.label ?? null;
+            const prev = todas.filter((a) => a?.address && a.address !== addr);
+            const next = [{ address: addr, lat: Number.isFinite(Number(deliveryLat)) ? Number(deliveryLat) : null, lng: Number.isFinite(Number(deliveryLng)) ? Number(deliveryLng) : null, label }, ...prev].slice(0, 8);
             await prisma.qRUser.update({ where: { id: qrUserId }, data: { savedAddresses: next as unknown as object } });
           }
         } catch { /* best-effort */ }

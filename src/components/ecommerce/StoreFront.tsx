@@ -3,6 +3,8 @@ import { useState, useMemo, useRef, useCallback, useEffect } from "react";
 import { capturePendingCouponFromUrl } from "@/lib/ecommerce/pendingCoupon";
 import { Toaster, toast } from "sonner";
 import { ShoppingCart, Search, Plus, Minus, X, MapPin, Store, ChevronDown, ChevronLeft, ChevronRight, Pencil, Menu as MenuIcon, Heart, Home, User, MessageCircle, Clock, Motorbike, Lock, UtensilsCrossed } from "lucide-react";
+import BienvenidaCliente from "./BienvenidaCliente";
+import { misDirecciones, separarDireccion, type DireccionCliente } from "@/lib/ecommerce/cuentaCliente";
 import CustomerMenu, { type CustomerMenuView } from "./CustomerMenu";
 import StoreBottomNav from "./StoreBottomNav";
 import StoreFooter from "./StoreFooter";
@@ -602,6 +604,8 @@ export default function StoreFront({ tenant, categories, products, basePath, bra
         <div className="flex gap-6 items-start">
           {/* Columna productos */}
           <div className="flex-1 min-w-0 flex flex-col gap-8">
+            {/* Cliente con sesión: saludo + «Repetir» su último pedido (solo consulta si inició sesión). */}
+            {!search.trim() && <BienvenidaCliente restaurantId={tenant.id} products={products} color={primaryColor} onAgregado={() => setCartDrawerOpen(true)} />}
             {categories.map((cat) => {
               const catProducts = byCategory.get(cat.id) ?? [];
               if (!catProducts.length) return null;
@@ -1122,6 +1126,39 @@ export function DeliveryModal({ tenant, primaryColor, onClose, siblings, variant
     return () => { document.body.style.overflow = prev; };
   }, []);
 
+  // Direcciones guardadas del cliente con sesión (Casa, Trabajo…): se eligen con un toque. Sin sesión no se consulta
+  // nada. Elegir una solo rellena los campos: el costo y la cobertura se calculan igual que si la escribiera.
+  const [guardadas, setGuardadas] = useState<DireccionCliente[]>([]);
+  const [elegida, setElegida] = useState<string | null>(null);
+  useEffect(() => {
+    if (!tenant.deliveryEnabled) return;
+    let vivo = true;
+    misDirecciones(tenant.id).then((d) => { if (vivo) setGuardadas(d.slice(0, 4)); });
+    return () => { vivo = false; };
+  }, [tenant.id, tenant.deliveryEnabled]);
+
+  function usarGuardada(g: DireccionCliente) {
+    const { calle, detalle } = separarDireccion(g.address);
+    setElegida(g.address);
+    setDetails(detalle);
+    if (mapMode) {
+      if (inputRef.current) inputRef.current.value = calle;
+      if (g.lat == null || g.lng == null) { setDest(null); setFeeResult(null); inputRef.current?.focus(); return; }
+      const d = { lat: g.lat, lng: g.lng, address: calle, hasNumber: /\d/.test(calle) };
+      setDest(d);
+      computeFeeFor(d);
+      return;
+    }
+    // Comunas: «Calle 123, Ñuñoa, Santiago…» → busca la comuna entre las partes y deja la calle en «Dirección».
+    const norm = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+    const partes = calle.split(",").map((x) => x.trim());
+    for (let i = 1; i < partes.length; i++) {
+      const z = zones.find((zz) => norm(zz.name) === norm(partes[i]));
+      if (z) { setZoneId(z.id); setAddress(partes.slice(0, i).join(", ")); return; }
+    }
+    setAddress(partes[0] || calle);
+  }
+
   // Usa la ubicación del dispositivo para pre-rellenar la dirección vía reverse geocoding.
   const handleGeolocate = useCallback(async () => {
     if (!tenant.googleMapsKey || !navigator.geolocation) return;
@@ -1242,6 +1279,30 @@ export function DeliveryModal({ tenant, primaryColor, onClose, siblings, variant
         </div>
 
         <div className="px-4 pb-4 flex flex-col gap-3">
+          {tab === "delivery" && !noZones && guardadas.length > 0 && (
+            <div className="flex flex-col gap-1.5">
+              <span className="text-xs font-bold text-gray-500 uppercase tracking-wide">Tus direcciones</span>
+              {guardadas.map((g) => {
+                const { calle, detalle } = separarDireccion(g.address);
+                const corta = calle.split(",").slice(0, 2).join(",");
+                const on = elegida === g.address;
+                const esCasa = /casa|hogar|depto/i.test(g.label || "");
+                return (
+                  <button key={g.address} type="button" onClick={() => usarGuardada(g)}
+                    className={`qc-dm-tab${on ? " on" : ""} w-full flex items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition ${on ? "" : "border-gray-200 bg-white hover:bg-gray-50"}`}
+                    style={on ? { borderColor: primaryColor, background: `${primaryColor}12` } : {}}>
+                    <span className="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style={{ background: `${primaryColor}1A`, color: primaryColor }}>
+                      {esCasa ? <Home className="w-4 h-4" /> : <MapPin className="w-4 h-4" />}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-bold text-gray-800 truncate">{g.label || corta}</span>
+                      <span className="block text-xs text-gray-500 truncate">{g.label ? corta : ""}{g.label && detalle ? " · " : ""}{detalle ? `Dpto/casa ${detalle}` : ""}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
           {tab === "pickup" ? (
             (() => {
               // Todas las sucursales pickup-enabled: la actual + las siblings (misma marca)

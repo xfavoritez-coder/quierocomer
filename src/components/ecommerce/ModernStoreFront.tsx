@@ -3,7 +3,8 @@ import { useState, useMemo, useRef, useCallback, useEffect } from "react";
 import { capturePendingCouponFromUrl } from "@/lib/ecommerce/pendingCoupon";
 import { Toaster, toast } from "sonner";
 import { ShoppingCart, Search, Plus, Minus, X, MapPin, Store, ChevronDown, ChevronLeft, ChevronRight, Pencil, Menu as MenuIcon, Heart, User, Clock, Motorbike, Lock, UtensilsCrossed, Phone, MessageCircle } from "lucide-react";
-import CustomerMenu, { type CustomerMenuView } from "./CustomerMenu";
+import BienvenidaCliente from "./BienvenidaCliente";
+import CustomerMenu, { BeneficiosLogin, type CustomerMenuView } from "./CustomerMenu";
 import type { StoreTenant, StoreCategory, StoreProduct, BrandBranch } from "@/lib/ecommerce/storefront-data";
 import { useCartStore } from "@/lib/ecommerce/cart-store";
 import { clp, slugify } from "@/lib/ecommerce/format";
@@ -961,6 +962,8 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
 
       {/* ── Main content ────── */}
       <div className="max-w-5xl mx-auto px-4 pt-4 pb-6">
+        {/* Cliente con sesión: saludo + «Repetir» su último pedido (solo consulta si inició sesión). */}
+        {!search.trim() && <BienvenidaCliente restaurantId={tenant.id} products={products} color={primaryColor} className="mb-6" onAgregado={() => setCartDrawerOpen(true)} />}
         <div className="flex flex-col gap-8">
           {categories.map((cat) => {
             const catProducts = byCategory.get(cat.id) ?? [];
@@ -1499,7 +1502,7 @@ function ModernLoginModal({ tenant, primaryColor, onClose, onLogged }: {
           </div>
           <h2 className="text-xl font-bold text-gray-900">{step === "email" ? "Inicia sesión" : "Verifica tu correo"}</h2>
           <p className="text-[13px] text-gray-400 mt-1">
-            {step === "email" ? "Ingresa tu correo para acceder a tu cuenta" : `Enviamos un código de 6 dígitos a ${email}`}
+            {step === "email" ? "Solo tu correo, sin contraseñas" : `Enviamos un código de 6 dígitos a ${email}`}
           </p>
         </div>
 
@@ -1507,11 +1510,12 @@ function ModernLoginModal({ tenant, primaryColor, onClose, onLogged }: {
         <div className="px-8 py-6 flex flex-col gap-3">
           {step === "email" ? (
             <>
+              <BeneficiosLogin color={primaryColor} className="mb-2" />
               <input
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter") send(); }}
-                inputMode="email" type="email" style={inputStyle} autoFocus
+                inputMode="email" type="email" autoComplete="email" style={inputStyle} autoFocus
                 placeholder="tu@email.com"
                 className="w-full rounded-xl border border-gray-200 px-4 py-3 outline-none focus:border-gray-400 text-gray-800 placeholder-gray-400 transition"
               />
@@ -1530,7 +1534,7 @@ function ModernLoginModal({ tenant, primaryColor, onClose, onLogged }: {
                 value={code}
                 onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
                 onKeyDown={(e) => { if (e.key === "Enter") verify(); }}
-                inputMode="numeric" autoFocus style={inputStyle}
+                inputMode="numeric" autoComplete="one-time-code" autoFocus style={inputStyle}
                 placeholder="000000"
                 className="w-full rounded-xl border border-gray-200 px-4 py-3 text-center tracking-[0.4em] text-lg font-bold outline-none focus:border-gray-400 text-gray-800 transition"
               />

@@ -8,13 +8,16 @@
 //  DeliveryModal, CustomerMenu) tematizados en oscuro por ImpactSkin.
 // ═══════════════════════════════════════════════════════════
 import { useState, useMemo, useEffect, useRef, useCallback } from "react";
-import { ShoppingCart, Search, X, Menu as MenuIcon, Plus, MapPin, ChevronRight, ChevronLeft, Lock, UtensilsCrossed } from "lucide-react";
+import { ShoppingCart, Search, X, Menu as MenuIcon, Plus, MapPin, ChevronRight, ChevronLeft, Lock, UtensilsCrossed, User, Heart } from "lucide-react";
+import { toast } from "sonner";
+import { conSesion } from "@/lib/ecommerce/cuentaCliente";
 import type { StoreTenant, StoreCategory, StoreProduct, BrandBranch } from "@/lib/ecommerce/storefront-data";
 import { useCartStore } from "@/lib/ecommerce/cart-store";
 import { clp, slugify } from "@/lib/ecommerce/format";
 import { useFavicon } from "@/lib/ecommerce/useFavicon";
 import ProductModal from "./ProductModal";
-import CustomerMenu from "./CustomerMenu";
+import CustomerMenu, { type CustomerMenuView } from "./CustomerMenu";
+import BienvenidaCliente from "./BienvenidaCliente";
 import StoreStyles from "./StoreStyles";
 import ImpactSkin from "./ImpactSkin";
 import { DeliveryModal } from "./StoreFront";
@@ -48,6 +51,41 @@ export default function ImpactStoreFront({ tenant, categories, products, basePat
   const [deliveryModalOpen, setDeliveryModalOpen] = useState(false);
   const [cartDrawerOpen, setCartDrawerOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  // Cuenta y favoritos (como en Modern): el botón de la persona abre «Mi cuenta»; el corazón guarda el plato.
+  // Sin sesión no se consulta nada; tocar el corazón abre el inicio de sesión y guarda el plato al entrar.
+  const [menuView, setMenuView] = useState<CustomerMenuView>("root");
+  const [menuLogin, setMenuLogin] = useState(false);
+  const [favIds, setFavIds] = useState<Set<string>>(new Set());
+  const [logueado, setLogueado] = useState(false);
+  const favPendiente = useRef<string | null>(null);
+  const cargarFavs = useCallback(async () => {
+    const ok = conSesion();
+    setLogueado(ok);
+    if (!ok || !tenant.favoritesEnabled) return;
+    const pend = favPendiente.current;
+    if (pend) {
+      favPendiente.current = null;
+      await fetch("/api/qr/favorites", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dishId: pend, restaurantId: tenant.id }) }).catch(() => {});
+    }
+    const f = await fetch("/api/qr/favorites").then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    if (Array.isArray(f?.dishIds)) setFavIds(new Set(f.dishIds));
+  }, [tenant.favoritesEnabled, tenant.id]);
+  useEffect(() => { cargarFavs(); }, [cargarFavs]);
+  const abrirCuenta = (vista: CustomerMenuView = "root", login = false) => { setMenuView(vista); setMenuLogin(login); setMenuOpen(true); };
+  const tocarFav = useCallback((dishId: string) => {
+    if (!conSesion()) {
+      favPendiente.current = dishId;
+      setMenuView("root"); setMenuLogin(true); setMenuOpen(true);
+      toast("Inicia sesión para guardar tus favoritos");
+      return;
+    }
+    setFavIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(dishId)) { next.delete(dishId); fetch(`/api/qr/favorites?dishId=${encodeURIComponent(dishId)}`, { method: "DELETE" }).catch(() => {}); }
+      else { next.add(dishId); fetch("/api/qr/favorites", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dishId, restaurantId: tenant.id }) }).catch(() => {}); }
+      return next;
+    });
+  }, [tenant.id]);
   const [activeCat, setActiveCat] = useState<string>("");
   const [search, setSearch] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
@@ -300,11 +338,15 @@ export default function ImpactStoreFront({ tenant, categories, products, basePat
       {/* ── Header glass ── */}
       <div style={{ position: "sticky", top: 0, zIndex: 40, background: "rgba(16,16,16,0.45)", backdropFilter: "blur(22px) saturate(180%)", WebkitBackdropFilter: "blur(22px) saturate(180%)"}}>
         <div ref={headerRef} className="imp-menu-grid" style={{ display: "flex", alignItems: "center", gap: 10, padding: "calc(10px + env(safe-area-inset-top)) 16px 10px" }}>
-          <button onClick={() => setMenuOpen(true)} aria-label="Menú" style={glassBtn}><MenuIcon size={18} color="#eaeaea" /></button>
+          <button onClick={() => abrirCuenta()} aria-label="Menú" style={glassBtn}><MenuIcon size={18} color="#eaeaea" /></button>
           {tenant.logoUrl
             ? <img src={tenant.logoUrl} alt={tenant.name} style={{ width: 36, height: 36, borderRadius: 10, objectFit: "cover" }} />
             : <div style={{ width: 36, height: 36, borderRadius: 10, background: accent, display: "grid", placeItems: "center", fontWeight: 800, color: "#0e0e0e" }}>{tenant.name.charAt(0).toUpperCase()}</div>}
           <span style={{ flex: 1, minWidth: 0, fontFamily: FD, fontWeight: 700, fontSize: 19, color: "#fff", letterSpacing: "-0.3px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{tenant.name}</span>
+          <button onClick={() => abrirCuenta("root", !logueado)} aria-label={logueado ? "Mi cuenta" : "Iniciar sesión"} style={{ ...glassBtn, position: "relative" }}>
+            <User size={18} color="#eaeaea" />
+            {logueado && <span style={{ position: "absolute", top: 2, right: 2, width: 9, height: 9, borderRadius: 999, background: accent, border: "2px solid #151515" }} />}
+          </button>
           <button onClick={openCart} aria-label="Carrito" style={{
             position: "relative", width: 40, height: 40, borderRadius: "50%", display: "grid", placeItems: "center", cursor: "pointer", flexShrink: 0,
             background: mounted && itemCount > 0 ? `color-mix(in srgb, ${accent} 55%, rgba(255,255,255,0.10))` : "rgba(255,255,255,0.12)",
@@ -414,16 +456,20 @@ export default function ImpactStoreFront({ tenant, categories, products, basePat
             <div style={{ marginBottom: 10, display: "flex", justifyContent: "center" }}><Search size={34} strokeWidth={1.5} style={{ opacity: 0.4 }} /></div>
             <p style={{ fontSize: "0.95rem" }}>No encontramos productos{q ? ` para “${search}”` : ""}</p>
           </div>
-        ) : grouped.map((g) => (
+        ) : <>
+          {/* Cliente con sesión: saludo + «Repetir» su último pedido (solo consulta si inició sesión). */}
+          {!q && <BienvenidaCliente restaurantId={tenant.id} products={products} color={accent} tema="oscuro" className="mt-3" onAgregado={openCart} />}
+          {grouped.map((g) => (
           <div key={g.cat.id} id={`impact-cat-${g.cat.id}`} style={{ marginBottom: 18, scrollMarginTop: headerH + 60 }}>
             <h3 style={{ fontFamily: DISPLAY, fontSize: 22, color: "rgba(255,255,255,0.6)", margin: "30px 0 14px", letterSpacing: "0.6px", lineHeight: 0.9 }}>{g.cat.name}</h3>
             <div className="imp-plato-grid">
               {g.items.map((p) => (
-                <ImpactCard key={p.id} product={p} accent={accent} onClick={() => openProduct(p)} onAdd={(e) => { e.stopPropagation(); directAdd(p); }} />
+                <ImpactCard key={p.id} product={p} accent={accent} onClick={() => openProduct(p)} onAdd={(e) => { e.stopPropagation(); directAdd(p); }} fav={tenant.favoritesEnabled ? favIds.has(p.id) : undefined} onFav={() => tocarFav(p.id)} />
               ))}
             </div>
           </div>
         ))}
+        </>}
       </div>
 
       {/* ── Barra de carrito glass ── */}
@@ -457,7 +503,7 @@ export default function ImpactStoreFront({ tenant, categories, products, basePat
       }} />}
       <CartDrawer open={cartDrawerOpen} onClose={() => setCartDrawerOpen(false)} tenant={tenant} primaryColor={accent} onOpenDeliveryModal={() => { setCartDrawerOpen(false); setDeliveryModalOpen(true); }} mobileOnly={false} basePath={storeBase} products={products} categories={categories} onOpenProduct={(p) => { setCartDrawerOpen(false); setTimeout(() => setSelectedProduct(p), 150); }} />
       {deliveryModalOpen && <DeliveryModal tenant={tenant} primaryColor={accent} onClose={() => setDeliveryModalOpen(false)} siblings={siblings} />}
-      {menuOpen && <CustomerMenu tenant={tenant} primaryColor={accent} onClose={() => setMenuOpen(false)} side="left" products={products} />}
+      {menuOpen && <CustomerMenu tenant={tenant} primaryColor={accent} onClose={() => { setMenuOpen(false); cargarFavs(); }} side="left" products={products} initialView={menuView} initialLoginExpanded={menuLogin} />}
     </div>
   );
 }
@@ -585,8 +631,10 @@ function CategoriesSection({ grouped, accent, activeId, onTap }: {
 }
 
 // ── Card glass (foto izquierda, texto derecha) ──
-function ImpactCard({ product, accent, onClick, onAdd }: {
+function ImpactCard({ product, accent, onClick, onAdd, fav, onFav }: {
   product: StoreProduct; accent: string; onClick: () => void; onAdd: (e: React.MouseEvent) => void;
+  /** undefined = la tienda no usa favoritos (no se muestra el corazón) */
+  fav?: boolean; onFav?: () => void;
 }) {
   const soldOut = product.is_sold_out;
   const discountPct = product.original_price && product.original_price > product.price ? Math.round(((product.original_price - product.price) / product.original_price) * 100) : 0;
@@ -638,6 +686,13 @@ function ImpactCard({ product, accent, onClick, onAdd }: {
           </>)}
         </div>
       </div>
+      {fav !== undefined && (
+        <span role="button" aria-label={fav ? "Quitar de favoritos" : "Agregar a favoritos"} onClick={(e) => { e.stopPropagation(); onFav?.(); }} style={{
+          position: "absolute", top: 6, right: 8, width: 34, height: 34, display: "flex", alignItems: "center", justifyContent: "center",
+        }}>
+          <Heart size={18} strokeWidth={2} color={fav ? accent : "rgba(255,255,255,0.55)"} fill={fav ? accent : "none"} />
+        </span>
+      )}
       {!soldOut && (
         <span role="button" onClick={hasOpts ? undefined : onAdd} style={{
           position: "absolute", bottom: 6, right: 8, width: 34, height: 34,

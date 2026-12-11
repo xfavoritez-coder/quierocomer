@@ -1,0 +1,80 @@
+"use client";
+// Saludo del cliente con sesión, arriba de la carta (dueño, dic 2026): «Hola, Juan 👋» y su último pedido con
+// «Repetir» (vuelve a poner esos productos en el carrito con los precios de hoy). Va en los 3 diseños (Modern,
+// Impact y Classic). Solo consulta si hay sesión (cookie qr_user_id) y después de mostrar la carta; se puede cerrar
+// y no vuelve a salir en esa visita.
+import { useEffect, useMemo, useState } from "react";
+import { RotateCcw, X } from "lucide-react";
+import { toast } from "sonner";
+import type { StoreProduct } from "@/lib/ecommerce/storefront-data";
+import { useCartStore } from "@/lib/ecommerce/cart-store";
+import { cuentaLite, reordenar, resumenItems, haceCuanto, type CuentaLite } from "@/lib/ecommerce/cuentaCliente";
+
+export default function BienvenidaCliente({ restaurantId, products, color, tema = "claro", onAgregado, className = "" }: {
+  restaurantId: string; products: StoreProduct[]; color: string; tema?: "claro" | "oscuro"; onAgregado?: () => void; className?: string;
+}) {
+  const [c, setC] = useState<CuentaLite | null>(null);
+  const [cerrado, setCerrado] = useState(false);
+  const clave = `qc-bienvenida:${restaurantId}`;
+  const addItem = useCartStore((s) => s.addItem);
+
+  useEffect(() => {
+    try { if (sessionStorage.getItem(clave) === "1") { setCerrado(true); return; } } catch {}
+    let vivo = true;
+    // Después de pintar la carta: no compite con lo primero que ve el cliente.
+    const t = window.setTimeout(() => { cuentaLite(restaurantId).then((d) => { if (vivo && d?.user) setC(d); }); }, 300);
+    return () => { vivo = false; window.clearTimeout(t); };
+  }, [restaurantId, clave]);
+
+  const ultimo = c?.ultimo || null;
+  // Foto del primer producto del pedido que siga en la carta.
+  const foto = useMemo(() => {
+    if (!ultimo) return null;
+    const byId = new Map(products.map((p) => [p.id, p]));
+    for (const it of ultimo.items || []) { const p = it.product_id ? byId.get(it.product_id) : undefined; if (p?.image_url) return p.image_url; }
+    return null;
+  }, [ultimo, products]);
+  // ¿Queda algo de ese pedido que se pueda volver a pedir?
+  const repetible = useMemo(() => {
+    if (!ultimo) return false;
+    const ids = new Set(products.filter((p) => !p.is_sold_out).map((p) => p.id));
+    return (ultimo.items || []).some((it) => it.product_id && ids.has(it.product_id));
+  }, [ultimo, products]);
+
+  if (cerrado || !c?.user) return null;
+  const oscuro = tema === "oscuro";
+  const cerrar = () => { setCerrado(true); try { sessionStorage.setItem(clave, "1"); } catch {} };
+  const repetir = () => {
+    if (!ultimo) return;
+    const r = reordenar(ultimo.items, products, addItem);
+    if (r.agregados) { toast.success(r.omitidos ? `Agregamos tu pedido (${r.omitidos} ya no está${r.omitidos > 1 ? "n" : ""} disponible${r.omitidos > 1 ? "s" : ""})` : "Agregamos tu último pedido al carrito"); onAgregado?.(); }
+    else toast.error("Esos productos ya no están disponibles");
+  };
+
+  return (
+    <div className={`relative rounded-2xl p-3.5 sm:p-4 ${className}`}
+      style={oscuro ? { background: "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.1)", color: "#fff" } : { background: "#fff", border: "1px solid #EEEBE6", boxShadow: "0 1px 2px rgba(0,0,0,.04)" }}>
+      <button onClick={cerrar} aria-label="Cerrar" className="absolute top-2.5 right-2.5 w-7 h-7 rounded-full flex items-center justify-center transition"
+        style={{ color: oscuro ? "rgba(255,255,255,.55)" : "#A8A29E" }}><X className="w-4 h-4" /></button>
+      <p className="text-[17px] font-extrabold leading-tight pr-8" style={{ color: oscuro ? "#fff" : "#292524" }}>
+        {c.user.nombre ? `Hola, ${c.user.nombre} 👋` : "¡Hola de nuevo! 👋"}
+      </p>
+      {ultimo && repetible ? (
+        <div className="mt-3 flex items-center gap-3">
+          {foto
+            ? <img src={foto} alt="" className="w-12 h-12 rounded-xl object-cover shrink-0" loading="lazy" />
+            : <div className="w-12 h-12 rounded-xl flex items-center justify-center shrink-0" style={{ background: `${color}18`, color }}><RotateCcw className="w-5 h-5" /></div>}
+          <div className="min-w-0 flex-1">
+            <p className="text-[13.5px] font-bold" style={{ color: oscuro ? "#fff" : "#292524" }}>¿Lo de siempre?</p>
+            <p className="text-[12.5px] truncate" style={{ color: oscuro ? "rgba(255,255,255,.65)" : "#78716C" }}>{haceCuanto(ultimo.createdAt)} · {resumenItems(ultimo.items)}</p>
+          </div>
+          <button onClick={repetir} className="shrink-0 inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2.5 text-[13px] font-bold text-white whitespace-nowrap active:scale-95 transition" style={{ background: color }}>
+            <RotateCcw className="w-4 h-4" /> Repetir
+          </button>
+        </div>
+      ) : (
+        <p className="mt-1 text-[13px]" style={{ color: oscuro ? "rgba(255,255,255,.65)" : "#78716C" }}>Qué bueno verte por aquí. ¿Qué se te antoja hoy?</p>
+      )}
+    </div>
+  );
+}

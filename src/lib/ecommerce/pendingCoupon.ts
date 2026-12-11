@@ -26,3 +26,11 @@ export function readPendingCoupon(): string | null {
 export function clearPendingCoupon(): void {
   try { localStorage.removeItem(KEY); } catch {}
 }
+
+/** Deja un cupón listo para que el checkout lo aplique solo (Mi cuenta › Mis cupones › «Usar»). */
+export function guardarCuponPendiente(code: string): void {
+  try {
+    const c = code.trim().toUpperCase();
+    if (/^[A-Z0-9_-]{3,40}$/.test(c)) localStorage.setItem(KEY, JSON.stringify({ code: c, ts: Date.now() }));
+  } catch {}
+}

@@ -1,0 +1,109 @@
+import { NextRequest, NextResponse } from "next/server";
+import { cookies } from "next/headers";
+import { prisma } from "@/lib/prisma";
+import { resolveBrandIds } from "@/lib/ecommerce/client-segmentation";
+import { validateRecoveryCoupon } from "@/lib/ecommerce/recoveryCoupon";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+/**
+ * Cuenta del cliente en la tienda online (dueño, dic 2026). Una sola llamada liviana, que la tienda pide DESPUÉS de
+ * mostrar la carta y solo si el cliente inició sesión (cookie qr_user_id).
+ *
+ * GET ?restaurantId=…&dirs=1 → solo direcciones guardadas (modal de delivery).
+ * GET ?restaurantId=…&lite=1 → saludo + último pedido (para «Repetir» arriba de la carta).
+ * GET ?restaurantId=…        → además: cuántos pedidos y favoritos, cupones vigentes, teléfono del último pedido,
+ *                              cumpleaños y direcciones guardadas (con nombre: Casa, Trabajo…).
+ * PATCH { direcciones: [{ address, lat, lng, label }] } → renombrar o borrar direcciones (las nuevas se guardan solas al
+ *                              pedir, con su ubicación validada en el checkout).
+ */
+
+export type Direccion = { address: string; lat?: number | null; lng?: number | null; label?: string | null };
+
+const leerDirecciones = (v: unknown): Direccion[] =>
+  (Array.isArray(v) ? v : [])
+    .filter((a): a is Direccion => !!a && typeof (a as Direccion).address === "string" && !!(a as Direccion).address.trim())
+    .map((a) => ({ address: a.address.trim(), lat: Number.isFinite(Number(a.lat)) && a.lat != null ? Number(a.lat) : null, lng: Number.isFinite(Number(a.lng)) && a.lng != null ? Number(a.lng) : null, label: typeof a.label === "string" && a.label.trim() ? a.label.trim().slice(0, 30) : null }));
+
+async function usuario() {
+  const id = (await cookies()).get("qr_user_id")?.value;
+  if (!id) return null;
+  return prisma.qRUser.findUnique({ where: { id }, select: { id: true, name: true, email: true, birthDate: true, savedAddresses: true, createdAt: true } });
+}
+
+/** Cupones del cliente que hoy valen en esta tienda: recuperación (VUELVE-*) y campañas, sin usar y sin vencer. */
+async function cuponesDe(email: string, restaurantId: string): Promise<{ codigo: string; pct: number; vence: string | null; origen: string }[]> {
+  const marca = await resolveBrandIds(restaurantId).catch(() => [restaurantId]);
+  const desde = new Date(Date.now() - 120 * 864e5);
+  const [rec, camp] = await Promise.all([
+    prisma.recoveryEnrollment.findMany({
+      where: { restaurantId: { in: marca }, customerEmail: { equals: email, mode: "insensitive" }, automation: "recovery_incentive", couponCode: { not: null }, createdAt: { gte: desde } },
+      select: { couponCode: true }, orderBy: { createdAt: "desc" }, take: 5,
+    }).catch(() => []),
+    prisma.$queryRaw<{ cupon: string; cuponVence: Date | null }[]>`
+      SELECT "cupon","cuponVence" FROM "CampanaEnvio"
+      WHERE lower("email") = lower(${email}) AND "cupon" IS NOT NULL AND "estado" = 'enviado' AND "cuponUsado" = false
+        AND ("cuponVence" IS NULL OR "cuponVence" > now()) AND "restaurantId" = ANY(${marca})
+      ORDER BY "createdAt" DESC LIMIT 5`.catch(() => []),
+  ]);
+  const candidatos = [
+    ...rec.map((r) => ({ codigo: r.couponCode as string, vence: null as Date | null, origen: "Te echamos de menos" })),
+    ...camp.map((c) => ({ codigo: c.cupon, vence: c.cuponVence, origen: "Campaña" })),
+  ];
+  const out: { codigo: string; pct: number; vence: string | null; origen: string }[] = [];
+  for (const c of candidatos.slice(0, 6)) {
+    // La misma validación del checkout: si aquí sale, al pagar también vale.
+    const v = await validateRecoveryCoupon(c.codigo, restaurantId).catch(() => null);
+    if (v?.ok) out.push({ codigo: c.codigo, pct: Number(v.coupon.discountValue) || 0, vence: c.vence ? new Date(c.vence).toISOString() : null, origen: c.origen });
+  }
+  return out;
+}
+
+export async function GET(req: NextRequest) {
+  const restaurantId = req.nextUrl.searchParams.get("restaurantId") || "";
+  const lite = req.nextUrl.searchParams.get("lite") === "1";
+  if (!restaurantId) return NextResponse.json({ error: "restaurantId requerido" }, { status: 400 });
+  const u = await usuario();
+  if (!u) return NextResponse.json({ user: null });
+  // ?dirs=1 → solo las direcciones guardadas (el modal de delivery; una sola consulta).
+  if (req.nextUrl.searchParams.get("dirs") === "1") return NextResponse.json({ direcciones: leerDirecciones(u.savedAddresses) }, { headers: { "Cache-Control": "private, no-store" } });
+
+  const donde = { restaurantId, source: "ecommerce", customerEmail: { equals: u.email, mode: "insensitive" as const } };
+  const ultimo = await prisma.onlineOrder.findFirst({
+    where: { ...donde, status: { not: "CANCELLED" } }, orderBy: { createdAt: "desc" },
+    select: { id: true, orderNumber: true, total: true, createdAt: true, orderType: true, items: true, customerPhone: true },
+  });
+  const nombre = (u.name || "").trim().split(/\s+/)[0] || null;
+  const base = { user: { nombre, name: u.name, email: u.email }, ultimo: ultimo ? { id: ultimo.id, orderNumber: ultimo.orderNumber, total: ultimo.total, createdAt: ultimo.createdAt, orderType: ultimo.orderType, items: ultimo.items } : null };
+  if (lite) return NextResponse.json(base, { headers: { "Cache-Control": "private, no-store" } });
+
+  const [pedidos, favoritos, cupones] = await Promise.all([
+    prisma.onlineOrder.count({ where: donde }),
+    prisma.dishFavorite.count({ where: { qrUserId: u.id, restaurantId } }),
+    cuponesDe(u.email, restaurantId),
+  ]);
+  return NextResponse.json({
+    ...base,
+    user: { ...base.user, birthDate: u.birthDate ? u.birthDate.toISOString().slice(0, 10) : null, desde: u.createdAt.toISOString(), telefono: ultimo?.customerPhone || null },
+    pedidos, favoritos, cupones,
+    direcciones: leerDirecciones(u.savedAddresses),
+  }, { headers: { "Cache-Control": "private, no-store" } });
+}
+
+export async function PATCH(req: NextRequest) {
+  const u = await usuario();
+  if (!u) return NextResponse.json({ error: "Inicia sesión" }, { status: 401 });
+  let b: { direcciones?: unknown } = {};
+  try { b = await req.json(); } catch { return NextResponse.json({ error: "Body inválido" }, { status: 400 }); }
+  if (!Array.isArray(b.direcciones)) return NextResponse.json({ error: "Faltan las direcciones" }, { status: 400 });
+  // Solo se puede renombrar o borrar lo que ya está guardado: la ubicación (lat/lng) sale siempre de lo guardado.
+  const guardadas = leerDirecciones(u.savedAddresses);
+  const pedidas = leerDirecciones(b.direcciones);
+  const next = pedidas.flatMap((p) => {
+    const g = guardadas.find((x) => x.address === p.address);
+    return g ? [{ ...g, label: p.label ?? null }] : [];
+  }).slice(0, 8);
+  await prisma.qRUser.update({ where: { id: u.id }, data: { savedAddresses: next as unknown as object } });
+  return NextResponse.json({ ok: true, direcciones: next });
+}

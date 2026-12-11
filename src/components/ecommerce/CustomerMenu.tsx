@@ -1,7 +1,9 @@
 "use client";
 import { useEffect, useState, useCallback, useRef } from "react";
 import { alSaltarConGid } from "@/lib/guestId";
-import { X, ChevronRight, ChevronDown, ArrowLeft, User, ClipboardList, Heart, MessageCircle, MapPin, LogOut, Camera, Globe, Mail, RotateCcw, QrCode, Download } from "lucide-react";
+import { X, ChevronRight, ChevronDown, ArrowLeft, User, ClipboardList, Heart, MessageCircle, MapPin, LogOut, Camera, Globe, Mail, RotateCcw, QrCode, Download, Ticket, Cake, Trash2, Pencil, Check } from "lucide-react";
+import { cuentaCompleta, reordenar, resumenItems, haceCuanto, olvidarCuenta, type Cuenta, type DireccionCliente, type ItemPedido } from "@/lib/ecommerce/cuentaCliente";
+import { guardarCuponPendiente } from "@/lib/ecommerce/pendingCoupon";
 import { toast } from "sonner";
 import type { StoreTenant, StoreProduct } from "@/lib/ecommerce/storefront-data";
 import { useCartStore, type CartItemOption } from "@/lib/ecommerce/cart-store";
@@ -17,7 +19,7 @@ const STATUS_LABEL: Record<string, string> = { PENDING: "Nuevo", ACCEPTED: "Acep
 /** Secciones de la tienda (Carta, Locales, páginas) que el tema muestra arriba en el menú. */
 export type MenuSeccion = { key: string; label: string; icon: React.ReactNode; activo?: boolean; onClick?: () => void; href?: string };
 
-export type CustomerMenuView = "root" | "profile" | "orders" | "favorites" | "contact" | "social";
+export type CustomerMenuView = "root" | "profile" | "orders" | "favorites" | "contact" | "social" | "coupons" | "addresses";
 type View = CustomerMenuView;
 
 export default function CustomerMenu({ tenant, primaryColor, onClose, side = "right", products = [], initialView = "root", variant = "drawer", initialLoginExpanded = false, secciones = [] }: { secciones?: MenuSeccion[]; tenant: StoreTenant; primaryColor: string; onClose: () => void; side?: "left" | "right"; products?: StoreProduct[]; initialView?: CustomerMenuView; variant?: "drawer" | "sheet" | "modern"; initialLoginExpanded?: boolean }) {
@@ -42,13 +44,24 @@ export default function CustomerMenu({ tenant, primaryColor, onClose, side = "ri
     fetch("/api/qr/user/me").then((r) => (r.ok ? r.json() : null)).then((d) => setUser(d?.user ?? null)).catch(() => {}).finally(() => setLoadingUser(false));
   }, []);
   useEffect(() => { loadUser(); }, [loadUser]);
+  // Resumen de la cuenta (pedidos, cupones, direcciones…): una consulta, después de saber que hay sesión.
+  const [cuenta, setCuenta] = useState<Cuenta | null>(null);
+  const cargarCuenta = useCallback(() => { cuentaCompleta(tenant.id).then((c) => setCuenta(c?.user ? c : null)); }, [tenant.id]);
+  useEffect(() => { if (user) cargarCuenta(); else setCuenta(null); }, [user, cargarCuenta]);
+  const addItem = useCartStore((s) => s.addItem);
+  const repetir = (items: ItemPedido[]) => {
+    const r = reordenar(items, products, addItem);
+    if (r.agregados) { toast.success(r.omitidos ? `Productos agregados (${r.omitidos} ya no disponibles)` : "Productos agregados al carrito"); requestClose(); }
+    else toast.error("Esos productos ya no están disponibles");
+  };
 
   async function logout() {
     await fetch("/api/qr/user/logout", { method: "DELETE" }).catch(() => {});
+    olvidarCuenta();
     setUser(null); setView("root"); toast.success("Sesión cerrada");
   }
 
-  const needsLogin = (v: View) => (v === "profile" || v === "orders" || v === "favorites") && !user;
+  const needsLogin = (v: View) => (v === "profile" || v === "orders" || v === "favorites" || v === "coupons" || v === "addresses") && !user;
   const go = (v: View) => { if (needsLogin(v)) { setLoginExpanded(true); return; } setView(v); };
 
   // ── Arrastrar hacia abajo para cerrar (el panel sigue al dedo) ────────
@@ -119,7 +132,7 @@ export default function CustomerMenu({ tenant, primaryColor, onClose, side = "ri
             <button onClick={() => setView("root")} className="w-9 h-9 flex items-center justify-center rounded-xl text-gray-500 hover:bg-gray-50"><ArrowLeft className="w-5 h-5" /></button>
           ) : <div className="w-9" />}
           <h2 className={`flex-1 text-center ${variant === "modern" ? "font-bold" : "font-black"} text-gray-900`}>
-            {view === "root" ? (variant === "modern" ? "Mi cuenta" : "Menú") : view === "profile" ? "Mi perfil" : view === "orders" ? "Mis pedidos" : view === "favorites" ? "Mis favoritos" : view === "contact" ? "Contáctanos" : "Redes sociales"}
+            {view === "root" ? (variant === "modern" ? "Mi cuenta" : "Menú") : view === "profile" ? "Mis datos" : view === "orders" ? "Mis pedidos" : view === "favorites" ? "Mis favoritos" : view === "coupons" ? "Mis cupones" : view === "addresses" ? "Mis direcciones" : view === "contact" ? "Contáctanos" : "Redes sociales"}
           </h2>
           <button onClick={requestClose} className={`w-9 h-9 flex items-center justify-center rounded-full transition active:scale-90 ${variant === "modern" ? "border border-gray-200 text-gray-400 hover:text-gray-600 hover:border-gray-300" : "qc-glass-x text-gray-500 hover:bg-gray-50"}`}><X className={variant === "modern" ? "w-4 h-4" : "w-5 h-5"} /></button>
         </div>
@@ -134,15 +147,38 @@ export default function CustomerMenu({ tenant, primaryColor, onClose, side = "ri
                   <p className="text-sm text-gray-400">Cargando…</p>
                 </div>
               ) : user ? (
-                <div className="bg-white rounded-2xl border border-gray-100 p-4 mb-4 flex items-center gap-3">
-                  <div className="w-11 h-11 rounded-full flex items-center justify-center text-white font-black shrink-0" style={{ background: primaryColor }}>
-                    {user.name ? user.name.charAt(0).toUpperCase() : <User className="w-5 h-5" />}
+                <div className="bg-white rounded-2xl border border-gray-100 p-4 mb-4">
+                  <div className="flex items-center gap-3">
+                    <div className="w-12 h-12 rounded-full flex items-center justify-center text-white font-black text-lg shrink-0" style={{ background: primaryColor }}>
+                      {user.name ? user.name.charAt(0).toUpperCase() : <User className="w-5 h-5" />}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-base font-black text-gray-900 truncate">{user.name ? `Hola, ${user.name.split(" ")[0]}` : "Hola 👋"}</p>
+                      <p className="text-xs text-gray-400 truncate">{user.email}</p>
+                    </div>
                   </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-black text-gray-900 truncate">{user.name || "Cliente"}</p>
-                    <p className="text-xs text-gray-400 truncate">{user.email}</p>
+                  {/* Resumen: cada número lleva a su sección */}
+                  <div className="grid grid-cols-3 gap-2 mt-3">
+                    {([["orders", cuenta?.pedidos, "pedidos"], ["coupons", cuenta?.cupones.length, "cupones"], ["favorites", cuenta?.favoritos, "favoritos"]] as const)
+                      .filter(([k]) => k !== "favorites" || tenant.favoritesEnabled)
+                      .map(([k, n, t]) => (
+                        <button key={k} onClick={() => go(k)} className="rounded-xl border border-gray-100 py-2 text-center hover:bg-gray-50 transition">
+                          <span className="block text-lg font-black text-gray-900 leading-tight">{cuenta ? n ?? 0 : "·"}</span>
+                          <span className="text-[11px] text-gray-500">{t}</span>
+                        </button>
+                      ))}
                   </div>
-                  <button onClick={logout} title="Cerrar sesión" className="text-gray-400 hover:text-red-500 shrink-0"><LogOut className="w-4 h-4" /></button>
+                  {/* Último pedido con «Repetir» */}
+                  {cuenta?.ultimo && (
+                    <div className="mt-3 flex items-center gap-3 rounded-xl p-3" style={{ background: `${primaryColor}10` }}>
+                      <RotateCcw className="w-5 h-5 shrink-0" style={{ color: primaryColor }} />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-bold text-gray-900">Tu último pedido</p>
+                        <p className="text-xs text-gray-500 truncate">{haceCuanto(cuenta.ultimo.createdAt)} · {resumenItems(cuenta.ultimo.items)}</p>
+                      </div>
+                      <button onClick={() => repetir(cuenta.ultimo!.items)} className="text-xs font-bold px-3 py-2 rounded-lg text-white whitespace-nowrap shrink-0" style={{ background: primaryColor }}>Repetir</button>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="bg-white rounded-2xl border border-gray-100 mb-4 overflow-hidden">
@@ -150,7 +186,7 @@ export default function CustomerMenu({ tenant, primaryColor, onClose, side = "ri
                     <div className="w-11 h-11 rounded-full flex items-center justify-center text-white font-black shrink-0" style={{ background: primaryColor }}><User className="w-5 h-5" /></div>
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-black text-gray-900">Iniciar sesión</p>
-                      <p className="text-xs text-gray-400">Accede con tu correo</p>
+                      <p className="text-xs text-gray-400">Repite pedidos, guarda direcciones y cupones</p>
                     </div>
                     <ChevronDown className={`w-4 h-4 text-gray-300 shrink-0 transition-transform ${loginExpanded ? "rotate-180" : ""}`} />
                   </button>
@@ -182,9 +218,12 @@ export default function CustomerMenu({ tenant, primaryColor, onClose, side = "ri
               )}
 
               <div className="bg-white rounded-2xl border border-gray-100 divide-y divide-gray-100 overflow-hidden">
-                <MenuRow icon={<User className="w-5 h-5" />} label="Mi perfil" onClick={() => go("profile")} color={primaryColor} />
                 <MenuRow icon={<ClipboardList className="w-5 h-5" />} label="Mis pedidos" onClick={() => go("orders")} color={primaryColor} />
+                {user && <MenuRow icon={<Ticket className="w-5 h-5" />} label="Mis cupones" onClick={() => go("coupons")} color={primaryColor} extra={cuenta?.cupones.length ? cuenta.cupones.length : undefined} />}
+                {user && <MenuRow icon={<MapPin className="w-5 h-5" />} label="Mis direcciones" onClick={() => go("addresses")} color={primaryColor} />}
                 {tenant.favoritesEnabled && user && <MenuRow icon={<Heart className="w-5 h-5" />} label="Mis favoritos" onClick={() => go("favorites")} color={primaryColor} />}
+                <MenuRow icon={<User className="w-5 h-5" />} label={user ? "Mis datos" : "Mi perfil"} onClick={() => go("profile")} color={primaryColor} />
+                {user && <MenuRow icon={<LogOut className="w-5 h-5" />} label="Cerrar sesión" onClick={logout} color="#9CA3AF" />}
               </div>
 
               {/* Redes sociales y contacto */}
@@ -249,7 +288,9 @@ export default function CustomerMenu({ tenant, primaryColor, onClose, side = "ri
             </>
           )}
 
-          {view === "profile" && user && <ProfileView user={user} primaryColor={primaryColor} onUpdate={loadUser} />}
+          {view === "profile" && user && <ProfileView user={user} cuenta={cuenta} primaryColor={primaryColor} onUpdate={() => { loadUser(); cargarCuenta(); }} />}
+          {view === "coupons" && user && <CouponsView cuenta={cuenta} primaryColor={primaryColor} onUsar={requestClose} />}
+          {view === "addresses" && user && <AddressesView cuenta={cuenta} primaryColor={primaryColor} onSaved={cargarCuenta} />}
           {view === "orders" && user && <OrdersView tenant={tenant} primaryColor={primaryColor} onClose={requestClose} products={products} />}
           {view === "favorites" && user && <FavoritesView tenant={tenant} primaryColor={primaryColor} />}
           {view === "contact" && <ContactView tenant={tenant} primaryColor={primaryColor} />}
@@ -261,17 +302,37 @@ export default function CustomerMenu({ tenant, primaryColor, onClose, side = "ri
   );
 }
 
-function MenuRow({ icon, label, onClick, color }: { icon: React.ReactNode; label: string; onClick: () => void; color: string }) {
+function MenuRow({ icon, label, onClick, color, extra }: { icon: React.ReactNode; label: string; onClick: () => void; color: string; extra?: number }) {
   return (
     <button onClick={onClick} className="w-full flex items-center gap-3 px-4 py-3.5 hover:bg-gray-50 transition text-left">
       <span style={{ color }}>{icon}</span>
       <span className="flex-1 text-sm font-bold text-gray-800">{label}</span>
+      {extra ? <span className="text-[11px] font-black text-white rounded-full px-2 py-0.5" style={{ background: color }}>{extra}</span> : null}
       <ChevronRight className="w-4 h-4 text-gray-300" />
     </button>
   );
 }
 
 // ── Login por código (OTP), en línea ────────────────────────────
+/** Por qué crear cuenta: tres beneficios cortos (Mi cuenta y el modal de inicio de sesión del diseño Modern). */
+export function BeneficiosLogin({ color, className = "" }: { color: string; className?: string }) {
+  const items = [
+    { Icon: RotateCcw, t: "Repite tu pedido de siempre con un toque" },
+    { Icon: MapPin, t: "Tus direcciones y favoritos, guardados" },
+    { Icon: Ticket, t: "Tus cupones y descuentos en un solo lugar" },
+  ];
+  return (
+    <ul className={`flex flex-col gap-1.5 ${className}`}>
+      {items.map(({ Icon, t }) => (
+        <li key={t} className="flex items-center gap-2 text-[13px] text-gray-600">
+          <span className="w-6 h-6 rounded-full flex items-center justify-center shrink-0" style={{ background: `${color}1A`, color }}><Icon className="w-3.5 h-3.5" /></span>
+          {t}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function InlineLogin({ primaryColor, tenant, onLogged }: { primaryColor: string; tenant: StoreTenant; onLogged: () => void }) {
   const [step, setStep] = useState<"email" | "code">("email");
   const [email, setEmail] = useState("");
@@ -306,9 +367,11 @@ function InlineLogin({ primaryColor, tenant, onLogged }: { primaryColor: string;
   }
 
   return (
-    <div className="px-4 pb-4 pt-1 border-t border-gray-100 flex flex-col gap-2.5">
+    <div className="px-4 pb-4 pt-3 border-t border-gray-100 flex flex-col gap-2.5">
+      {step === "email" && <BeneficiosLogin color={primaryColor} className="mb-1" />}
       <input
         value={email}
+        autoComplete="email"
         onChange={(e) => setEmail(e.target.value)}
         onKeyDown={(e) => { if (e.key === "Enter" && step === "email") send(); }}
         inputMode="email" type="email" style={inputStyle}
@@ -323,7 +386,7 @@ function InlineLogin({ primaryColor, tenant, onLogged }: { primaryColor: string;
             value={code}
             onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
             onKeyDown={(e) => { if (e.key === "Enter") verify(); }}
-            inputMode="numeric" autoFocus style={inputStyle}
+            inputMode="numeric" autoComplete="one-time-code" autoFocus style={inputStyle}
             placeholder="Código de 6 dígitos"
             className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-center tracking-[0.3em] outline-none focus:border-gray-400"
           />
@@ -336,18 +399,24 @@ function InlineLogin({ primaryColor, tenant, onLogged }: { primaryColor: string;
   );
 }
 
-// ── Mi perfil ───────────────────────────────────────────────────
-function ProfileView({ user, primaryColor, onUpdate }: { user: QrUser; primaryColor: string; onUpdate: () => void }) {
+// ── Mis datos (nombre + cumpleaños) ─────────────────────────────
+function ProfileView({ user, cuenta, primaryColor, onUpdate }: { user: QrUser; cuenta: Cuenta | null; primaryColor: string; onUpdate: () => void }) {
   const [name, setName] = useState(user.name || "");
+  const cumpleIni = cuenta?.user?.birthDate || "";
+  const [cumple, setCumple] = useState(cumpleIni);
+  useEffect(() => { setCumple(cumpleIni); }, [cumpleIni]);
   const [saving, setSaving] = useState(false);
-  const addresses = Array.isArray(user.savedAddresses) ? user.savedAddresses : [];
+  const cambio = name.trim() !== (user.name || "") || cumple !== cumpleIni;
+  const hoy = new Date().toISOString().slice(0, 10);
 
   async function save() {
     setSaving(true);
     try {
-      const res = await fetch("/api/qr/user/update", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: name.trim() }) });
+      const body: Record<string, string | null> = { name: name.trim() };
+      if (cumple !== cumpleIni) body.birthDate = cumple || null;
+      const res = await fetch("/api/qr/user/update", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       if (!res.ok) { toast.error("No se pudo guardar"); setSaving(false); return; }
-      toast.success("Perfil actualizado"); onUpdate();
+      toast.success("Datos guardados"); onUpdate();
     } catch { toast.error("Error de conexión"); }
     setSaving(false);
   }
@@ -356,24 +425,85 @@ function ProfileView({ user, primaryColor, onUpdate }: { user: QrUser; primaryCo
     <div className="flex flex-col gap-4">
       <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col gap-3">
         <label className="flex flex-col gap-1"><span className="text-xs font-bold text-gray-500 uppercase tracking-wide">Nombre</span>
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Tu nombre" className="rounded-xl border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-gray-400" /></label>
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Tu nombre" style={{ fontSize: 16 }} className="rounded-xl border border-gray-200 px-3 py-2.5 outline-none focus:border-gray-400" /></label>
+        <label className="flex flex-col gap-1"><span className="text-xs font-bold text-gray-500 uppercase tracking-wide flex items-center gap-1.5"><Cake className="w-3.5 h-3.5" /> Cumpleaños</span>
+          <input type="date" value={cumple} max={hoy} min="1920-01-01" onChange={(e) => setCumple(e.target.value)} style={{ fontSize: 16 }} className="rounded-xl border border-gray-200 px-3 py-2.5 outline-none focus:border-gray-400 bg-white" />
+          <span className="text-[11px] text-gray-400">Para saludarte en tu día (y a veces regalarte algo).</span></label>
         <label className="flex flex-col gap-1"><span className="text-xs font-bold text-gray-500 uppercase tracking-wide">Correo</span>
           <input value={user.email} disabled className="rounded-xl border border-gray-100 bg-gray-50 px-3 py-2.5 text-sm text-gray-500" /></label>
-        <button onClick={save} disabled={saving || name.trim() === (user.name || "")} className="self-start px-4 py-2 rounded-xl text-white font-bold text-sm disabled:opacity-40" style={{ background: primaryColor }}>{saving ? "Guardando…" : "Guardar"}</button>
+        {cuenta?.user?.telefono && <p className="text-xs text-gray-400">Teléfono de tu último pedido: <b className="text-gray-600">{cuenta.user.telefono}</b></p>}
+        <button onClick={save} disabled={saving || !cambio || !name.trim()} className="self-start px-4 py-2 rounded-xl text-white font-bold text-sm disabled:opacity-40" style={{ background: primaryColor }}>{saving ? "Guardando…" : "Guardar"}</button>
       </div>
+    </div>
+  );
+}
 
-      <div className="bg-white rounded-2xl border border-gray-100 p-4">
-        <h3 className="font-black text-sm text-gray-900 mb-2 flex items-center gap-2"><MapPin className="w-4 h-4" style={{ color: primaryColor }} /> Mis direcciones</h3>
-        {addresses.length === 0 ? (
-          <p className="text-xs text-gray-400">Tus direcciones de entrega se guardan aquí al hacer un pedido.</p>
-        ) : (
-          <div className="flex flex-col divide-y divide-gray-100">
-            {addresses.map((a, i) => (
-              <p key={i} className="text-sm text-gray-700 py-2">{a.address}</p>
-            ))}
+// ── Mis cupones ─────────────────────────────────────────────────
+function CouponsView({ cuenta, primaryColor, onUsar }: { cuenta: Cuenta | null; primaryColor: string; onUsar: () => void }) {
+  if (!cuenta) return <p className="text-sm text-gray-400">Cargando…</p>;
+  if (!cuenta.cupones.length) return <p className="text-sm text-gray-400 text-center py-8">No tienes cupones por ahora. Cuando el local te regale uno, lo vas a ver aquí.</p>;
+  return (
+    <div className="flex flex-col gap-3">
+      {cuenta.cupones.map((c) => (
+        <div key={c.codigo} className="bg-white rounded-2xl border border-gray-100 p-4 flex items-center gap-3">
+          <div className="w-12 h-12 rounded-xl flex items-center justify-center text-white font-black text-sm shrink-0" style={{ background: primaryColor }}>{c.pct}%</div>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-black text-gray-900">{c.pct}% de descuento</p>
+            <p className="text-xs text-gray-400 truncate"><span className="font-mono tracking-wide">{c.codigo}</span>{c.vence ? ` · vence el ${new Date(c.vence).toLocaleDateString("es-CL", { day: "numeric", month: "short" })}` : ""}</p>
           </div>
-        )}
-      </div>
+          <button onClick={() => { guardarCuponPendiente(c.codigo); toast.success("Listo: se aplica solo al pagar"); onUsar(); }} className="text-xs font-bold px-3 py-2 rounded-lg text-white whitespace-nowrap shrink-0" style={{ background: primaryColor }}>Usar</button>
+        </div>
+      ))}
+      <p className="text-[11px] text-gray-400 text-center">Cada cupón es de un solo uso.</p>
+    </div>
+  );
+}
+
+// ── Mis direcciones (con nombre: Casa, Trabajo…) ─────────────────
+const ETIQUETAS = ["Casa", "Trabajo"];
+const iconoDir = (l?: string | null) => (l === "Casa" ? "🏠" : l === "Trabajo" ? "💼" : l ? "📍" : "📍");
+function AddressesView({ cuenta, primaryColor, onSaved }: { cuenta: Cuenta | null; primaryColor: string; onSaved: () => void }) {
+  const [dirs, setDirs] = useState<DireccionCliente[] | null>(null);
+  const [editando, setEditando] = useState<string | null>(null);
+  const [texto, setTexto] = useState("");
+  useEffect(() => { if (cuenta) setDirs(cuenta.direcciones); }, [cuenta]);
+  async function guardar(next: DireccionCliente[]) {
+    const prev = dirs;
+    setDirs(next);
+    const r = await fetch("/api/ecommerce/mi-cuenta", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ direcciones: next }) }).catch(() => null);
+    if (!r?.ok) { setDirs(prev); toast.error("No se pudo guardar"); return; }
+    onSaved();
+  }
+  const ponerNombre = (address: string, label: string | null) => { setEditando(null); guardar((dirs || []).map((d) => (d.address === address ? { ...d, label } : d))); };
+  if (!dirs) return <p className="text-sm text-gray-400">Cargando…</p>;
+  if (!dirs.length) return <p className="text-sm text-gray-400 text-center py-8">Aún no tienes direcciones. Se guardan solas cuando haces un pedido con delivery.</p>;
+  return (
+    <div className="flex flex-col gap-3">
+      {dirs.map((d) => (
+        <div key={d.address} className="bg-white rounded-2xl border border-gray-100 p-3.5">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-gray-50 flex items-center justify-center text-lg shrink-0">{iconoDir(d.label)}</div>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-black text-gray-900">{d.label || "Sin nombre"}</p>
+              <p className="text-xs text-gray-500 leading-snug">{d.address}</p>
+            </div>
+            <button onClick={() => { setEditando(editando === d.address ? null : d.address); setTexto(d.label && !ETIQUETAS.includes(d.label) ? d.label : ""); }} title="Ponerle nombre" className="w-8 h-8 rounded-lg flex items-center justify-center text-gray-400 hover:bg-gray-50 shrink-0"><Pencil className="w-4 h-4" /></button>
+            <button onClick={() => { if (confirm("¿Borrar esta dirección?")) guardar(dirs.filter((x) => x.address !== d.address)); }} title="Borrar" className="w-8 h-8 rounded-lg flex items-center justify-center text-gray-400 hover:text-red-500 hover:bg-gray-50 shrink-0"><Trash2 className="w-4 h-4" /></button>
+          </div>
+          {editando === d.address && (
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              {ETIQUETAS.map((l) => (
+                <button key={l} onClick={() => ponerNombre(d.address, l)} className="text-xs font-bold px-3 py-1.5 rounded-full border whitespace-nowrap" style={d.label === l ? { background: `${primaryColor}14`, borderColor: primaryColor, color: primaryColor } : { borderColor: "#E5E7EB", color: "#4B5563" }}>{iconoDir(l)} {l}</button>
+              ))}
+              <div className="flex items-center gap-1.5 flex-1 min-w-[160px]">
+                <input value={texto} onChange={(e) => setTexto(e.target.value.slice(0, 30))} placeholder="Otro nombre…" style={{ fontSize: 16 }} className="flex-1 min-w-0 rounded-lg border border-gray-200 px-2.5 py-1.5 outline-none focus:border-gray-400" />
+                <button onClick={() => ponerNombre(d.address, texto.trim() || null)} className="w-8 h-8 rounded-lg flex items-center justify-center text-white shrink-0" style={{ background: primaryColor }} title="Guardar"><Check className="w-4 h-4" /></button>
+              </div>
+            </div>
+          )}
+        </div>
+      ))}
+      <p className="text-[11px] text-gray-400 text-center">Las direcciones nuevas se guardan solas al pedir con delivery. Al pagar las eliges con un toque.</p>
     </div>
   );
 }
@@ -388,28 +518,9 @@ function OrdersView({ tenant, primaryColor, onClose, products }: { tenant: Store
   }, [tenant.id]);
 
   function reorder(o: MyOrder) {
-    // "Volver a pedir" re-agrega usando SIEMPRE los precios ACTUALES de la carta
-    // (no los del pedido viejo). Los productos que ya no existen o están agotados
-    // se omiten (no se pueden repedir a precio actual).
-    const byId = new Map(products.map((p) => [p.id, p]));
-    const items = Array.isArray(o.items) ? o.items : [];
-    let added = 0, skipped = 0;
-    for (const it of items) {
-      const prod = it.product_id ? byId.get(it.product_id) : undefined;
-      if (!prod || prod.is_sold_out) { skipped++; continue; }
-      // Reconstruir las opciones con nombre/precio actuales del catálogo.
-      const options: CartItemOption[] = [];
-      for (const op of (it.options ?? []) as CartItemOption[]) {
-        const group = prod.option_groups.find((g) => g.id === op.group_id);
-        const val = group?.values.find((v) => v.id === op.value_id);
-        if (group && val) options.push({ group_id: group.id, group_name: group.name, value_id: val.id, value: val.name, price_delta: val.price_delta, toteat_modifier_code: val.toteat_modifier_code });
-      }
-      const base = prod.price; // precio base actual
-      const unit = base + options.reduce((s, op) => s + (op.price_delta ?? 0), 0);
-      addItem({ product_id: prod.id, name: prod.name, unit_price: unit, base_price: base, quantity: it.quantity || 1, image_url: prod.image_url, toteat_code: prod.toteat_code, options });
-      added++;
-    }
-    if (added) { toast.success(skipped ? `Productos agregados (${skipped} ya no disponibles)` : "Productos agregados al carrito"); onClose(); }
+    // "Volver a pedir" re-agrega usando SIEMPRE los precios ACTUALES de la carta (ver reordenar).
+    const r = reordenar(o.items, products, addItem);
+    if (r.agregados) { toast.success(r.omitidos ? `Productos agregados (${r.omitidos} ya no disponibles)` : "Productos agregados al carrito"); onClose(); }
     else toast.error("Esos productos ya no están disponibles");
   }
 
