@@ -184,8 +184,8 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
   const has = (s: NavSection | undefined, r: string) => !!s?.items.some((i) => rel(i.href) === r);
   const clean = (xs: (V2Group | null)[]) => xs.filter(Boolean) as V2Group[];
 
-  // «Control» (costos y márgenes) va en Bodega (dueño, dic 2026); si el local no tiene Bodega, sigue en Menú digital.
-  const bodegaTieneControl = !!by["bodega"]?.items.length && !locked["inventario"] && has(carta, "/control");
+  // «Control» (costos y márgenes) se quitó del menú (dueño, dic 2026: «quita control de inventario»). Antes iba en
+  // Inventario (o en Menú digital si no había Bodega). La página /panel/control sigue existiendo, solo no sale en el menú.
   const blocks: V2Block[] = [
     { groups: clean([
       g("inicio", "Inicio", Home, items(by["dashboard"])),
@@ -217,7 +217,7 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
       g("tienda", "Tienda online", Store, ordenTienda(items(by["ecommerce"], (r) => r !== "/ecommerce/encuestas").flatMap((i) => i.href === `${base}/ecommerce/cupones` ? [i, { label: "Anuncios", href: `${base}/ecommerce/anuncios` }] : i.href === `${base}/ecommerce/reportes` && ver.clientes ? [i, { label: "Encuestas", href: `${base}/ecommerce/encuesta` }] : i.href === `${base}/ecommerce/configuracion` ? [{ label: "Tu QR", href: `${base}/ecommerce/tu-qr` }, i] : [i]))),
       // Multi-carta va aquí (dueño, dic 2026: «esa función es para el menú digital»). Valoraciones es «Reseñas» (dic 2026,
       // antes en Clientes › Satisfacción y reseñas): va antes de Reportes.
-      g("menudig", "Menú digital", QrCode, items(carta, (r) => !["/analytics", "/clientes", "/valoraciones"].includes(r) && !(r === "/control" && bodegaTieneControl)).map((i) => i.href.endsWith("/menus?tab=multimenu") ? { ...i, label: "Multi-carta" } : i)
+      g("menudig", "Menú digital", QrCode, items(carta, (r) => !["/analytics", "/clientes", "/valoraciones", "/control"].includes(r)).map((i) => i.href.endsWith("/menus?tab=multimenu") ? { ...i, label: "Multi-carta" } : i)
         // Reportes del menú digital (página propia, al final del submenú).
         // «Tu QR» (dueño, dic 2026): QR de la carta, QR ya impresos y carta en tu dominio (antes en Página de links).
         .flatMap((i, k, xs) => k === xs.length - 1 ? [i, { label: "Tu QR", href: `${base}/menu-digital/tu-qr` }, { label: "Reportes", href: `${base}/menu-digital/reportes` }] : [i])),
@@ -243,7 +243,7 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
       // Mermas es nueva (004 · v61): solo existe en el menú nuevo, después de Conteo físico.
       // «Inventario» (dueño, dic 2026): el clic solo abre o cierra. «Resumen» (consumo según ventas y alertas) va primero; luego «Bodega» (el stock).
       // Orden (dueño, dic 2026): Resumen, Bodega, Recetas, Por comprar (+ Familias), Compras, Proveedores; el resto después, como estaba.
-      g("inventario", "Inventario", Package, ordenInventario([...items(by["bodega"]), ...(bodegaTieneControl ? items(carta, (r) => r === "/control") : [])].flatMap((i) => i.href === `${base}/bodega` ? [{ label: "Resumen", href: `${base}/bodega/resumen` }, i, { label: "Recetas", href: `${base}/bodega/recetas` }] : i.href === `${base}/bodega/por-comprar` ? [i, { label: "Familias", href: `${base}/bodega/familias` }] : i.href === `${base}/bodega/conteo` ? [i, { label: "Mermas", href: `${base}/bodega/mermas` }] : [i]), base)),
+      g("inventario", "Inventario", Package, ordenInventario([...items(by["bodega"])].flatMap((i) => i.href === `${base}/bodega` ? [{ label: "Resumen", href: `${base}/bodega/resumen` }, i, { label: "Recetas", href: `${base}/bodega/recetas` }] : i.href === `${base}/bodega/por-comprar` ? [i, { label: "Familias", href: `${base}/bodega/familias` }] : i.href === `${base}/bodega/conteo` ? [i, { label: "Mermas", href: `${base}/bodega/mermas` }] : [i]), base)),
       g("finanzas", "Finanzas", TrendingUp, items(by["administracion"])),
       g("masmod", "Más módulos", Plus, masModulos ? [{ label: "Más módulos", href: `${base}/mas-modulos` }] : []),
     ]) },
