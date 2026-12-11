@@ -266,6 +266,7 @@ function InsumoPanel({ restaurantId, it, accion, setAccion, fam, lw, familias, c
     nombre: it?.nombre ?? "", categoria: it?.categoria ?? "ABARROTE", unidad: it?.unidadBase ?? "UN",
     precio: it?.ultimoPrecio != null ? String(cfg.ingresoConIva ? Math.round(it.ultimoPrecio * 1.19) : it.ultimoPrecio) : "", rend: it?.rendimiento != null ? String(it.rendimiento) : "100",
     familia: it?.familia ?? "", fotoUrl: it?.fotoUrl ?? null as string | null, activo: it?.activo ?? true,
+    esCritico: it?.esCritico ?? false,
     minimo: fam?.config ? String(fam.config.stockMinimo) : "",
     contenido: it?.contenidoPorUnidad != null ? String(it.contenidoPorUnidad) : "",
     unidadContenido: it?.unidadContenido ?? "GR",
@@ -334,6 +335,7 @@ function InsumoPanel({ restaurantId, it, accion, setAccion, fam, lw, familias, c
       restaurantId, nombre: d.nombre, categoria: d.categoria, unidadBase: d.unidad, ultimoPrecio: cfg.ingresoConIva ? String(precioNeto) : d.precio, rendimiento: d.rend, familia: d.familia, fotoUrl: d.fotoUrl,
       contenidoPorUnidad: conPres && d.contenido ? d.contenido : "",
       unidadContenido: conPres && d.contenido ? d.unidadContenido : "",
+      esCritico: d.esCritico,
       ...(nuevo ? {} : { activo: d.activo }),
     };
     const r = await fetch(nuevo ? "/api/panel/bodega/insumos" : `/api/panel/bodega/insumos/${it!.id}`, { method: nuevo ? "POST" : "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
@@ -479,6 +481,7 @@ function InsumoPanel({ restaurantId, it, accion, setAccion, fam, lw, familias, c
           })()}
         </Field>
       )}
+      <div className="q-swwrap"><Switch on={d.esCritico} onChange={(v) => set("esCritico", v)} label="Crítico para el conteo ★" hint="Márcalo para contarlo seguido en el conteo físico: insumos caros o de mucho movimiento." /></div>
       {!nuevo && <div className="q-swwrap"><Switch on={d.activo} onChange={(v) => set("activo", v)} label="Activo" hint="Un insumo desactivado no aparece en Stock; lo ves en «Inactivos»." /></div>}
       {!nuevo && (
         <div className="q-danger">

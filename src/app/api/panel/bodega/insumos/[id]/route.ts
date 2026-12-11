@@ -60,6 +60,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (body.familia !== undefined) data.familia = typeof body.familia === "string" && body.familia.trim() ? body.familia.trim().slice(0, 80) : null;
   if (body.fotoUrl !== undefined) data.fotoUrl = typeof body.fotoUrl === "string" && body.fotoUrl.trim() ? body.fotoUrl.trim() : null;
   if (body.activo !== undefined) data.activo = body.activo === true || body.activo === "true";
+  if (body.esCritico !== undefined) data.esCritico = body.esCritico === true || body.esCritico === "true";
 
   // Presentación (contenido por unidad): ambos campos juntos. Vacío/0 → limpia.
   if (body.contenidoPorUnidad !== undefined || body.unidadContenido !== undefined) {
