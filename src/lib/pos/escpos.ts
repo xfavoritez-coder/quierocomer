@@ -266,8 +266,12 @@ export function encodeKitchenComanda(c: KitchenComandaPayload): Uint8Array {
   const now = new Date();
   const hora = now.toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" });
 
+  // Mesa normalizada: tableNumber puede venir como "13" o como "Mesa 13" (según
+  // el flujo). Evita "MESA Mesa 13" y, si no hay mesa, no imprime "MESA ?".
+  const mesaRaw = c.type === "mesa" ? String(c.tableNumber || "").trim() : "";
+  const mesaLabel = mesaRaw ? (/^mesa\b/i.test(mesaRaw) ? mesaRaw.toUpperCase() : "MESA " + mesaRaw) : "";
   let titulo = "";
-  if (c.type === "mesa") titulo = "MESA " + (c.tableNumber || "?");
+  if (c.type === "mesa") titulo = mesaLabel; // puede quedar vacío → no se imprime
   else if (c.type === "retiro") titulo = "RETIRO";
   else if (c.type === "delivery") titulo = "DELIVERY";
   else titulo = "MOSTRADOR";
@@ -284,7 +288,10 @@ export function encodeKitchenComanda(c: KitchenComandaPayload): Uint8Array {
     e.line("-".repeat(WIDTH));
   }
   e.doubleOn().boldOn().line(c.orderLabel).boldOff().doubleOff();
-  e.boldOn().line(titulo).boldOff();
+  // No duplicar la mesa cuando el orderLabel ya la trae (ej. "Mesa 13"), ni
+  // imprimir un título vacío ("MESA ?" ya no existe).
+  const orderLabelTraeMesa = /mesa/i.test(String(c.orderLabel || ""));
+  if (titulo && !(c.type === "mesa" && orderLabelTraeMesa)) e.boldOn().line(titulo).boldOff();
   // Mesa: garzón que atiende (bajo el título, antes de la hora).
   if (c.type === "mesa" && c.waiter) e.boldOn().line("Garzon: " + c.waiter).boldOff();
   e.line(hora);
@@ -326,10 +333,10 @@ export function encodeKitchenComanda(c: KitchenComandaPayload): Uint8Array {
   }
 
   // Repetir la mesa al final: en cocina, al cortar la comanda, la mesa queda
-  // visible al tiro sin tener que buscar la cabecera arriba.
-  if (c.type === "mesa") {
+  // visible al tiro sin tener que buscar la cabecera. Solo si se conoce la mesa.
+  if (mesaLabel) {
     e.line("-".repeat(WIDTH));
-    e.alignCenter().doubleOn().boldOn().line("MESA " + (c.tableNumber || "?")).boldOff().doubleOff().alignLeft();
+    e.alignCenter().doubleOn().boldOn().line(mesaLabel).boldOff().doubleOff().alignLeft();
   }
 
   e.line("-".repeat(WIDTH)).lf().lf().lf().cut();

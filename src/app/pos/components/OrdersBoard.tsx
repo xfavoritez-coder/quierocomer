@@ -1254,6 +1254,7 @@ export function OrderDetailPanel({
       jobId: order.id + '-kitchen',
       type: bridgeType(),
       orderLabel,
+      tableNumber: order.tableLabel || undefined,
       customerName: kitchenName,
       customerPhone: order.customerPhone,
       customerAddress: order.addressLine,
