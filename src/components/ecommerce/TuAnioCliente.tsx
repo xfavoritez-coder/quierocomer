@@ -8,6 +8,7 @@ import { X } from "lucide-react";
 import { BotonCerrar, liquido } from "./BienvenidaCliente";
 import type { StoreProduct } from "@/lib/ecommerce/storefront-data";
 import { conSesion, cuentaLite } from "@/lib/ecommerce/cuentaCliente";
+import { registrarActividad } from "@/lib/ecommerce/actividadCliente";
 
 type Resumen = {
   anio: number; pedidos: number; platos: number; total: number;
@@ -55,6 +56,7 @@ export default function TuAnioCliente({ restaurantId, local, logo = null, produc
   const cerrar = (e?: React.MouseEvent) => {
     e?.stopPropagation();
     setCerrado(true);
+    registrarActividad(restaurantId, "tuanio_cerrar", { anio: r.anio });
     try { localStorage.setItem(`qc-tuanio:${restaurantId}:${r.anio}`, "1"); } catch {}
     fetch("/api/ecommerce/mi-cuenta", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId, tuAnioCerrado: r.anio }) }).catch(() => {});
   };
@@ -65,7 +67,7 @@ export default function TuAnioCliente({ restaurantId, local, logo = null, produc
       {!cerrado && (
         // Diseño A (dueño, dic 2026). Claro: degradado del color de la tienda con el año calado. Oscuro (Impact):
         // vidrio negro con brillos del color y botón «liquid glass».
-        <div role="button" tabIndex={0} onClick={() => setAbierto(true)} onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) setAbierto(true); }}
+        <div role="button" tabIndex={0} onClick={() => { setAbierto(true); registrarActividad(restaurantId, "tuanio_ver", { anio: r.anio }); }} onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) { setAbierto(true); registrarActividad(restaurantId, "tuanio_ver", { anio: r.anio }); } }}
           className={`relative overflow-hidden cursor-pointer text-white flex flex-col justify-between ${className}`}
           style={oscuro
             ? { borderRadius: 26, background: "#111", border: "1px solid rgba(255,255,255,.10)", isolation: "isolate", padding: "18px 18px 16px", minHeight: 150 }

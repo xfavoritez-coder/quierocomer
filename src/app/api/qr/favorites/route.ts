@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
+import { guardarActividad } from "@/lib/ecommerce/actividadTienda";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 /** GET — list all favorites for current user/guest */
@@ -55,6 +56,12 @@ export async function POST(request: NextRequest) {
 
     const totalFavorites = await prisma.dishFavorite.count({ where: qrUserId ? { qrUserId } : { guestId: guestId! } });
 
+    // Actividad del cliente (Clientes › ficha › Actividad), después de responder.
+    after(async () => {
+      const d = await prisma.dish.findUnique({ where: { id: dishId }, select: { name: true } }).catch(() => null);
+      await guardarActividad([{ restaurantId, qrUserId, guestId, tipo: "favorito_agregar", detalle: { id: dishId, n: d?.name || "" } }]);
+    });
+
     // Track event (non-blocking)
     prisma.statEvent.create({
       data: {
@@ -92,6 +99,12 @@ export async function DELETE(request: NextRequest) {
     });
 
     const totalFavorites = await prisma.dishFavorite.count({ where: qrUserId ? { qrUserId } : { guestId: guestId! } });
+
+    // Actividad del cliente (Clientes › ficha › Actividad), después de responder.
+    after(async () => {
+      const d = await prisma.dish.findUnique({ where: { id: dishId }, select: { name: true, restaurantId: true } }).catch(() => null);
+      if (d) await guardarActividad([{ restaurantId: d.restaurantId, qrUserId, guestId, tipo: "favorito_quitar", detalle: { id: dishId, n: d.name } }]);
+    });
 
     // Track event (non-blocking)
     prisma.statEvent.create({

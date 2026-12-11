@@ -5,6 +5,7 @@
 // ═══════════════════════════════════════════════════════════
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { registrarActividad } from "@/lib/ecommerce/actividadCliente";
 
 export type DeliveryType = "pickup" | "delivery";
 
@@ -186,6 +187,8 @@ export const useCartStore = create<CartState>()(
       },
 
       addItem: (newItem) => {
+        // Actividad del cliente (ficha › Actividad): qué agregó al carrito.
+        registrarActividad(get().restaurantId, "carrito_agregar", { id: newItem.product_id, n: newItem.name, q: newItem.quantity, p: newItem.unit_price });
         const items = get().items;
         const key = optionsKey(newItem.options);
         const idx = items.findIndex((i) => sameLine(i, newItem.product_id, key, newItem.comment));
@@ -200,11 +203,15 @@ export const useCartStore = create<CartState>()(
 
       removeItem: (productId, options, comment) => {
         const key = optionsKey(options);
+        const sale = get().items.find((i) => sameLine(i, productId, key, comment));
+        if (sale) registrarActividad(get().restaurantId, "carrito_quitar", { id: productId, n: sale.name, q: sale.quantity, p: sale.unit_price });
         set({ items: get().items.filter((i) => !sameLine(i, productId, key, comment)) });
       },
 
       updateQty: (productId, options, delta, comment) => {
         const key = optionsKey(options);
+        const linea = get().items.find((i) => sameLine(i, productId, key, comment));
+        if (linea && delta) registrarActividad(get().restaurantId, delta > 0 ? "carrito_agregar" : "carrito_quitar", { id: productId, n: linea.name, q: Math.min(Math.abs(delta), linea.quantity), p: linea.unit_price });
         const updated = get().items
           .map((i) => (sameLine(i, productId, key, comment) ? { ...i, quantity: i.quantity + delta } : i))
           .filter((i) => i.quantity > 0);

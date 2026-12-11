@@ -3,6 +3,7 @@
  * Reutiliza la infraestructura StatEvent del QR (misma tabla, mismos guestIds).
  */
 import { getGuestId, getSessionId } from "@/lib/guestId";
+import { registrarActividad } from "@/lib/ecommerce/actividadCliente";
 
 function sendEvent(eventType: string, restaurantId: string, metadata?: Record<string, unknown>) {
   if (typeof window === "undefined") return;
@@ -40,7 +41,7 @@ function sendBeaconEvent(eventType: string, restaurantId: string, metadata?: Rec
 /** Entrada al store. 3s delay anti-bot — no queremos contar bots ni bounces inmediatos. */
 export function trackStoreView(restaurantId: string) {
   if (typeof window === "undefined") return;
-  setTimeout(() => sendEvent("STORE_VIEW", restaurantId), 3000);
+  setTimeout(() => { sendEvent("STORE_VIEW", restaurantId); registrarActividad(restaurantId, "tienda_visita"); }, 3000);
 }
 
 /**
@@ -49,6 +50,7 @@ export function trackStoreView(restaurantId: string) {
  * addedToCart=true si lo agregó al carrito durante esa vista.
  */
 export function trackDishView(restaurantId: string, dishId: string, dishName: string, dwellMs?: number, addedToCart?: boolean) {
+  registrarActividad(restaurantId, "producto_ver", { id: dishId, n: dishName });
   sendEvent("STORE_DISH_VIEW", restaurantId, {
     dishId, dishName,
     ...(dwellMs != null ? { dwellMs } : {}),
@@ -69,6 +71,7 @@ export function trackCartRemove(restaurantId: string, dishId: string, dishName: 
 /** Usuario llegó a la pantalla de checkout. */
 export function trackCheckoutStart(restaurantId: string, itemCount: number, subtotal: number) {
   sendEvent("STORE_CHECKOUT_START", restaurantId, { itemCount, subtotal });
+  registrarActividad(restaurantId, "checkout_inicio", { items: itemCount, total: subtotal });
 }
 
 /**
@@ -81,11 +84,13 @@ export function trackCheckoutAbandon(
   cartItems?: { name: string; unit_price: number; quantity: number }[]
 ) {
   sendBeaconEvent("STORE_CHECKOUT_ABANDON", restaurantId, cartItems?.length ? { cartItems } : undefined);
+  registrarActividad(restaurantId, "checkout_abandono", { items: (cartItems || []).slice(0, 20).map((i) => ({ n: i.name, q: i.quantity, p: i.unit_price })) }, true);
 }
 
 /** Pedido completado con éxito. */
 export function trackOrderPlaced(restaurantId: string, orderId: string, total: number) {
   sendEvent("STORE_ORDER_PLACED", restaurantId, { orderId, total });
+  registrarActividad(restaurantId, "pedido_hecho", { id: orderId, total }, true);
 }
 
 /**
@@ -126,6 +131,7 @@ export function trackScrollCategory(restaurantId: string, categoryId: string, ca
  */
 export function trackCouponAttempt(restaurantId: string, code: string, success: boolean, reason?: string) {
   sendEvent("STORE_COUPON_ATTEMPT", restaurantId, { code, success, ...(reason ? { reason } : {}) });
+  registrarActividad(restaurantId, "cupon", { code, ok: success, ...(reason ? { why: reason } : {}) });
 }
 
 /**

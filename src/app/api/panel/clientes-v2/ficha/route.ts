@@ -5,6 +5,7 @@ import { buscarGrupo, cargarBase, estadoDe, itemNames, type Origen } from "../da
 import { consentimientosDe } from "@/lib/clienteUnico";
 import { propinaRestable } from "@/lib/ventas/propina";
 import { comunaDe, extractCommune } from "@/lib/communeUtils";
+import { leerActividad, type ActividadLeida } from "@/lib/ecommerce/actividadTienda";
 
 
 /** «Maracaibo 5859, Conchalí, Santiago, Región Metropolitana, Chile · Dpto/casa: 415» → «Maracaibo 5859, Conchalí»
@@ -35,7 +36,7 @@ const REC_ESTADO: Record<string, string> = {
   converted: "Recuperado", failed: "No se pudo enviar", skipped: "Omitido",
 };
 
-type Ev = { t: string; tipo: "pedido" | "visita" | "loyalty" | "encuesta" | "recuperacion" | "registro"; origen: Origen; titulo: string; detalle: string };
+type Ev = { t: string; tipo: "pedido" | "visita" | "loyalty" | "encuesta" | "recuperacion" | "registro" | "tienda"; origen: Origen; titulo: string; detalle: string };
 
 const clp = (n: number) => "$" + Math.round(n).toLocaleString("es-CL");
 const resumenItems = (items: unknown, max = 3) => {
@@ -70,9 +71,10 @@ export async function GET(req: NextRequest) {
         select: { startedAt: true, dishesViewed: true, durationMs: true, tableId: true },
       });
       const total = await prisma.session.count({ where: { restaurantId, guestId, isBot: false } });
+      const acts = await leerActividad(base.allIds, [], [guestId], 300);
       return NextResponse.json({
         anonimo: true, visitas: total,
-        eventos: ses.map((s) => visita(s)),
+        eventos: [...ses.map((s) => visita(s)), ...eventosTienda(acts, [], () => "")].sort((a, b) => b.t.localeCompare(a.t)).slice(0, 120),
       });
     }
 
@@ -117,6 +119,8 @@ export async function GET(req: NextRequest) {
     // (sin dispositivos compartidos por varias personas, ver datos.ts).
     const guestIds = g.guestIds;
     const sesWhere = { restaurantId, isBot: false, OR: [...(g.qrUserIds.length ? [{ qrUserId: { in: g.qrUserIds } }] : []), ...(guestIds.length ? [{ guestId: { in: guestIds } }] : [])] };
+    // Actividad en la tienda online (carrito, favoritos, «Repetir pedido», «Tu año»…), ver lib/ecommerce/actividadTienda.ts.
+    const actsP = leerActividad(base.allIds, g.qrUserIds, guestIds);
     const [ses, nSes] = sesWhere.OR.length
       ? await Promise.all([
         prisma.session.findMany({ where: sesWhere, orderBy: { startedAt: "desc" }, take: 30, select: { startedAt: true, dishesViewed: true, durationMs: true, tableId: true } }),
@@ -159,6 +163,7 @@ export async function GET(req: NextRequest) {
       ev.push({ t: s.createdAt.toISOString(), tipo: "encuesta", origen: "enc", titulo: "Respondió la encuesta de satisfacción", detalle: [p ? `${estrellas(p)} ${p.toFixed(1).replace(".", ",")}` : "", s.comment ? `«${s.comment}»` : ""].filter(Boolean).join(" · ") || "Sin comentario" });
     }
     for (const s of ses) ev.push(visita(s));
+    ev.push(...eventosTienda(await actsP, g.pedidos.filter((p) => p.origen === "tienda").map((p) => p.t), enSuc));
     for (const m of members) {
       ev.push({ t: m.enrolledAt.toISOString(), tipo: "loyalty", origen: "loy", titulo: "Se unió a la tarjeta de fidelidad", detalle: base.stampGoal ? `Meta: ${base.stampGoal} sellos` : "Tarjeta de sellos" });
       for (const tx of m.transactions) {
@@ -248,4 +253,105 @@ function visita(s: { startedAt: Date; dishesViewed: unknown; durationMs: number 
     titulo: s.tableId ? "Escaneó el menú digital en una mesa" : "Visitó el menú digital",
     detalle: [n ? `Miró ${n} ${n === 1 ? "plato" : "platos"}` : "No abrió platos", min ? `${min} min` : ""].filter(Boolean).join(" · "),
   };
+}
+
+/** Actividad de la tienda online → línea de tiempo. Las visitas se juntan por sesión (pausas de menos de 45 min) en
+ *  «Visitó la tienda online · miró N productos», el carrito en un resumen (si terminó en pedido o quedó abandonado), y lo
+ *  demás va tal cual: «Repetir pedido», resumen del año, favoritos y cupones. */
+function eventosTienda(acts: ActividadLeida[], pedidosTienda: number[], enSuc: (rid: string) => string): Ev[] {
+  const out: Ev[] = [];
+  const txt = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+  const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+  const lista = (xs: { n: string; q: number }[], max = 4) => {
+    const s = xs.slice(0, max).map((x) => `${x.q}× ${x.n}`).join(", ");
+    return xs.length > max ? `${s} y ${xs.length - max} más` : s;
+  };
+  const nombres = (xs: string[], max = 3) => (xs.length > max ? `${xs.slice(0, max).join(", ")} y ${xs.length - max} más` : xs.join(", "));
+  const ev = (t: Date, titulo: string, detalle: string): Ev => ({ t: t.toISOString(), tipo: "tienda", origen: "tienda", titulo, detalle });
+
+  const sesiones: ActividadLeida[][] = [];
+  const abierta = new Map<string, ActividadLeida[]>();
+  for (const e of [...acts].sort((a, b) => a.t.getTime() - b.t.getTime())) {
+    const cur = abierta.get(e.restaurantId);
+    if (cur && e.t.getTime() - cur[cur.length - 1].t.getTime() < 45 * 60_000) cur.push(e);
+    else { const n = [e]; sesiones.push(n); abierta.set(e.restaurantId, n); }
+  }
+
+  for (const s of sesiones) {
+    const suc = enSuc(s[0].restaurantId);
+    const ini = s[0].t, fin = s[s.length - 1].t;
+    const vistos: string[] = [];
+    const neto = new Map<string, { q: number; p: number }>();
+    const agregados = new Map<string, number>();
+    let visita = false, pago = false, pagoTotal = 0, pedido = false, tCarrito: Date | null = null;
+    let foto: { n: string; q: number; p: number }[] | null = null;
+    for (const e of s) {
+      const d = e.detalle || {};
+      const n = txt(d.n);
+      switch (e.tipo) {
+        case "tienda_visita": visita = true; break;
+        case "producto_ver": if (n && !vistos.includes(n)) vistos.push(n); break;
+        case "carrito_agregar": {
+          if (!n) break;
+          const q = Math.max(1, num(d.q));
+          const x = neto.get(n) || { q: 0, p: num(d.p) };
+          neto.set(n, { q: x.q + q, p: num(d.p) || x.p });
+          agregados.set(n, (agregados.get(n) || 0) + q);
+          tCarrito = e.t; break;
+        }
+        case "carrito_quitar": {
+          const x = n ? neto.get(n) : null;
+          if (x) neto.set(n, { ...x, q: Math.max(0, x.q - Math.max(1, num(d.q))) });
+          tCarrito = e.t; break;
+        }
+        case "checkout_inicio": pago = true; pagoTotal = num(d.total) || pagoTotal; tCarrito = e.t; break;
+        case "checkout_abandono": {
+          pago = true; tCarrito = e.t;
+          const its = Array.isArray(d.items) ? (d.items as Record<string, unknown>[]).map((i) => ({ n: txt(i?.n), q: Math.max(1, num(i?.q)), p: num(i?.p) })).filter((i) => i.n) : [];
+          if (its.length) foto = its;
+          break;
+        }
+        case "pedido_hecho": pedido = true; break;
+        case "repetir_pedido":
+          out.push(ev(e.t, "Tocó «Repetir pedido»" + suc, d.desde === "saludo" ? "Desde el saludo de bienvenida de la tienda online" : d.desde === "mis_pedidos" ? "Desde «Mis pedidos» en la tienda online" : "Desde «Mi cuenta» en la tienda online"));
+          break;
+        case "tuanio_ver": out.push(ev(e.t, `Vio su resumen del año${num(d.anio) ? " " + num(d.anio) : ""}` + suc, "Abrió su «Tu año» en la tienda online")); break;
+        case "tuanio_cerrar": out.push(ev(e.t, `Cerró la tarjeta de su resumen del año${num(d.anio) ? " " + num(d.anio) : ""}`, "Ya no le aparece en la tienda online")); break;
+        case "favorito_agregar": out.push(ev(e.t, n ? `Marcó como favorito: ${n}` : "Marcó un producto como favorito", "Lo guardó en sus favoritos")); break;
+        case "favorito_quitar": out.push(ev(e.t, n ? `Quitó de sus favoritos: ${n}` : "Quitó un producto de sus favoritos", "Favoritos")); break;
+        case "favoritos_ver": out.push(ev(e.t, "Entró a sus favoritos" + suc, "Mi cuenta › Mis favoritos")); break;
+        case "cupon": {
+          const code = txt(d.code).toUpperCase();
+          out.push(ev(e.t, `Probó el cupón ${code || ""}`.trim(), d.ok === true ? "Le funcionó" : `No le funcionó${txt(d.why) ? ` · ${txt(d.why)}` : ""}`));
+          break;
+        }
+      }
+    }
+
+    if (visita || vistos.length) {
+      const min = Math.round((fin.getTime() - ini.getTime()) / 60_000);
+      out.push(ev(ini, "Visitó la tienda online" + suc, [
+        vistos.length ? `Miró ${vistos.length} ${vistos.length === 1 ? "producto" : "productos"}: ${nombres(vistos)}` : "No abrió productos",
+        min >= 1 ? `${min} min` : "",
+      ].filter(Boolean).join(" · ")));
+    }
+
+    if (agregados.size || pago) {
+      const t = tCarrito || fin;
+      const enCarro = foto || [...neto].filter(([, x]) => x.q > 0).map(([n, x]) => ({ n, q: x.q, p: x.p }));
+      const total = enCarro.reduce((a, x) => a + x.q * x.p, 0) || pagoTotal;
+      const pidio = pedido || pedidosTienda.some((tp) => tp >= ini.getTime() - 60_000 && tp <= t.getTime() + 6 * 3600_000);
+      const items = lista(enCarro);
+      if (pidio) {
+        out.push(ev(t, "Armó su carrito e hizo el pedido" + suc, [items, total ? clp(total) : ""].filter(Boolean).join(" · ") || "Tienda online"));
+      } else if (!enCarro.length && !pago) {
+        out.push(ev(t, "Agregó productos al carrito y los quitó" + suc, lista([...agregados].map(([n, q]) => ({ n, q })))));
+      } else if (Date.now() - t.getTime() < 30 * 60_000) {
+        out.push(ev(t, "Tiene productos en el carrito" + suc, [items, total ? clp(total) : "", pago ? "está en la pantalla de pago" : "aún no pide"].filter(Boolean).join(" · ")));
+      } else {
+        out.push(ev(t, "Dejó un carrito sin pedir (carrito abandonado)" + suc, [items, total ? clp(total) : "", pago ? "llegó a la pantalla de pago" : "no llegó a pagar"].filter(Boolean).join(" · ")));
+      }
+    }
+  }
+  return out;
 }

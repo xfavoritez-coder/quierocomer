@@ -4,6 +4,7 @@ import { alSaltarConGid } from "@/lib/guestId";
 import { X, ChevronRight, ChevronDown, ArrowLeft, User, ClipboardList, Heart, MessageCircle, MapPin, LogOut, Camera, Globe, Mail, RotateCcw, QrCode, Download, Ticket, Cake, Trash2, Pencil, Check } from "lucide-react";
 import { cuentaCompleta, reordenar, resumenItems, haceCuanto, olvidarCuenta, type Cuenta, type DireccionCliente, type ItemPedido } from "@/lib/ecommerce/cuentaCliente";
 import { guardarCuponPendiente } from "@/lib/ecommerce/pendingCoupon";
+import { registrarActividad } from "@/lib/ecommerce/actividadCliente";
 import { toast } from "sonner";
 import type { StoreTenant, StoreProduct } from "@/lib/ecommerce/storefront-data";
 import { useCartStore, type CartItemOption } from "@/lib/ecommerce/cart-store";
@@ -51,6 +52,7 @@ export default function CustomerMenu({ tenant, primaryColor, onClose, side = "ri
   useEffect(() => { if (user) cargarCuenta(); else setCuenta(null); }, [user, cargarCuenta]);
   const addItem = useCartStore((s) => s.addItem);
   const repetir = (items: ItemPedido[]) => {
+    registrarActividad(tenant.id, "repetir_pedido", { desde: "mi_cuenta" });
     const r = reordenar(items, products, addItem);
     if (r.agregados) { toast.success(r.omitidos ? `Productos agregados (${r.omitidos} ya no disponibles)` : "Productos agregados al carrito"); requestClose(); }
     else toast.error("Esos productos ya no están disponibles");
@@ -555,6 +557,7 @@ function OrdersView({ tenant, primaryColor, onClose, products }: { tenant: Store
 
   function reorder(o: MyOrder) {
     // "Volver a pedir" re-agrega usando SIEMPRE los precios ACTUALES de la carta (ver reordenar).
+    registrarActividad(tenant.id, "repetir_pedido", { desde: "mis_pedidos" });
     const r = reordenar(o.items, products, addItem);
     if (r.agregados) { toast.success(r.omitidos ? `Productos agregados (${r.omitidos} ya no disponibles)` : "Productos agregados al carrito"); onClose(); }
     else toast.error("Esos productos ya no están disponibles");
@@ -597,6 +600,7 @@ function FavoritesView({ tenant, primaryColor }: { tenant: StoreTenant; primaryC
   const [favs, setFavs] = useState<{ id: string; name: string; price: number; photos: string[]; restaurantId: string }[] | null>(null);
 
   useEffect(() => {
+    registrarActividad(tenant.id, "favoritos_ver");
     fetch("/api/qr/favorites").then((r) => (r.ok ? r.json() : null)).then((d) => {
       const list = (d?.favorites ?? []).map((f: { dish: any }) => f.dish).filter((x: any) => x && x.restaurantId === tenant.id);
       setFavs(list);

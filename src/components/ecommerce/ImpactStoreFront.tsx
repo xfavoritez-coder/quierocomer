@@ -25,6 +25,7 @@ import ImpactSkin from "./ImpactSkin";
 import { DeliveryModal } from "./StoreFront";
 import CartDrawer from "./CartDrawer";
 import { AvisoImpact } from "@/components/ecommerce/CintaAnuncios";
+import { registrarActividad } from "@/lib/ecommerce/actividadCliente";
 
 interface Props {
   tenant: StoreTenant;
@@ -73,6 +74,8 @@ export default function ImpactStoreFront({ tenant, categories, products, basePat
     if (Array.isArray(f?.dishIds)) setFavIds(new Set(f.dishIds));
   }, [tenant.favoritesEnabled, tenant.id]);
   useEffect(() => { cargarFavs(); }, [cargarFavs]);
+  // Actividad del cliente (ficha › Actividad): entró a la tienda (a los 3 s, como en Modern y Clásico, para no contar rebotes).
+  useEffect(() => { const t = setTimeout(() => registrarActividad(tenant.id, "tienda_visita"), 3000); return () => clearTimeout(t); }, [tenant.id]);
   const abrirCuenta = (vista: CustomerMenuView = "root", login = false) => { setMenuView(vista); setMenuLogin(login); setMenuOpen(true); };
   const tocarFav = useCallback((dishId: string) => {
     if (!conSesion()) {
@@ -239,6 +242,7 @@ export default function ImpactStoreFront({ tenant, categories, products, basePat
     if (p.is_sold_out) return;
     if (!deliverySelected) { setPendingProduct(p); setDeliveryModalOpen(true); return; }
     setSelectedProduct(p);
+    registrarActividad(tenant.id, "producto_ver", { id: p.id, n: p.name });
     // Actualizar URL con slug amigable: /commune/categoria/producto
     try {
       const catSlug = slugify(catById.get(p.category_id) ?? "");

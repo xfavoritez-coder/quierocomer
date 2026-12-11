@@ -24,7 +24,7 @@ type Cli = {
 };
 type Anon = { id: string; visitas: number; ultima: string };
 type Datos = { modulos: Origen[]; clientes: Cli[]; anonimos: Anon[]; totalAnonimos: number };
-type Ev = { t: string; tipo: "pedido" | "visita" | "loyalty" | "encuesta" | "recuperacion" | "registro"; origen: Origen; titulo: string; detalle: string };
+type Ev = { t: string; tipo: "pedido" | "visita" | "loyalty" | "encuesta" | "recuperacion" | "registro" | "tienda"; origen: Origen; titulo: string; detalle: string };
 type Rec = {
   id: string; tipo: string; estado: string; convertido: boolean; enviado: string | null; abierto: string | null; clic: string | null; volvio: string | null;
   cupon: string | null; motivo: string | null; detalleMotivo: string | null; comentario: string | null; diasSinVenir: number | null; frecuencia: number | null;
@@ -73,7 +73,8 @@ function Th({ k, label, n, orden, dir, onSort }: { k: string; label: string; n?:
     </th>
   );
 }
-const ACT: [string, string][] = [["todo", "Todo"], ["pedido", "Pedidos"], ["visita", "Visitas"], ["loyalty", "Loyalty"], ["encuesta", "Encuestas"], ["recuperacion", "Recuperación"]];
+// «Tienda online»: todo lo que hizo en la tienda (visitas, carrito, favoritos, «Repetir pedido», su año) y sus pedidos de ahí.
+const ACT: [string, string][] = [["todo", "Todo"], ["pedido", "Pedidos"], ["tienda", "Tienda online"], ["visita", "Visitas"], ["loyalty", "Loyalty"], ["encuesta", "Encuestas"], ["recuperacion", "Recuperación"]];
 const DIETA: Record<string, string> = { omnivore: "Come de todo", vegetarian: "Vegetariana", vegan: "Vegana", OMNIVORE: "Come de todo", VEGETARIAN: "Vegetariana", VEGAN: "Vegana" };
 const VIA: Record<string, string> = {
   birthday_banner: "Cumpleaños", post_genio: "Genio", cta_post_genio: "CTA Genio", cta_repeat_dish: "CTA Plato", cta_promo_unlock: "CTA Promo",
@@ -455,7 +456,7 @@ function FichaPanel({ id, rid, suc, isDemo, sp, setSp, lista, anonimos, onClose,
 
   const anon = id.startsWith("g_");
   const nombre = f && !f.anonimo ? f.nombre : fila?.nombre || (anon ? anonNombre(id) : "Cliente");
-  const eventos = (f?.eventos || []).filter((e) => act === "todo" || e.tipo === act || (act === "pedido" && e.tipo === "registro" && false));
+  const eventos = (f?.eventos || []).filter((e) => act === "todo" || e.tipo === act || (act === "tienda" && e.tipo === "pedido" && e.origen === "tienda"));
   const ff = f && !f.anonimo ? f : null;
   const tel = ff?.telefono || null;
   const puedeEditar = !!ff?.qrUserId && !isDemo;

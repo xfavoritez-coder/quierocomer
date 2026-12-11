@@ -10,6 +10,7 @@ import type { StoreProduct } from "@/lib/ecommerce/storefront-data";
 import { useCartStore } from "@/lib/ecommerce/cart-store";
 import { cuentaLite, reordenar, resumenItems, haceCuanto, type CuentaLite } from "@/lib/ecommerce/cuentaCliente";
 import { guardarCuponPendiente } from "@/lib/ecommerce/pendingCoupon";
+import { registrarActividad } from "@/lib/ecommerce/actividadCliente";
 
 export default function BienvenidaCliente({ restaurantId, products, color, tema = "claro", onAgregado, className = "" }: {
   restaurantId: string; products: StoreProduct[]; color: string; tema?: "claro" | "oscuro"; onAgregado?: () => void; className?: string;
@@ -48,6 +49,7 @@ export default function BienvenidaCliente({ restaurantId, products, color, tema 
   const cerrar = () => { setCerrado(true); try { sessionStorage.setItem(clave, "1"); } catch {} };
   const repetir = () => {
     if (!ultimo) return;
+    registrarActividad(restaurantId, "repetir_pedido", { desde: "saludo" });
     const r = reordenar(ultimo.items, products, addItem);
     if (r.agregados) { toast.success(r.omitidos ? `Agregamos tu pedido (${r.omitidos} ya no está${r.omitidos > 1 ? "n" : ""} disponible${r.omitidos > 1 ? "s" : ""})` : "Agregamos tu último pedido al carrito"); onAgregado?.(); }
     else toast.error("Esos productos ya no están disponibles");
