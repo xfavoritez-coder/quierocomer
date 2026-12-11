@@ -62,6 +62,7 @@ export interface EcommerceStoreConfig {
   orderNotifyEmail: string | null; // correo del local que recibe aviso de cada pedido nuevo
   survey: SurveyConfig; // encuestas de satisfacción (envío automático tras la entrega)
   recovery: RecoveryConfig; // recuperación inteligente de clientes
+  printTransport: "agent" | "imin"; // cómo imprime: agente Windows (ESC/POS) | impresora integrada iMin (SDK web Android)
   printMode: "off" | "manual" | "auto"; // impresión de comandas: off | botón manual | automática al llegar
   printPaperWidth: 58 | 80; // ancho del papel térmico en mm
   printCopies: 1 | 2; // cuántas copias de la comanda imprimir por pedido (1 o 2)
@@ -259,6 +260,7 @@ export function parseStoreConfig(raw: unknown, fb: Fallback = {}): EcommerceStor
     orderNotifyEmail: normalizeEmail(o.orderNotifyEmail),
     survey: parseSurvey(o.survey),
     recovery: parseRecovery(o.recovery),
+    printTransport: o.printTransport === "imin" ? "imin" : "agent",
     printMode: o.printMode === "auto" ? "auto" : o.printMode === "off" ? "off" : "manual",
     printPaperWidth: Number(o.printPaperWidth) === 58 ? 58 : 80,
     printCopies: Number(o.printCopies) === 2 ? 2 : 1,

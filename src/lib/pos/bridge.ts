@@ -4,6 +4,7 @@
 // el agente solo los imprime. Mismo agente que el del ecommerce (unificado).
 import { encodeComanda, encodeKitchenComanda, encodeTest, encodeCashClose, encodeBoleta, encodePrecuenta, encodeRasterReceipt, bytesToBase64 } from "./escpos";
 import { pdfBase64ToRaster } from "./pdfRaster";
+import { iminPrintKitchenComanda, iminPrintComanda, iminPrintTest, iminGetStatus } from "./iminPrint";
 
 export interface BridgeConfig {
   url: string  // ej: "http://192.168.1.10:7777" o "http://localhost:7777"
@@ -131,6 +132,32 @@ export function setBridgeUrl(url: string): void {
   localStorage.setItem(LS_KEY, url.replace(/\/$/, ''))
 }
 
+// ── Transporte de impresión: agente Windows vs impresora iMin ─────
+// 'agent' = agente local (http://localhost:7777 o reenvío por servidor).
+// 'imin'  = impresora integrada del dispositivo iMin (SDK web, ws local).
+// Se guarda por EQUIPO (localStorage), igual que la URL del agente. La config
+// de impresión del panel (PosConfigImpresionPanel) lo setea al cargar/cambiar.
+export type PrintTransport = 'agent' | 'imin'
+const LS_TRANSPORT = 'pos_print_transport'
+const LS_PAPER = 'pos_print_paper_width'
+
+export function getPrintTransport(): PrintTransport {
+  if (typeof window === 'undefined') return 'agent'
+  return localStorage.getItem(LS_TRANSPORT) === 'imin' ? 'imin' : 'agent'
+}
+export function setPrintTransport(t: PrintTransport): void {
+  if (typeof window === 'undefined') return
+  localStorage.setItem(LS_TRANSPORT, t === 'imin' ? 'imin' : 'agent')
+}
+export function getPrintPaperWidth(): 58 | 80 {
+  if (typeof window === 'undefined') return 80
+  return localStorage.getItem(LS_PAPER) === '58' ? 58 : 80
+}
+export function setPrintPaperWidth(w: 58 | 80): void {
+  if (typeof window === 'undefined') return
+  localStorage.setItem(LS_PAPER, w === 58 ? '58' : '80')
+}
+
 // ── Comandas de cocina (letra grande) — preferencia por equipo ────
 const LS_KITCHEN = 'pos_kitchen_comanda'
 
@@ -147,6 +174,7 @@ export function setKitchenMode(on: boolean): void {
 // ── API calls ─────────────────────────────────────────────────────
 
 export async function printComanda(comanda: ComandaPayload): Promise<{ ok: boolean; jobId?: string; error?: string }> {
+  if (getPrintTransport() === 'imin') return iminPrintComanda(comanda, { paperWidth: getPrintPaperWidth() })
   const url = getBridgeUrl()
   try {
     const escpos = bytesToBase64(encodeComanda(comanda))
@@ -165,6 +193,7 @@ export async function printComanda(comanda: ComandaPayload): Promise<{ ok: boole
 }
 
 export async function printKitchenComanda(payload: KitchenComandaPayload): Promise<{ ok: boolean; jobId?: string; error?: string }> {
+  if (getPrintTransport() === 'imin') return iminPrintKitchenComanda(payload, { paperWidth: getPrintPaperWidth() })
   const url = getBridgeUrl()
   try {
     const escpos = bytesToBase64(encodeKitchenComanda(payload))
@@ -183,6 +212,7 @@ export async function printKitchenComanda(payload: KitchenComandaPayload): Promi
 }
 
 export async function printCashClose(payload: CashClosePayload): Promise<{ ok: boolean; jobId?: string; error?: string }> {
+  if (getPrintTransport() === 'imin') return { ok: false, error: 'El cierre de caja aún no se imprime en impresora iMin' }
   const url = getBridgeUrl()
   try {
     const escpos = bytesToBase64(encodeCashClose(payload))
@@ -226,6 +256,7 @@ export function buildPrecuentaEscposMulti(payloads: PrecuentaPayload[]): string 
 /** Imprime varias precuentas en un solo job en el agente local. */
 export async function printPrecuentaMulti(payloads: PrecuentaPayload[], jobId: string): Promise<{ ok: boolean; jobId?: string; error?: string }> {
   if (!payloads.length) return { ok: false, error: "Nada para imprimir" }
+  if (getPrintTransport() === 'imin') return { ok: false, error: 'La precuenta aún no se imprime en impresora iMin' }
   const url = getBridgeUrl()
   try {
     const escpos = bytesToBase64(concatPrecuentas(payloads))
@@ -244,6 +275,7 @@ export async function printPrecuentaMulti(payloads: PrecuentaPayload[], jobId: s
 }
 
 export async function printPrecuenta(payload: PrecuentaPayload): Promise<{ ok: boolean; jobId?: string; error?: string }> {
+  if (getPrintTransport() === 'imin') return { ok: false, error: 'La precuenta aún no se imprime en impresora iMin' }
   const url = getBridgeUrl()
   try {
     const escpos = bytesToBase64(encodePrecuenta(payload))
@@ -262,6 +294,7 @@ export async function printPrecuenta(payload: PrecuentaPayload): Promise<{ ok: b
 }
 
 export async function printBoleta(payload: BoletaPayload): Promise<{ ok: boolean; jobId?: string; error?: string }> {
+  if (getPrintTransport() === 'imin') return { ok: false, error: 'La boleta aún no se imprime en impresora iMin' }
   const url = getBridgeUrl()
   try {
     const escpos = bytesToBase64(encodeBoleta(payload))
@@ -315,6 +348,7 @@ async function pngToRaster(pngBase64: string, maxWidth = 576): Promise<{ width: 
 }
 
 export async function printBoletaForOrder(posOrderId: string, opts?: { retries?: number; intervalMs?: number }): Promise<{ ok: boolean; printed?: boolean; error?: string; notReady?: boolean }> {
+  if (getPrintTransport() === 'imin') return { ok: false, error: 'La boleta aún no se imprime en impresora iMin' }
   const retries = opts?.retries ?? 1
   const interval = opts?.intervalMs ?? 2000
   for (let i = 0; i < retries; i++) {
@@ -367,6 +401,7 @@ export async function printBoletaForOrder(posOrderId: string, opts?: { retries?:
 }
 
 export async function printTest(): Promise<{ ok: boolean; error?: string }> {
+  if (getPrintTransport() === 'imin') return iminPrintTest({ paperWidth: getPrintPaperWidth() })
   const url = getBridgeUrl()
   try {
     const escpos = bytesToBase64(encodeTest())
@@ -412,6 +447,11 @@ export async function setupPrinter(cfg: { target: 'default' | 'name' | 'ip'; nam
 }
 
 export async function getBridgeStatus(): Promise<BridgeStatus> {
+  if (getPrintTransport() === 'imin') {
+    const s = await iminGetStatus()
+    if (s.ok) return { ok: true, printer: { ok: true, mode: 'imin' + (s.connType ? ' ' + s.connType : '') } }
+    return { ok: false, error: s.error || 'Impresora iMin no conectada' }
+  }
   const url = getBridgeUrl()
   try {
     const res = await fetch(`${url}/status`, {

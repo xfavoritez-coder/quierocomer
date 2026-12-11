@@ -4,12 +4,15 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import {
   getBridgeUrl, setBridgeUrl, getBridgeStatus, printTest, printKitchenComanda,
   listPrinters, setupPrinter, getKitchenMode, setKitchenMode,
+  setPrintTransport, setPrintPaperWidth, type PrintTransport,
 } from '@/lib/pos/bridge'
+import { iminGetStatus, getIminConnType, setIminConnType, getIminIp, setIminIp } from '@/lib/pos/iminPrint'
 import { buildPrintAgentInstaller, buildPrintAgentUninstaller } from '@/lib/ecommerce/printAgentScript'
 
 const POS_DRIVER_URL = 'https://awbeyxfqtrdfhengabmw.supabase.co/storage/v1/object/public/fotos/drivers/diver-generico-pos.exe'
 
 interface PrintCfg {
+  printTransport: PrintTransport
   printMode: 'off' | 'manual' | 'auto'
   printPaperWidth: 58 | 80
   printCopies: 1 | 2
@@ -24,6 +27,7 @@ interface PrintCfg {
   [key: string]: unknown
 }
 const PRINT_CFG_DEFAULTS: PrintCfg = {
+  printTransport: 'agent',
   printMode: 'manual', printPaperWidth: 80, printCopies: 1,
   kitchenComanda: false, printTarget: 'default',
   printerName: null, printerIp: null,
@@ -77,6 +81,14 @@ export default function PosConfigImpresionPanel({ restaurantId, title, onBack }:
   const [printCfg,     setPrintCfg]     = useState<PrintCfg>(PRINT_CFG_DEFAULTS)
   const [loadingPrint, setLoadingPrint] = useState(true)
   const [savingPrint,  setSavingPrint]  = useState(false)
+
+  // iMin (impresora integrada Android)
+  const [iminChecking, setIminChecking] = useState(false)
+  const [iminStatus,   setIminStatus]   = useState<{ ok: boolean; connType?: string; statusText?: string; error?: string } | null>(null)
+  const [iminConn,     setIminConn]     = useState<'auto' | 'SPI' | 'USB' | 'Bluetooth'>('auto')
+  const [iminIp,       setIminIpState]  = useState('127.0.0.1')
+  const [iminTesting,  setIminTesting]  = useState(false)
+  const [iminTestMsg,  setIminTestMsg]  = useState('')
   const printerNameRef   = useRef<HTMLInputElement>(null)
   const printerIpRef     = useRef<HTMLInputElement>(null)
   const kitchenNameRef   = useRef<HTMLInputElement>(null)
@@ -93,6 +105,7 @@ export default function PosConfigImpresionPanel({ restaurantId, title, onBack }:
       if (r.ok && d.config) {
         const c = d.config
         setPrintCfg({
+          printTransport: c.printTransport === 'imin' ? 'imin' : 'agent',
           printMode: c.printMode ?? 'manual', printPaperWidth: c.printPaperWidth ?? 80,
           printCopies: c.printCopies ?? 1, kitchenComanda: c.kitchenComanda ?? false,
           printTarget: c.printTarget ?? 'default', printerName: c.printerName ?? null,
@@ -100,6 +113,9 @@ export default function PosConfigImpresionPanel({ restaurantId, title, onBack }:
           kitchenPrinterName: c.kitchenPrinterName ?? null, kitchenPrinterIp: c.kitchenPrinterIp ?? null,
           printToken: c.printToken ?? null, ...c,
         })
+        // Espeja a localStorage (fuente de verdad en el equipo para bridge.ts).
+        setPrintTransport(c.printTransport === 'imin' ? 'imin' : 'agent')
+        setPrintPaperWidth(c.printPaperWidth === 58 ? 58 : 80)
       }
     } catch { /* noop */ }
     setLoadingPrint(false)
@@ -110,6 +126,9 @@ export default function PosConfigImpresionPanel({ restaurantId, title, onBack }:
     if (!restaurantId) return
     const next = { ...printCfg, ...patch }
     setPrintCfg(next); setSavingPrint(true)
+    // Espeja al equipo (bridge.ts lee de localStorage).
+    setPrintTransport(next.printTransport === 'imin' ? 'imin' : 'agent')
+    setPrintPaperWidth(next.printPaperWidth === 58 ? 58 : 80)
     try {
       const r = await fetch('/api/panel/ecommerce/settings', {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
@@ -122,6 +141,24 @@ export default function PosConfigImpresionPanel({ restaurantId, title, onBack }:
   }
 
   const toggleKitchen = () => { const v = !kitchen; setKitchen(v); setKitchenMode(v) }
+
+  // ── iMin ──────────────────────────────────────────────────────────
+  useEffect(() => { setIminConn(getIminConnType()); setIminIpState(getIminIp()) }, [])
+  const checkImin = useCallback(async () => {
+    setIminChecking(true); setIminStatus(null)
+    const s = await iminGetStatus()
+    setIminStatus(s); setIminChecking(false)
+  }, [])
+  // Al entrar en modo iMin, verifica automáticamente.
+  useEffect(() => { if (!loadingPrint && printCfg.printTransport === 'imin' && iminStatus === null) checkImin() }, [loadingPrint, printCfg.printTransport, iminStatus, checkImin])
+  const iminTest = async () => {
+    setIminTesting(true); setIminTestMsg('')
+    const r = await printTest()
+    setIminTestMsg(r.ok ? '✓ Revisa la impresora' : '✗ ' + (r.error || 'Error'))
+    setIminTesting(false)
+  }
+  const changeIminConn = (t: 'auto' | 'SPI' | 'USB' | 'Bluetooth') => { setIminConn(t); setIminConnType(t); setIminStatus(null) }
+  const changeIminIp = (ip: string) => { const v = ip.trim() || '127.0.0.1'; setIminIpState(v); setIminIp(v); setIminStatus(null) }
 
   const autoDetect = async () => {
     setChecking(true); setStatus(null); setPrinters(null)
@@ -225,6 +262,62 @@ export default function PosConfigImpresionPanel({ restaurantId, title, onBack }:
         )}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
 
+          {/* Tipo de impresora */}
+          <div>
+            <div style={{ fontSize: '0.74rem', fontWeight: 800, color: 'var(--ink-3)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 6 }}>Tipo de impresora</div>
+            <select value={printCfg.printTransport} onChange={e => savePrintPatch({ printTransport: e.target.value === 'imin' ? 'imin' : 'agent' })} style={selSt} disabled={savingPrint}>
+              <option value="agent">Agente (PC Windows + impresora)</option>
+              <option value="imin">Impresora iMin integrada (POS Android)</option>
+            </select>
+            <p style={{ fontSize: '0.72rem', color: 'var(--ink-3)', margin: '6px 0 0', lineHeight: 1.5 }}>
+              {printCfg.printTransport === 'imin'
+                ? 'Imprime en la impresora integrada del equipo iMin, desde el propio navegador. Esta configuración debe hacerse EN el equipo iMin.'
+                : 'Imprime a través del agente instalado en un PC Windows de la tienda.'}
+            </p>
+          </div>
+
+          {/* iMin (impresora integrada Android) */}
+          {printCfg.printTransport === 'imin' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div style={{ fontSize: '0.74rem', fontWeight: 800, color: 'var(--ink-3)', textTransform: 'uppercase', letterSpacing: '.06em' }}>Impresora iMin</div>
+              {iminChecking ? (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 0', color: 'var(--ink-3)', fontSize: '0.84rem' }}>
+                  <div style={{ width: 20, height: 20, borderRadius: '50%', border: '3px solid var(--line)', borderTopColor: 'var(--amber)', animation: 'spin 1s linear infinite', flexShrink: 0 }} />
+                  Buscando la impresora iMin…
+                </div>
+              ) : (
+                <div style={{ background: iminStatus?.ok ? '#dcfce7' : 'var(--amber-tint)', border: `1.5px solid ${iminStatus?.ok ? '#16a34a' : 'var(--amber)'}`, borderRadius: 12, padding: '12px 14px', display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <span style={{ fontSize: '1.4rem' }}>🖨️</span>
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--ink)' }}>{iminStatus?.ok ? 'Impresora iMin conectada' : 'No se detecta la impresora iMin'}</div>
+                    <div style={{ fontSize: '0.74rem', color: iminStatus?.ok ? '#16a34a' : 'var(--amber-press)', fontWeight: 600 }}>
+                      {iminStatus?.ok ? `✓ Conectada${iminStatus.connType ? ' · ' + iminStatus.connType : ''}${iminStatus.statusText ? ' · ' + iminStatus.statusText : ''}` : (iminStatus?.error || 'Abre esta pantalla EN el equipo iMin')}
+                    </div>
+                  </div>
+                </div>
+              )}
+              <button onClick={iminTest} disabled={iminTesting} style={{ ...amberBtn, opacity: iminTesting ? 0.7 : 1 }}>{iminTesting ? 'Imprimiendo…' : '🖨️  Imprimir comanda de prueba'}</button>
+              {iminTestMsg && <p style={{ textAlign: 'center', fontWeight: 600, fontSize: '0.84rem', color: iminTestMsg.startsWith('✓') ? '#16a34a' : '#e05252', margin: 0 }}>{iminTestMsg}</p>}
+              <button onClick={checkImin} style={ghostBtn}>Verificar de nuevo</button>
+              <div>
+                <div style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--ink-2)', marginBottom: 5 }}>Conexión</div>
+                <select value={iminConn} onChange={e => changeIminConn(e.target.value as any)} style={selSt}>
+                  <option value="auto">Automática (recomendado)</option>
+                  <option value="SPI">SPI (M2, M2 Pro…)</option>
+                  <option value="USB">USB (D1, D4, Swift, Falcon…)</option>
+                  <option value="Bluetooth">Bluetooth integrado</option>
+                </select>
+                <p style={{ fontSize: '0.72rem', color: 'var(--ink-3)', margin: '6px 0 0', lineHeight: 1.5 }}>Si no conecta en «Automática», elige el canal del modelo. El ancho de papel se toma de «Configuración» más abajo.</p>
+              </div>
+              <details>
+                <summary style={{ fontSize: '0.74rem', color: 'var(--ink-3)', cursor: 'pointer' }}>Avanzado · IP del servicio</summary>
+                <input type="text" defaultValue={iminIp} onBlur={e => changeIminIp(e.target.value)} placeholder="127.0.0.1" style={{ ...inputSt, marginTop: 6 }} />
+                <p style={{ fontSize: '0.72rem', color: 'var(--ink-3)', margin: '6px 0 0', lineHeight: 1.5 }}>Normalmente <code>127.0.0.1</code> (el propio equipo). Cámbialo solo para imprimir en otro iMin de la red.</p>
+              </details>
+            </div>
+          )}
+
+          {printCfg.printTransport === 'agent' && (<>
           {/* Agente */}
           <div style={{ fontSize: '0.74rem', fontWeight: 800, color: 'var(--ink-3)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 4 }}>Agente</div>
           {checking ? (
@@ -269,6 +362,7 @@ export default function PosConfigImpresionPanel({ restaurantId, title, onBack }:
               {clearMsg && <p style={{ textAlign: 'center', fontSize: '0.78rem', color: 'var(--ink-2)', margin: 0 }}>{clearMsg}</p>}
             </div>
           )}
+          </>)}
 
           {/* Comandas de cocina test mode */}
           <ToggleRow title="Modo cocina para comanda de prueba" desc="La prueba de impresión usa formato de cocina: letra grande, cliente y dirección, sin precios." checked={kitchen} onChange={toggleKitchen} />
@@ -304,6 +398,7 @@ export default function PosConfigImpresionPanel({ restaurantId, title, onBack }:
                 </div>
               </div>
               <ToggleRow title="Comanda de cocina" desc="Imprime una comanda adicional con letra grande: producto, modificadores, comentarios, cliente. Sin precios." checked={printCfg.kitchenComanda} disabled={savingPrint} onChange={() => savePrintPatch({ kitchenComanda: !printCfg.kitchenComanda })} />
+              {printCfg.printTransport === 'agent' && (<>
               <div>
                 <div style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--ink-2)', marginBottom: 5 }}>Impresora del agente</div>
                 <select value={printCfg.printTarget} onChange={e => savePrintPatch({ printTarget: e.target.value as 'default' | 'name' | 'ip' })} style={selSt} disabled={savingPrint}>
@@ -339,10 +434,12 @@ export default function PosConfigImpresionPanel({ restaurantId, title, onBack }:
                   )}
                 </div>
               )}
+              </>)}
             </div>
           )}
 
           {/* Token + downloads */}
+          {printCfg.printTransport === 'agent' && (<>
           <div style={{ fontSize: '0.74rem', fontWeight: 800, color: 'var(--ink-3)', textTransform: 'uppercase', letterSpacing: '.06em', marginTop: 4, marginBottom: 4 }}>Token del agente</div>
           <div style={{ background: 'var(--sunk)', border: '1px solid var(--line)', borderRadius: 12, padding: '12px' }}>
             {printCfg.printToken ? (
@@ -365,6 +462,7 @@ export default function PosConfigImpresionPanel({ restaurantId, title, onBack }:
             )}
             {dlMsg && <p style={{ fontSize: '0.76rem', color: 'var(--ink-2)', margin: '8px 0 0' }}>{dlMsg}</p>}
           </div>
+          </>)}
 
         </div>
       </div>
