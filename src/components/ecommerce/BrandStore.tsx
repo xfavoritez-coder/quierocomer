@@ -9,7 +9,7 @@
 //  sí navega a /ecommerce/<sucursal>/checkout (reutiliza el checkout existente).
 // ═══════════════════════════════════════════════════════════
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Bike, Store, X, Loader2 } from "lucide-react";
+import { Bike, Store, X, Loader2, Home, MapPin } from "lucide-react";
 import { toast } from "sonner";
 import StoreFront, { type BrandControls } from "./StoreFront";
 import ModernStoreFront from "./ModernStoreFront";
@@ -20,6 +20,7 @@ import { computeDistanceFee } from "@/lib/ecommerce/delivery";
 import { clp } from "@/lib/ecommerce/format";
 import { capturePendingCouponFromUrl } from "@/lib/ecommerce/pendingCoupon";
 import { formatPlaceAddress, placeAddressParts, type AddressParts } from "@/lib/ecommerce/address";
+import { misDirecciones, separarDireccion, type DireccionCliente } from "@/lib/ecommerce/cuentaCliente";
 
 function haversineKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
   const R = 6371, toRad = (d: number) => (d * Math.PI) / 180;
@@ -286,6 +287,26 @@ function BranchPicker({ brand, currentSlug, switching, fetchStorefront, onChoose
   // Pre-fill the input with saved address
   useEffect(() => { if (savedAddr?.address && inputRef.current && !inputRef.current.value) inputRef.current.value = savedAddr.address; }, [savedAddr]);
 
+  // Direcciones guardadas del cliente con sesión (son de la cuenta, sirven para cualquier sucursal de la marca).
+  // Elegir una solo rellena la dirección: la sucursal y el costo se calculan igual que si la escribiera.
+  const [guardadas, setGuardadas] = useState<DireccionCliente[]>([]);
+  const [elegida, setElegida] = useState<string | null>(null);
+  const ridGuardadas = brand.branches.find((b) => b.deliveryEnabled)?.id ?? brand.branches[0]?.id;
+  useEffect(() => {
+    if (!hasDelivery || !ridGuardadas) return;
+    let vivo = true;
+    misDirecciones(ridGuardadas).then((d) => { if (vivo) setGuardadas(d.filter((x) => x.lat != null && x.lng != null).slice(0, 4)); });
+    return () => { vivo = false; };
+  }, [hasDelivery, ridGuardadas]);
+  function usarGuardada(gd: DireccionCliente) {
+    if (gd.lat == null || gd.lng == null) return;
+    const { calle, detalle } = separarDireccion(gd.address);
+    setElegida(gd.address);
+    setDetails(detalle);
+    if (inputRef.current) inputRef.current.value = calle;
+    setDest({ lat: gd.lat, lng: gd.lng, address: calle, parts: { street: "", comuna: "", city: "", region: "", country: "" }, hasNumber: /\d/.test(calle) });
+  }
+
   // Evalúa TODAS las sucursales con delivery para la dirección escrita y determina
   // cuáles la CUBREN (su zona de reparto la incluye), con su costo. Así no se elige
   // la más cercana en línea recta, sino la que realmente puede repartir ahí.
@@ -355,6 +376,7 @@ function BranchPicker({ brand, currentSlug, switching, fetchStorefront, onChoose
       // ¿La dirección elegida trae numeración de calle? (componente street_number).
       const hasNumber = Array.isArray(place?.address_components) && place.address_components.some((c: { types?: string[] }) => c.types?.includes("street_number"));
       setDest({ lat: loc.lat(), lng: loc.lng(), address: cleanAddr, parts: placeAddressParts(place, inputRef.current!.value), hasNumber });
+      setElegida(null);
     });
     inputRef.current.addEventListener("keydown", (e) => { if (e.key === "Enter") e.preventDefault(); });
     return () => { g.maps.event?.removeListener?.(listener); };
@@ -397,6 +419,29 @@ function BranchPicker({ brand, currentSlug, switching, fetchStorefront, onChoose
 
         {tab === "delivery" ? (
           <div>
+            {guardadas.length > 0 && (
+              <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 10 }}>
+                <span style={{ fontSize: "0.72rem", fontWeight: 800, color: "#6b7280", textTransform: "uppercase", letterSpacing: ".04em" }}>Tus direcciones</span>
+                {guardadas.map((gd) => {
+                  const { calle, detalle } = separarDireccion(gd.address);
+                  const corta = calle.split(",").slice(0, 2).join(",");
+                  const on = elegida === gd.address;
+                  const esCasa = /casa|hogar|depto/i.test(gd.label || "");
+                  return (
+                    <button key={gd.address} type="button" onClick={() => usarGuardada(gd)}
+                      style={{ width: "100%", display: "flex", alignItems: "center", gap: 10, padding: "9px 12px", borderRadius: 12, border: `1px solid ${on ? accent : "#e5e7eb"}`, background: on ? `${accent}12` : "#fff", textAlign: "left", cursor: "pointer" }}>
+                      <span style={{ width: 32, height: 32, borderRadius: 999, display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0, background: `${accent}1A`, color: accent }}>
+                        {esCasa ? <Home size={16} /> : <MapPin size={16} />}
+                      </span>
+                      <span style={{ minWidth: 0, flex: 1 }}>
+                        <span style={{ display: "block", fontSize: "0.88rem", fontWeight: 700, color: "#1f2937", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{gd.label || corta}</span>
+                        {(gd.label || detalle) && <span style={{ display: "block", fontSize: "0.76rem", color: "#6b7280", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{gd.label ? corta : ""}{gd.label && detalle ? " · " : ""}{detalle ? `Dpto/casa ${detalle}` : ""}</span>}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
             <label style={{ display: "block", fontSize: "0.72rem", fontWeight: 800, color: "#6b7280", textTransform: "uppercase", letterSpacing: ".04em", marginBottom: 6, marginTop: 6 }}>Tu dirección</label>
             <input ref={inputRef} placeholder={gmapsReady ? "Ej: Av. Providencia 1234, Santiago" : "Cargando mapa…"} className="qc-bp-input" style={{ width: "100%", padding: "11px 12px", borderRadius: 12, border: "1px solid #e5e7eb", fontSize: "16px", outline: "none", boxSizing: "border-box" }} />
             <style>{`.qc-bp-input::placeholder{color:#b0b8c1!important}`}</style>
