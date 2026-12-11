@@ -18,10 +18,12 @@
 import { prisma } from "@/lib/prisma";
 
 export const EXP = "landing";
-export const VARIANTES = ["a", "b", "c", "d"] as const;
+// StoryBrand (c) se quitó del experimento (dueño, dic 2026): no recibe visitantes ni sale en /admin. Su página
+// /lp/c sigue existiendo (se ve con ?lp=c) y sus visitas antiguas quedan guardadas.
+export const VARIANTES = ["a", "b", "d"] as const;
 export type Variante = (typeof VARIANTES)[number];
-export const NOMBRES: Record<Variante, string> = { a: "Portada actual", b: "Por dueños de restaurante", c: "StoryBrand", d: "Sitio anterior (sube tu carta)" };
-export const RUTA: Record<Variante, string> = { a: "/", b: "/lp/b", c: "/lp/c", d: "/lp/d" };
+export const NOMBRES: Record<Variante, string> = { a: "Portada actual", b: "Por dueños de restaurante", d: "Sitio anterior (sube tu carta)" };
+export const RUTA: Record<Variante, string> = { a: "/", b: "/lp/b", d: "/lp/d" };
 export const esVariante = (v: unknown): v is Variante => typeof v === "string" && (VARIANTES as readonly string[]).includes(v);
 
 const MIN_VISITAS = 100;
@@ -84,7 +86,7 @@ export async function porDia() {
   const rs = await prisma.$queryRawUnsafe<{ dia: string; variante: string; visitas: bigint; registros: bigint }[]>(
     `SELECT to_char(("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE 'America/Santiago', 'YYYY-MM-DD') AS dia, "variante", count(*) AS visitas, count("registroAt") AS registros
      FROM "ExperimentoVisita" WHERE "experimento" = $1 AND "createdAt" > now() - interval '30 days' GROUP BY 1, 2 ORDER BY 1`, EXP);
-  return rs.map((r) => ({ dia: r.dia, variante: r.variante, visitas: Number(r.visitas), registros: Number(r.registros) }));
+  return rs.filter((r) => esVariante(r.variante)).map((r) => ({ dia: r.dia, variante: r.variante, visitas: Number(r.visitas), registros: Number(r.registros) }));
 }
 
 // ── Muestreo de Thompson ────────────────────────────────────────────────────
@@ -106,7 +108,7 @@ export function probMejor(st: Stat[], n = 20000): Record<Variante, number> {
     for (const s of st) { const x = beta(1 + s.registros, 1 + Math.max(0, s.visitas - s.registros)); if (x > max) { max = x; mejor = s.variante; } }
     gana[mejor]++;
   }
-  return { a: gana.a / n, b: gana.b / n, c: gana.c / n, d: gana.d / n };
+  return Object.fromEntries(VARIANTES.map((v) => [v, gana[v] / n])) as Record<Variante, number>;
 }
 
 /** % de visitantes nuevos que recibe cada variante. */

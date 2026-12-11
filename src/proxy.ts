@@ -149,7 +149,7 @@ async function portada(req: NextRequest, event?: NextFetchEvent) {
   if (!e?.activo) return NextResponse.next();
   const peso = (v: string) => Number(e.pesos[v]) || 0;
   let v = req.cookies.get("qc_lp")?.value || "";
-  const TODAS = ["a", "b", "c", "d"];
+  const TODAS = ["a", "b", "d"]; // StoryBrand (c) fuera del experimento (dic 2026)
   if (!TODAS.includes(v) || peso(v) <= 0) {
     // Sorteo según el % de cada variante (la que va ganando sale más).
     const tot = TODAS.reduce((s, x) => s + peso(x), 0);
