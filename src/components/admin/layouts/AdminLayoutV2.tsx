@@ -314,11 +314,17 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
   usePanelLang();
   const selected: any = restaurants.find((r) => r.id === selectedRestaurantId) || restaurants[0];
   const plan = selected?.plan || activePlan;
+  // Locales de la vista «Todas» / marca / varias (se llena más abajo, cuando se sabe la vista).
+  const [idsMenu, setIdsMenu] = useState<string[] | null>(null);
+  // Con varias sucursales en la vista, cada módulo sale en el menú si AL MENOS UNA lo tiene (dueño, dic 2026: en
+  // «Todas» no salía el Punto de venta porque la sucursal elegida por dentro no lo tenía, aunque las otras sí).
+  const localesNav: any[] = (() => { const v = idsMenu ? restaurants.filter((r: any) => idsMenu.includes(r.id)) : []; return v.length > 1 ? v : [selected]; })();
+  const alguno = (k: string) => localesNav.some((r) => !!r?.[k]);
   const nav = buildNav(basePath, {
     hasToteat: !!selected?.hasToteat, plan, hasControl: !!selected?.hasControl, hasFinancial: !!selected?.hasFinancial,
-    slug: selected?.slug, hasLoyalty, profileType: selected?.profileType || "RESTAURANT", hasEcommerce: !!selected?.ecommerceEnabled,
-    hasBodega: !!selected?.bodegaEnabled, hasCentroPedidos: !!selected?.centroPedidosEnabled, hasPos: !!selected?.posEnabled,
-    hasApp: !!selected?.appEnabled, orderingHidden: !!selected?.orderingNavHidden, isSuperAdmin: role === "SUPERADMIN", finanzas: !!selected?.finanzasOn,
+    slug: selected?.slug, hasLoyalty, profileType: selected?.profileType || "RESTAURANT", hasEcommerce: alguno("ecommerceEnabled"),
+    hasBodega: alguno("bodegaEnabled"), hasCentroPedidos: alguno("centroPedidosEnabled"), hasPos: alguno("posEnabled"),
+    hasApp: alguno("appEnabled"), orderingHidden: !!selected?.orderingNavHidden, isSuperAdmin: role === "SUPERADMIN", finanzas: alguno("finanzasOn"),
   });
   // Mismo filtro por usuario que el menú actual.
   const memberSections = selected?.menuSections as string[] | null | undefined;
@@ -341,10 +347,8 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
   // activarlo; solo se esconde si el rol de la persona no tiene ese permiso. Quien no puede activar (cajero,
   // garzón) ve la vitrina con «Pídele al dueño del local que lo active».
   const msKey = JSON.stringify(ms);
-  // Locales de la vista «Todas» / marca / varias (se llena más abajo, cuando se sabe la vista). Con varias sucursales
-  // el módulo queda abierto si AL MENOS UNA lo tiene (dueño, dic 2026: en «Todas» de Kojo + Horus Vegan salía
-  // «Activar» en Campañas porque solo se miraba la sucursal elegida, Horus, aunque las 3 de Kojo lo tienen).
-  const [idsMenu, setIdsMenu] = useState<string[] | null>(null);
+  // Con varias sucursales el módulo queda abierto si AL MENOS UNA lo tiene (dueño, dic 2026: en «Todas» de Kojo +
+  // Horus Vegan salía «Activar» en Campañas porque solo se miraba la sucursal elegida, Horus, aunque las 3 de Kojo lo tienen).
   const idsMenuKey = idsMenu ? idsMenu.join(",") : "";
   const locked = useMemo(() => {
     const out: Locked = {};
