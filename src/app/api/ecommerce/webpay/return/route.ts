@@ -62,16 +62,30 @@ async function handle(req: NextRequest) {
   //  - "Anular compra" → Transbank devuelve TBK_TOKEN (sin token_ws).
   //  - Timeout (~10 min sin completar) → devuelve solo TBK_ORDEN_COMPRA / TBK_ID_SESION,
   //    sin token_ws ni TBK_TOKEN.
-  if (!tokenWs && (tbkToken || tbkOrden)) {
-    const isTimeout = !tbkToken && !!tbkOrden;
-    const order = await prisma.onlineOrder.findFirst({
-      where: tbkToken ? { webpayToken: tbkToken } : { webpayBuyOrder: tbkOrden! },
-      select: { id: true, total: true, createdAt: true, webpayBuyOrder: true, statusHistory: true, restaurant: { select: { slug: true, ecommerceStoreConfig: true } } },
-    });
+  //  - Error en el formulario de pago ("cuarto flujo", doc. Transbank): llegan
+  //    token_ws Y los TBK_* JUNTOS. Antes commiteábamos igual y Transbank respondía
+  //    422 "Invalid status '…' while authorizing" (quedaba como commit_error). La
+  //    regla oficial es NO hacer commit salvo en un retorno de flujo normal: commit
+  //    solo cuando viene token_ws SIN ninguno de los TBK_*. Verificado contra
+  //    Transbank: estos pagos NO quedan cobrados, así que se marcan fallidos sin commit.
+  const hasAbortParams = !!(tbkToken || tbkSesion || tbkOrden);
+  if (hasAbortParams) {
+    const isFormError = !!tokenWs; // token_ws + TBK_* juntos = error en el formulario (cuarto flujo)
+    const isTimeout = !tokenWs && !tbkToken && !!tbkOrden;
+    const lookup = tokenWs ? { webpayToken: tokenWs } : tbkToken ? { webpayToken: tbkToken } : tbkOrden ? { webpayBuyOrder: tbkOrden } : null;
+    const order = lookup ? await prisma.onlineOrder.findFirst({
+      where: lookup,
+      select: { id: true, total: true, createdAt: true, webpayBuyOrder: true, statusHistory: true, paymentStatus: true, restaurant: { select: { slug: true, ecommerceStoreConfig: true } } },
+    }) : null;
+    // Si ese pedido ya quedó pagado (p.ej. un retorno de flujo normal llegó primero),
+    // no lo tocamos: respetamos el pago y lo mandamos al seguimiento.
+    if (order?.paymentStatus === "paid") return NextResponse.redirect(pedidoFor(order.id), 303);
     const secs = secsSince(order?.createdAt);
-    const category = isTimeout ? "timeout" : "user_aborted";
-    const reason = isTimeout ? "Se agotó el tiempo del formulario de Webpay" : "Cancelado por el cliente en el formulario de Webpay";
-    console.warn(`[webpay-return] ${category}`, JSON.stringify({ orderId: order?.id, buyOrder: order?.webpayBuyOrder, amount: order?.total, secondsOnForm: secs, tbkOrdenCompra: tbkOrden, tbkIdSesion: tbkSesion }));
+    const category = isFormError ? "form_error" : isTimeout ? "timeout" : "user_aborted";
+    const reason = isFormError
+      ? "Error o cancelación en el formulario de Webpay (no se completó el pago)"
+      : isTimeout ? "Se agotó el tiempo del formulario de Webpay" : "Cancelado por el cliente en el formulario de Webpay";
+    console.warn(`[webpay-return] ${category}`, JSON.stringify({ orderId: order?.id, buyOrder: order?.webpayBuyOrder, amount: order?.total, secondsOnForm: secs, hadTokenWs: !!tokenWs, tbkToken: !!tbkToken, tbkOrdenCompra: tbkOrden, tbkIdSesion: tbkSesion }));
     if (order) await prisma.onlineOrder.update({
       where: { id: order.id },
       data: { paymentStatus: "failed", statusHistory: withPaymentLog(order.statusHistory, { category, reason, secondsOnForm: secs }) },
