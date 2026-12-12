@@ -106,15 +106,15 @@ async function siguienteNumero(tx: Tx, rid: string): Promise<number> {
 
 // ── Crear ───────────────────────────────────────────────────────────────────────────────────────────
 
-async function nuevoOnline(tx: Tx, L: Local, now: Date, tipo: "tienda" | "wsp" | "mostrador") {
-  const ls = await lineas(tx, L.id, 1, 4);
-  if (!ls.length) return;
+async function nuevoOnline(tx: Tx, L: Local, now: Date, tipo: "tienda" | "wsp" | "mostrador", quien?: { nombre: string; fono?: string | null }): Promise<{ ooId: string; pago: number } | null> {
+  const ls = await lineas(tx, L.id, quien ? 2 : 1, 4);
+  if (!ls.length) return null;
   const sub = subtotal(ls);
   const delivery = tipo !== "mostrador" && chance(0.6);
   const fee = delivery ? pick([1990, 2490, 2990]) : 0;
   const total = sub + fee;
-  const cliente = tipo === "mostrador" && chance(0.4) ? "Venta rápida" : nombre();
-  const phone = fono();
+  const cliente = quien?.nombre || (tipo === "mostrador" && chance(0.4) ? "Venta rápida" : nombre());
+  const phone = quien?.fono || fono();
   const plan: Plan = { prep: int(12, 24), espera: int(1, 5), viaje: int(10, 22), driverId: delivery && L.drivers.length ? pick(L.drivers).id : null };
   const metodo = tipo === "tienda" ? (chance(0.7) ? "webpay" : pick(["transferencia", "efectivo"])) : tipo === "wsp" ? pick(["transferencia", "efectivo"]) : pick(["debito", "credito", "efectivo"]);
   const pagado = metodo === "webpay" || tipo === "mostrador";
@@ -135,7 +135,7 @@ async function nuevoOnline(tx: Tx, L: Local, now: Date, tipo: "tienda" | "wsp" |
         createdAt: now,
       },
     });
-    return;
+    return { ooId, pago: sub };
   }
 
   const orderNumber = await siguienteNumero(tx, L.id);
@@ -168,6 +168,41 @@ async function nuevoOnline(tx: Tx, L: Local, now: Date, tipo: "tienda" | "wsp" |
       createdAt: now,
     },
   });
+  return { ooId, pago: sub };
+}
+
+// ── Cliente recuperado (dueño, dic 2026): al mostrar la demo, la notificación «Recuperaste a …» tiene que estar
+// siempre fresca. Cada día vuelve un cliente perdido de la demo con su cupón (desde las 8 de la mañana) y otro en la
+// noche: pide por la tienda online y queda su RecoveryEnrollment «converted» (qcvivo_, se borra al cambiar el día).
+// Status «converted» y sin scheduledFor: ningún cron de recuperación lo toma ni manda correos.
+async function recuperarCliente(tx: Tx, L: Local, now: Date, hora: number, inicioDia: Date): Promise<boolean> {
+  const meta = hora >= 19 ? 2 : hora >= 8 ? 1 : 0; // desde las 8: las visitas de venta suelen ser en la mañana
+  if (!meta) return false;
+  const hoy = await tx.recoveryEnrollment.findMany({ where: { restaurantId: L.id, id: { startsWith: P }, convertedAt: { gte: inicioDia } }, select: { customerEmail: true } });
+  if (hoy.length >= meta || !chance(0.2)) return false;
+  // Un cliente perdido de los datos generados que todavía no ha vuelto (ni hoy ni antes).
+  const ya = new Set(hoy.map((x) => x.customerEmail));
+  const convertidos = await tx.recoveryEnrollment.findMany({ where: { restaurantId: L.id, convertedAt: { not: null } }, select: { customerEmail: true } });
+  convertidos.forEach((x) => ya.add(x.customerEmail));
+  const perdidos = (await tx.recoveryEnrollment.findMany({ where: { restaurantId: L.id, id: { startsWith: "qcdemo_" }, automation: { in: ["recovery_incentive", "abandonment_survey"] }, convertedAt: null }, select: { customerEmail: true, customerName: true, customerPhone: true, contextJson: true }, take: 200 })).filter((x) => !ya.has(x.customerEmail));
+  const c = perdidos.length ? pick(perdidos) : null;
+  const nombreC = c?.customerName || nombre();
+  const o = await nuevoOnline(tx, L, now, "tienda", { nombre: nombreC, fono: c?.customerPhone });
+  if (!o) return false;
+  const dias = Number((c?.contextJson as { daysSince?: number } | null)?.daysSince) || int(45, 95);
+  const enviado = new Date(now.getTime() - int(2, 6) * 86400000);
+  await tx.recoveryEnrollment.create({
+    data: {
+      id: uid("rcv"), restaurantId: L.id, customerEmail: c?.customerEmail || `${nombreC.split(" ")[0].toLowerCase()}.${int(10, 99)}@demo.quierocomer.cl`,
+      customerPhone: c?.customerPhone || null, customerName: nombreC, automation: "recovery_incentive", status: "converted",
+      couponCode: `VUELVE-${Math.random().toString(36).slice(2, 8).toUpperCase()}`,
+      sentAt: enviado, openedAt: addMin(enviado, int(60, 600)), clickedAt: addMin(enviado, int(620, 900)),
+      convertedAt: now, convertedOrderId: o.ooId,
+      contextJson: { daysSince: dias, orders: Math.max(1, Number((c?.contextJson as { orders?: number } | null)?.orders) || int(2, 6)) },
+      createdAt: now,
+    },
+  });
+  return true;
 }
 
 async function abrirMesa(tx: Tx, L: Local, now: Date, ocupadas: Set<string>) {
@@ -352,6 +387,7 @@ async function borrarDiasAnteriores(tx: Tx, rid: string, inicioDia: Date) {
   await tx.posOrder.deleteMany({ where: w });
   await tx.onlineOrder.deleteMany({ where: w });
   await tx.waiterCall.deleteMany({ where: { restaurantId: rid, id: { startsWith: P }, calledAt: { lt: inicioDia } } });
+  await tx.recoveryEnrollment.deleteMany({ where: w });
   const ses = await tx.session.findMany({ where: { restaurantId: rid, id: { startsWith: P }, startedAt: { lt: inicioDia } }, select: { id: true, guestId: true } });
   if (ses.length) {
     await tx.statEvent.deleteMany({ where: { restaurantId: rid, dbSessionId: { in: ses.map((s) => s.id) } } });
@@ -379,6 +415,7 @@ export async function demoVivoTick(now = new Date(), soloIds?: string[]): Promis
       await borrarDiasAnteriores(tx, rid, inicioDia);
       await cerrarCongelados(tx, rid, now);
       await avanzar(tx, L, now);
+      if (await recuperarCliente(tx, L, now, hora, inicioDia)) creados++;
       if (!af) continue;
 
       // Entra gente: probabilidades por minuto, más altas en almuerzo y cena.
