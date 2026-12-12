@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { MapPin, Pencil, Trash2, Ban, Save, Maximize2, Minimize2, X, HelpCircle, MinusCircle } from "lucide-react";
 import { useGoogleMaps } from "@/lib/ecommerce/useGoogleMaps";
-import { computeDistanceFee } from "@/lib/ecommerce/delivery";
+import { computeDistanceFee, DEFAULT_BLOCK_RADIUS_M } from "@/lib/ecommerce/delivery";
 import type { DeliveryConfig, LatLng } from "@/lib/ecommerce/delivery";
 
 const F = "var(--font-display)";
@@ -63,7 +63,9 @@ export default function DeliveryPolygonEditorMulti({
   // Buscador de direcciones de prueba (marcador temporal, no se guarda)
   const testSearchRef = useRef<HTMLInputElement>(null);
   const testMarkerRef = useRef<any>(null);
-  const [testResult, setTestResult] = useState<{ available: boolean; fee: number; km: number; reason?: string } | null>(null);
+  const [testResult, setTestResult] = useState<{ lat: number; lng: number; address: string; available: boolean; fee: number; km: number; reason?: string } | null>(null);
+  // Marcadores de direcciones bloqueadas (sucursal activa)
+  const blockedMarkersRef = useRef<any[]>([]);
 
   // Refs a polígonos y marcadores por sucursal
   const polyRefs = useRef<Record<string, { included: any; excluded: any; marker: any; vertexLabels: any[] }>>({});
@@ -408,7 +410,7 @@ export default function DeliveryPolygonEditorMulti({
       const cfg = branchesRef.current.find((b) => b.id === activeIdRef.current)?.config;
       if (cfg) {
         const r = computeDistanceFee(cfg, dest);
-        setTestResult({ available: r.available, fee: r.fee, km: r.distanceKm, reason: r.reason });
+        setTestResult({ lat: dest.lat, lng: dest.lng, address: place.formatted_address || "", available: r.available, fee: r.fee, km: r.distanceKm, reason: r.reason });
       }
     });
     const el = testSearchRef.current;
@@ -420,6 +422,36 @@ export default function DeliveryPolygonEditorMulti({
 
   // Al cambiar de sucursal activa, limpia el marcador de prueba (el costo es por sucursal).
   useEffect(() => { clearTest(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [activeBranchId]);
+
+  // Bloquea la dirección buscada: la agrega a la lista negra de la sucursal activa.
+  const blockCurrent = () => {
+    if (!testResult) return;
+    const cur = activeBranch?.config.blockedPoints || [];
+    onChangeConfig({ blockedPoints: [...cur, { lat: testResult.lat, lng: testResult.lng, address: testResult.address || null, radiusM: DEFAULT_BLOCK_RADIUS_M }] });
+    clearTest();
+  };
+
+  // ── Pinta los marcadores de direcciones bloqueadas de la sucursal activa ──
+  useEffect(() => {
+    if (!mapReady || !mapRef.current) return;
+    const g = (window as any).google;
+    blockedMarkersRef.current.forEach((m) => m.setMap(null));
+    blockedMarkersRef.current = [];
+    const pts = activeBranch?.config.blockedPoints || [];
+    pts.forEach((b) => {
+      const pos = { lat: b.lat, lng: b.lng };
+      const marker = new g.maps.Marker({
+        position: pos, map: mapRef.current, zIndex: 8, title: b.address || "Dirección bloqueada",
+        icon: { path: g.maps.SymbolPath.CIRCLE, scale: 7, fillColor: "#ef4444", fillOpacity: 1, strokeColor: "#fff", strokeWeight: 2 },
+      });
+      const circle = new g.maps.Circle({
+        center: pos, radius: b.radiusM || DEFAULT_BLOCK_RADIUS_M, map: mapRef.current,
+        strokeColor: "#ef4444", strokeOpacity: 0.6, strokeWeight: 1, fillColor: "#ef4444", fillOpacity: 0.12, clickable: false, zIndex: 7,
+      });
+      blockedMarkersRef.current.push(marker, circle);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mapReady, activeBranchId, activeConfig?.blockedPoints]);
 
   if (!gmapsKey) {
     return (
@@ -470,6 +502,15 @@ export default function DeliveryPolygonEditorMulti({
             placeholder={ready ? "Escribe una dirección para ubicarla en el mapa…" : "Cargando mapa…"}
             style={{ ...inp, flex: 1, minWidth: 220 }}
           />
+          {testResult && (
+            <button
+              onClick={blockCurrent}
+              style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "8px 12px", borderRadius: 9, border: "1px solid #ef4444", background: "#ef4444", color: "#fff", fontFamily: F, fontSize: "0.76rem", fontWeight: 700, cursor: "pointer" }}
+              title="Bloquear esta dirección (no se repartirá ahí)"
+            >
+              <Ban size={14} /> Bloquear
+            </button>
+          )}
           {(testResult || testMarkerRef.current) && (
             <button onClick={clearTest} style={btnGhost} title="Quitar marcador de prueba">
               <X size={14} /> Quitar
@@ -579,6 +620,34 @@ export default function DeliveryPolygonEditorMulti({
               }
             </p>
           )}
+
+          {/* Direcciones bloqueadas (lista negra) */}
+          <div>
+            <label style={lbl}>Direcciones bloqueadas{activeConfig.blockedPoints.length ? ` (${activeConfig.blockedPoints.length})` : ""}</label>
+            {activeConfig.blockedPoints.length ? (
+              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                {activeConfig.blockedPoints.map((b, i) => (
+                  <div key={i} style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 10px", borderRadius: 8, background: "rgba(239,68,68,0.06)", border: "1px solid rgba(239,68,68,0.25)" }}>
+                    <Ban size={13} style={{ color: "#ef4444", flexShrink: 0 }} />
+                    <span style={{ flex: 1, minWidth: 0, fontFamily: FB, fontSize: "0.78rem", color: "var(--adm-text2)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      {b.address || `${b.lat.toFixed(5)}, ${b.lng.toFixed(5)}`}
+                    </span>
+                    <button
+                      onClick={() => onChangeConfig({ blockedPoints: activeConfig.blockedPoints.filter((_, j) => j !== i) })}
+                      title="Quitar de la lista"
+                      style={{ background: "none", border: "none", cursor: "pointer", color: "#ef4444", display: "inline-flex", padding: 2, flexShrink: 0 }}
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p style={{ fontFamily: FB, fontSize: "0.74rem", color: "var(--adm-text3)", margin: 0 }}>
+                Ninguna. Busca una dirección en <b>&quot;Probar una dirección&quot;</b> (arriba del mapa) y pulsa <b>Bloquear</b> para que no se permita repartir ahí. No olvides <b>Guardar</b>.
+              </p>
+            )}
+          </div>
 
           {/* Tarifas */}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: 10 }}>

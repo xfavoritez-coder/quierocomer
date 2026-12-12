@@ -49,6 +49,11 @@ export interface LatLng {
 
 export type DeliveryMode = "zones" | "distance" | "uber";
 
+/** Dirección puntual bloqueada: ningún pedido puede repartirse dentro de su radio. */
+export interface BlockedPoint { lat: number; lng: number; address?: string | null; radiusM?: number }
+/** Radio por defecto (m) alrededor de una dirección bloqueada. ~cubre la casa/edificio. */
+export const DEFAULT_BLOCK_RADIUS_M = 60;
+
 export interface DeliveryConfig {
   mode: DeliveryMode;
   origin: LatLng | null; // ubicación del local
@@ -58,10 +63,11 @@ export interface DeliveryConfig {
   roundingMult: number; // redondeo del total (ej: 100)
   polygonIncluded: LatLng[]; // perímetro de reparto (cobertura, un solo anillo)
   polygonExcluded: LatLng[][]; // zonas excluidas (varias, cada una un anillo)
+  blockedPoints: BlockedPoint[]; // direcciones puntuales bloqueadas (lista negra)
 }
 
 export function defaultDeliveryConfig(): DeliveryConfig {
-  return { mode: "zones", origin: null, originAddress: null, basePrice: 0, pricePerKm: 0, roundingMult: 100, polygonIncluded: [], polygonExcluded: [] };
+  return { mode: "zones", origin: null, originAddress: null, basePrice: 0, pricePerKm: 0, roundingMult: 100, polygonIncluded: [], polygonExcluded: [], blockedPoints: [] };
 }
 
 function toLatLngArray(raw: unknown): LatLng[] {
@@ -87,6 +93,26 @@ function toRings(raw: unknown): LatLng[][] {
   return single.length >= 3 ? [single] : [];
 }
 
+function toBlockedPoints(raw: unknown): BlockedPoint[] {
+  if (!Array.isArray(raw)) return [];
+  const out: BlockedPoint[] = [];
+  for (const p of raw) {
+    if (p && typeof p === "object") {
+      const o = p as Record<string, unknown>;
+      const lat = Number(o.lat), lng = Number(o.lng);
+      if (Number.isFinite(lat) && Number.isFinite(lng)) {
+        const radiusM = Number(o.radiusM);
+        out.push({
+          lat, lng,
+          address: o.address ? String(o.address) : null,
+          radiusM: Number.isFinite(radiusM) && radiusM > 0 ? Math.min(2000, Math.round(radiusM)) : DEFAULT_BLOCK_RADIUS_M,
+        });
+      }
+    }
+  }
+  return out;
+}
+
 export function parseDeliveryConfig(raw: unknown): DeliveryConfig {
   const d = defaultDeliveryConfig();
   if (!raw || typeof raw !== "object") return d;
@@ -102,6 +128,7 @@ export function parseDeliveryConfig(raw: unknown): DeliveryConfig {
     roundingMult: Math.max(1, Math.round(Number(o.roundingMult) || 100)),
     polygonIncluded: toLatLngArray(o.polygonIncluded),
     polygonExcluded: toRings(o.polygonExcluded),
+    blockedPoints: toBlockedPoints(o.blockedPoints),
   };
 }
 
@@ -142,6 +169,11 @@ export interface DistanceFeeResult {
 /** Calcula la tarifa de delivery por distancia+polígono para un destino. */
 export function computeDistanceFee(config: DeliveryConfig, dest: LatLng): DistanceFeeResult {
   if (!config.origin) return { available: false, fee: 0, distanceKm: 0, reason: "El local aún no configuró su ubicación." };
+  // Direcciones puntuales bloqueadas (lista negra): si el destino cae dentro del
+  // radio de alguna, no se reparte ahí (tiene prioridad sobre el resto).
+  if ((config.blockedPoints || []).some((b) => haversineKm({ lat: b.lat, lng: b.lng }, dest) * 1000 <= (b.radiusM || DEFAULT_BLOCK_RADIUS_M))) {
+    return { available: false, fee: 0, distanceKm: 0, reason: "No repartimos a esa dirección." };
+  }
   if (config.polygonExcluded.some((ring) => ring.length >= 3 && pointInPolygon(dest, ring))) {
     return { available: false, fee: 0, distanceKm: 0, reason: "No llegamos a esa dirección (zona excluida)." };
   }
