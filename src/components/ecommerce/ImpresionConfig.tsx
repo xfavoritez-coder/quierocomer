@@ -202,6 +202,21 @@ export default function ImpresionConfig({ restaurantId, storeName }: { restauran
                 </div>
               </div>
             </label>
+            {/* App nativa «QC Impresión» (APK Android): imprime headless aunque QC esté minimizado. Usa el mismo token de la cola. */}
+            <div style={{ borderTop: "1px solid var(--adm-card-border)", paddingTop: 12, display: "flex", flexDirection: "column", gap: 8 }}>
+              <p style={{ fontFamily: F, fontSize: "0.82rem", fontWeight: 800, color: "var(--adm-text)", margin: 0 }}>App «QC Impresión» (Android)</p>
+              <p style={{ fontFamily: FB, fontSize: "0.74rem", color: "var(--adm-text3)", margin: 0, lineHeight: 1.5 }}>
+                Alternativa a imprimir por navegador: instala la app <strong>QC Impresión</strong> en este iMin y pega el token de abajo. Imprime las comandas <strong>aunque QuieroComer esté minimizado o uses otra app</strong>. Requiere Modo de impresión «Automática».
+              </p>
+              {cfg.printToken ? (
+                <div style={{ display: "flex", alignItems: "center", gap: 8, background: "var(--adm-hover)", border: "1px solid var(--adm-card-border)", borderRadius: 8, padding: "8px 10px" }}>
+                  <code style={{ flex: 1, minWidth: 0, fontFamily: "monospace", fontSize: "0.72rem", color: "var(--adm-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{cfg.printToken}</code>
+                  <button type="button" onClick={() => { navigator.clipboard?.writeText(cfg.printToken || "").then(() => toast.success("Token copiado")).catch(() => {}); }} style={{ padding: "5px 9px", borderRadius: 7, border: "1px solid var(--adm-card-border)", background: "transparent", color: "var(--adm-text2)", fontFamily: F, fontSize: "0.72rem", fontWeight: 700, cursor: "pointer" }}>Copiar</button>
+                </div>
+              ) : (
+                <button type="button" onClick={generatePrintToken} style={{ alignSelf: "flex-start", padding: "9px 14px", borderRadius: 10, border: "none", background: ACCENT, color: "#1a1a1a", fontFamily: F, fontSize: "0.82rem", fontWeight: 800, cursor: "pointer" }}>Generar token</button>
+              )}
+            </div>
             <label style={{ display: "block" }}>
               <span style={lblStyle}>Conexión</span>
               <select value={iminConn} onChange={(e) => changeIminConn(e.target.value as "auto" | "SPI" | "USB" | "Bluetooth")} style={selStyle}>
