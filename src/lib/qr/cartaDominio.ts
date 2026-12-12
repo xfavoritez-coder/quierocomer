@@ -81,11 +81,11 @@ export function urlCartaEnDominio(d: { dominio: string; unico: boolean }, slug: 
 export async function vaAPaginaDeLinks(slug: string): Promise<boolean> {
   const fresh = await prisma.restaurant.findUnique({
     where: { slug },
-    select: { id: true, orderingEnabled: true, reviewMode: true, googleReviewUrl: true },
+    select: { id: true, orderingEnabled: true, orderingNavHidden: true, reviewMode: true, googleReviewUrl: true },
   }).catch(() => null);
   if (!fresh) return false;
   const loyaltyActive = !!(await prisma.loyaltyProgram.findUnique({ where: { restaurantId: fresh.id }, select: { active: true } }).catch(() => null))?.active;
-  const hasLanding = fresh.orderingEnabled || loyaltyActive || fresh.reviewMode === "private" || (fresh.reviewMode !== "off" && !!fresh.googleReviewUrl);
+  const hasLanding = (fresh.orderingEnabled && !fresh.orderingNavHidden) || loyaltyActive || fresh.reviewMode === "private" || (fresh.reviewMode !== "off" && !!fresh.googleReviewUrl);
   const pl = await prisma.platformSetting.findUnique({ where: { key: `paginalinks:${fresh.id}` }, select: { value: true } }).catch(() => null);
   let qrImpreso: string | undefined;
   try { qrImpreso = pl?.value ? JSON.parse(pl.value)?.qrImpreso : undefined; } catch { qrImpreso = undefined; }

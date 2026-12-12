@@ -31,6 +31,7 @@ async function getRestaurantLanding(slug: string) {
       name: true,
       logoUrl: true,
       orderingEnabled: true,
+      orderingNavHidden: true,
       primaryCategory: true,
       address: true,
       commune: true,
@@ -322,7 +323,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const communePart = rest.commune ? ` · ${rest.commune}` : ''
     const categoryPart = rest.primaryCategory ? ` · ${rest.primaryCategory}` : ''
     const title = `Carta de ${rest.name}${communePart}${categoryPart} | QuieroComer`
-    const description = rest.orderingEnabled
+    const description = rest.orderingEnabled && !rest.orderingNavHidden
       ? `Menú completo de ${rest.name}${communePart}. Ver platos, precios y pedir online sin apps.`
       : `Carta digital de ${rest.name}${communePart}. Ver menú completo con fotos y precios actualizados.`
     return {
@@ -500,7 +501,7 @@ export default async function CommuneOrNotFoundPage({ params }: Props) {
     // vencida; se ve como carta FREE. Solo se pausa quien pagó y dejó de pagar (pasado el plazo de gracia).
     const isPaused = !isMenuLive && !neverPaid
 
-    const hasOrdering = rest.orderingEnabled
+    const hasOrdering = rest.orderingEnabled && !rest.orderingNavHidden
     const hasLoyalty = !!rest.loyaltyProgram?.active
     const hasReview = rest.reviewMode !== 'off' && (rest.reviewMode === 'private' || !!rest.googleReviewUrl)
     const activeFeatures = [hasOrdering, hasLoyalty, hasReview].filter(Boolean).length

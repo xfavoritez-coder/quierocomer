@@ -123,7 +123,7 @@ export default async function CartaPage({
   if (!enDominioPropio && !cartaParam && !tableId && !isEmbed && !isShowcase) {
     const fresh = await prisma.restaurant.findUnique({
       where: { slug },
-      select: { id: true, orderingEnabled: true, reviewMode: true, googleReviewUrl: true, isActive: true, isDemo: true, owner: { select: { email: true } } },
+      select: { id: true, orderingEnabled: true, orderingNavHidden: true, reviewMode: true, googleReviewUrl: true, isActive: true, isDemo: true, owner: { select: { email: true } } },
     }).catch(() => null);
     // La Página de links (/[slug]) solo se arma para locales activos, demos y la cuenta demo; a un local inactivo
     // la manda de vuelta aquí. Sin esta condición quedaba un bucle /qr/slug → /slug → /qr/slug.
@@ -132,7 +132,7 @@ export default async function CartaPage({
         where: { restaurantId: fresh.id },
         select: { active: true },
       }).catch(() => null))?.active;
-      const hasLanding = fresh.orderingEnabled
+      const hasLanding = (fresh.orderingEnabled && !fresh.orderingNavHidden)
         || loyaltyActive
         || fresh.reviewMode === "private"
         || (fresh.reviewMode !== "off" && !!fresh.googleReviewUrl);

@@ -8,12 +8,12 @@ export const claveLinks = (restaurantId: string) => `paginalinks:${restaurantId}
 
 type RestLinks = {
   id: string; slug: string; instagram?: string | null; phone?: string | null; googleMapsUrl?: string | null; address?: string | null; commune?: string | null; lat?: number | null; lng?: number | null;
-  ecommerceEnabled?: boolean | null; ecommerceStoreConfig?: unknown; orderingEnabled?: boolean | null; reviewMode?: string | null; googleReviewUrl?: string | null; reviewReward?: string | null;
+  ecommerceEnabled?: boolean | null; ecommerceStoreConfig?: unknown; orderingEnabled?: boolean | null; orderingNavHidden?: boolean | null; reviewMode?: string | null; googleReviewUrl?: string | null; reviewReward?: string | null;
   orderingBusinessHours?: unknown; ecommerceHours?: unknown;
 };
 export const SELECT_LINKS = {
   id: true, slug: true, instagram: true, phone: true, googleMapsUrl: true, address: true, commune: true, lat: true, lng: true,
-  ecommerceEnabled: true, ecommerceStoreConfig: true, orderingEnabled: true, reviewMode: true, googleReviewUrl: true, reviewReward: true,
+  ecommerceEnabled: true, ecommerceStoreConfig: true, orderingEnabled: true, orderingNavHidden: true, reviewMode: true, googleReviewUrl: true, reviewReward: true,
   orderingBusinessHours: true, ecommerceHours: true,
 } as const;
 
@@ -59,7 +59,8 @@ export async function disponiblesDe(r: RestLinks): Promise<Disponibles> {
   return {
     tienda: r.ecommerceEnabled ? { url: dominio ? `https://${dominio}` : `/ecommerce/${r.slug}`, titulo: "Pide online", sub: "Retiro o delivery, sin comisión" } : null,
     carta: { url: `/qr/${r.slug}?carta=1`, titulo: "Ver la carta" },
-    whatsapp: r.orderingEnabled ? { url: `/pedir/${r.slug}`, titulo: "Pedir por WhatsApp" } : null,
+    // Solo con el módulo Pedidos Wsp activo (dueño, dic 2026: Horus Vegan no lo tiene y salía el botón).
+    whatsapp: r.orderingEnabled && !r.orderingNavHidden ? { url: `/pedir/${r.slug}`, titulo: "Pedir por WhatsApp" } : null,
     fidelidad: loy?.active ? { url: `/fidelidad/${r.slug}`, titulo: "Tarjeta de premios", sub: "Junta sellos y gana premios" } : null,
     resena: resena ? { url: resena, titulo: r.reviewReward ? "Comenta y gana" : "Déjanos tu reseña" } : null,
   };
