@@ -868,13 +868,19 @@ export default function InicioV2() {
   );
   const loyBox = loy && (loy.a.miembros > 0 || loy.a.nuevos > 0 || loy.a.sellos > 0 || loy.a.canjes > 0) && (
     <section className="q-blq">
-      <div className="q-blh"><span className="q-bli"><Gift /></span><h2>Tu programa de fidelidad</h2><small>{pCorto}{ids && loy.a.locales > 1 ? ` · ${loy.a.locales} sucursales` : ""}</small></div>
-      <Kpis items={[
-        { label: "Miembros", value: loy.a.miembros.toLocaleString("es-CL"), d: <em className="q-kd">en total, inscritos en tu tarjeta</em>, c: "#0D9488" },
-        { label: "Nuevos miembros", value: loy.a.nuevos.toLocaleString("es-CL"), d: dlt(loy.a.nuevos, loy.c?.nuevos), c: "#FEAC01" },
-        { label: "Sellos dados", value: loy.a.sellos.toLocaleString("es-CL"), d: dlt(loy.a.sellos, loy.c?.sellos), c: "#3b82f6" },
-        { label: "Premios canjeados", value: loy.a.canjes.toLocaleString("es-CL"), d: dlt(loy.a.canjes, loy.c?.canjes), c: "#8b5cf6" },
-      ]} />
+      <div className="q-blh"><span className="q-bli"><Gift /></span><h2>Loyalty</h2><small>{pCorto}{ids && loy.a.locales > 1 ? ` · ${loy.a.locales} sucursales` : ""}</small><a href="/panel/loyalty">Ver Loyalty<ChevronRight /></a></div>
+      {/* Diseño (dueño, dic 2026): una sola tarjeta. Los miembros (total) a la izquierda; lo del período a la derecha. */}
+      <div className="q-ly">
+        <div className="q-ly-h">
+          <span className="q-ly-i"><Gift /></span>
+          <div><b>{loy.a.miembros.toLocaleString("es-CL")}</b><small>{loy.a.miembros === 1 ? "miembro" : "miembros"} en tu tarjeta</small></div>
+        </div>
+        <div className="q-ly-s">
+          {([["Nuevos miembros", "Nuevos", loy.a.nuevos, loy.c?.nuevos, "+"], ["Sellos dados", "Sellos", loy.a.sellos, loy.c?.sellos, ""], ["Premios canjeados", "Premios", loy.a.canjes, loy.c?.canjes, ""]] as [string, string, number, number | undefined, string][]).map(([l, lc, v, c, pre]) => (
+            <div key={l}><small><span className="q-ly-l">{l}</span><span className="q-ly-lc">{lc}</span></small><b>{v > 0 ? pre : ""}{v.toLocaleString("es-CL")}</b>{periodo === "hoy" ? null : c == null ? <em className="q-kd">Sin datos para comparar</em> : dlt(v, c)}</div>
+          ))}
+        </div>
+      </div>
     </section>
   );
   const attBox = porSuc ? <PorSucursal filas={porSuc} nombres={nombres} iconos={iconos} corto={P.corto} vs={P.cmp} cargando={cargando} compacto entrega={tiempo?.mostrar ? tiempo.sucursales : undefined} /> : cmtBox;
@@ -1075,6 +1081,18 @@ export function Styles() {
     .q-blh h2{margin:0;font-size:17px;font-weight:800;letter-spacing:-.01em;color:var(--ink)}.q-blh small{color:var(--ink3);font-size:12.5px}
     .q-blh a{margin-left:auto;display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:600;color:#A86E00!important;text-decoration:none;white-space:nowrap}.q-blh a svg{width:14px;height:14px}
     .q-blh+.q-kc{margin-top:12px}
+    .q-ly{margin-top:12px;display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,2fr);background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+    .q-ly-h{display:flex;align-items:center;gap:14px;padding:18px 20px;background:linear-gradient(135deg,#FFF8E6 0%,#FFFDF7 100%);border-right:1px solid var(--line)}
+    .q-ly-i{width:44px;height:44px;border-radius:14px;background:#FFF4D6;border:1px solid #F7DD9A;color:#A86E00;display:grid;place-items:center;flex:none}.q-ly-i svg{width:22px;height:22px}
+    .q-ly-h b{display:block;font-size:30px;font-weight:800;letter-spacing:-.02em;line-height:1.05;color:var(--ink);font-variant-numeric:tabular-nums}
+    .q-ly-h small{display:block;margin-top:3px;font-size:13px;font-weight:600;color:var(--ink3)}
+    .q-ly-s{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+    .q-ly-s>div{padding:16px 18px;min-width:0;display:flex;flex-direction:column;gap:4px}.q-ly-s>div+div{border-left:1px solid var(--line)}
+    .q-ly-s small{font-size:12.5px;font-weight:600;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .q-ly-s b{font-size:22px;font-weight:800;letter-spacing:-.01em;color:var(--ink);font-variant-numeric:tabular-nums}
+    .q-ly-s .q-kd{font-size:12px}.q-ly-lc{display:none}.q-ly-s .q-kdv,.q-ly-s .q-kdc{display:none}
+    @media(max-width:700px){.q-ly{grid-template-columns:1fr}.q-ly-h{border-right:0;border-bottom:1px solid var(--line);padding:16px}
+      .q-ly-s>div{padding:12px 10px 13px;align-items:center;text-align:center}.q-ly-s small{font-size:12px}.q-ly-l{display:none}.q-ly-lc{display:inline}.q-ly-s b{font-size:20px}.q-ly-s .q-kd{font-size:11px}}
     .q-sr{padding:6px 18px 14px}.q-srb{display:flex;align-items:flex-end;gap:4px;height:150px}
     .q-srb>div{flex:1;height:100%;display:flex;align-items:flex-end;justify-content:center}.q-srb i{display:block;width:78%;max-width:34px;border-radius:5px 5px 0 0;background:#FDD97A}.q-srb i.mx{background:#FEAC01}
     .q-srx{display:flex;gap:4px;margin-top:6px}.q-srx span{flex:1;text-align:center;font-size:11px;color:var(--ink3);white-space:nowrap}
