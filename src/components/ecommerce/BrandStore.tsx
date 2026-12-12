@@ -34,6 +34,7 @@ export default function BrandStore({ brand, representative, basePath, initialPro
   const [branchSlug, setBranchSlug] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [switching, setSwitching] = useState(false);
+  const [switchingSlug, setSwitchingSlug] = useState<string | null>(null);
   const [resolving, setResolving] = useState(true); // true hasta que se resuelva la sucursal guardada
 
   const adoptRestaurant = useCartStore((s) => s.adoptRestaurant);
@@ -49,17 +50,38 @@ export default function BrandStore({ brand, representative, basePath, initialPro
   const cache = useRef<Map<string, StorefrontData>>(new Map());
   cache.current.set(representative.tenant.slug, representative);
 
+  // Kojo, 12 dic 2026: al elegir Retiro + otra sucursal el selector quedaba «pegado» (atenuado, sin cerrar)
+  // mientras esperaba el catálogo de esa sucursal. Ahora: las cargas en curso se comparten, se precargan las
+  // sucursales al abrir el selector, y cada intento tiene tiempo máximo (12 s) con un reintento.
+  const enCurso = useRef<Map<string, Promise<StorefrontData | null>>>(new Map());
   const fetchStorefront = useCallback(async (slug: string): Promise<StorefrontData | null> => {
     const hit = cache.current.get(slug);
     if (hit) return hit;
-    try {
-      const r = await fetch(`/api/ecommerce/storefront/${encodeURIComponent(slug)}`);
-      if (!r.ok) return null;
-      const d = (await r.json()) as StorefrontData;
-      cache.current.set(slug, d);
+    const ya = enCurso.current.get(slug);
+    if (ya) return ya;
+    const intento = async (): Promise<StorefrontData | null> => {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 12_000);
+      try {
+        const r = await fetch(`/api/ecommerce/storefront/${encodeURIComponent(slug)}`, { signal: ctrl.signal });
+        if (!r.ok) return null;
+        return (await r.json()) as StorefrontData;
+      } catch { return null; } finally { clearTimeout(t); }
+    };
+    const p = (async () => {
+      const d = (await intento()) ?? (await intento());
+      if (d) cache.current.set(slug, d);
       return d;
-    } catch { return null; }
+    })().finally(() => enCurso.current.delete(slug));
+    enCurso.current.set(slug, p);
+    return p;
   }, []);
+
+  // Precarga: apenas se abre el selector, se traen en segundo plano los catálogos de las demás sucursales.
+  useEffect(() => {
+    if (!pickerOpen) return;
+    for (const b of brand.branches) if (!b.hidden && !cache.current.has(b.slug)) void fetchStorefront(b.slug);
+  }, [pickerOpen, brand.branches, fetchStorefront]);
 
   // Al montar: limpiar un carrito que haya quedado de otro restaurante ajeno a esta
   // marca, y restaurar la sucursal elegida antes (si la hay) cargando su catálogo.
@@ -112,6 +134,7 @@ export default function BrandStore({ brand, representative, basePath, initialPro
   // Confirmar una sucursal: carga su catálogo, re-liga el carrito y fija la entrega.
   const choose = useCallback(async (branch: BrandBranch, mode: "delivery" | "pickup", addr?: { address: string; details: string; lat: number | null; lng: number | null; fee: number; parts?: AddressParts | null }) => {
     setSwitching(true);
+    setSwitchingSlug(branch.slug);
     try {
       const bd = branch.slug === data.tenant.slug ? data : await fetchStorefront(branch.slug);
       if (!bd) { toast.error("No pudimos cargar esa sucursal. Intenta de nuevo."); return; }
@@ -124,6 +147,7 @@ export default function BrandStore({ brand, representative, basePath, initialPro
       setPickerOpen(false);
     } finally {
       setSwitching(false);
+      setSwitchingSlug(null);
     }
   }, [data, fetchStorefront, adoptRestaurant, setDeliveryAddress, confirmPickup, PERSIST_KEY]);
 
@@ -178,6 +202,7 @@ export default function BrandStore({ brand, representative, basePath, initialPro
           brand={brand}
           currentSlug={branchSlug}
           switching={switching}
+          switchingSlug={switchingSlug}
           fetchStorefront={fetchStorefront}
           onChoose={choose}
           onClose={() => setPickerOpen(false)}
@@ -261,10 +286,11 @@ export function BrandCoverageMap({ branches, gmapsKey, accent }: { branches: Bra
 }
 
 // ── Modal: elegir sucursal (delivery por dirección → más cercana · retiro) ──
-function BranchPicker({ brand, currentSlug, switching, fetchStorefront, onChoose, onClose, variant = "default" }: {
+function BranchPicker({ brand, currentSlug, switching, switchingSlug = null, fetchStorefront, onChoose, onClose, variant = "default" }: {
   brand: BrandData;
   currentSlug: string | null;
   switching: boolean;
+  switchingSlug?: string | null;
   fetchStorefront: (slug: string) => Promise<StorefrontData | null>;
   onChoose: (branch: BrandBranch, mode: "delivery" | "pickup", addr?: { address: string; details: string; lat: number | null; lng: number | null; fee: number; parts?: AddressParts | null }) => void;
   onClose: () => void;
@@ -545,7 +571,7 @@ function BranchPicker({ brand, currentSlug, switching, fetchStorefront, onChoose
             {brand.branches.filter((b) => b.pickupEnabled && !b.hidden).map((b) => {
               const faviconUrl = brand.faviconUrl || b.logoUrl;
               return (
-                <button key={b.id} onClick={() => onChoose(b, "pickup")} disabled={switching} style={{ textAlign: "left", background: b.slug === currentSlug ? `${accent}10` : "#fff", border: `1px solid ${b.slug === currentSlug ? `${accent}55` : "#eee"}`, borderRadius: modern ? 12 : 14, padding: modern ? 16 : 14, cursor: "pointer", opacity: switching ? 0.6 : 1, display: "flex", alignItems: "center", gap: 12 }}>
+                <button key={b.id} onClick={() => onChoose(b, "pickup")} disabled={switching} style={{ textAlign: "left", background: b.slug === currentSlug ? `${accent}10` : "#fff", border: `1px solid ${b.slug === currentSlug ? `${accent}55` : "#eee"}`, borderRadius: modern ? 12 : 14, padding: modern ? 16 : 14, cursor: switching ? "wait" : "pointer", opacity: switching && switchingSlug !== b.slug ? 0.55 : 1, display: "flex", alignItems: "center", gap: 12 }}>
                   {modern && (
                     faviconUrl
                       ? <img src={faviconUrl} alt="" style={{ width: 28, height: 28, borderRadius: "50%", objectFit: "cover", flexShrink: 0 }} />
@@ -563,6 +589,7 @@ function BranchPicker({ brand, currentSlug, switching, fetchStorefront, onChoose
                     </p>
                     {b.address && <p style={{ fontSize: "0.82rem", color: "#9ca3af", margin: "3px 0 0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{b.address}</p>}
                   </div>
+                  {switchingSlug === b.slug && <Loader2 size={18} className="animate-spin" style={{ color: accent, flexShrink: 0 }} />}
                 </button>
               );
             })}
