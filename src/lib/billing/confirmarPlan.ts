@@ -101,6 +101,15 @@ async function alertar(token: string, restaurantId: string, motivo: string, text
   });
 }
 
+/** ¿El local registró algún pago (Flow, superadmin o activación) después de `desde`? */
+async function pagoPosterior(restaurantId: string, desde: Date): Promise<boolean> {
+  const [r, pago] = await Promise.all([
+    prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { lastPaymentAt: true } }).catch(() => null),
+    prisma.panelActivity.findFirst({ where: { restaurantId, action: { in: ["payment_received", "payment_duplicado"] }, createdAt: { gte: desde } }, select: { id: true } }).catch(() => null),
+  ]);
+  return !!pago || (!!r?.lastPaymentAt && r.lastPaymentAt >= desde);
+}
+
 /** Al volver el cliente desde Flow: confirma y deja anotado qué respondió Flow (para avisarle y para alertar). */
 export async function registrarRetorno(token: string): Promise<"ok" | "pendiente" | "error" | "ajeno"> {
   let resultado: ResultadoPlan | null = null;
@@ -165,6 +174,10 @@ export async function revisarPagosPendientes() {
       console.error("[pagos-pendientes]", token, e);
       if (Date.now() - +p.createdAt >= MIN_ALERTA * 60e3) motivo = `No pudimos confirmar el pago: ${e instanceof Error ? e.message : String(e)}`.slice(0, 400);
     }
+    // Kojo Sushi, 12 dic 2026: llegó «Pago sin activar» (Flow /payment/getStatus 500) pero el local sí había pagado.
+    // Era otro intento de pago del mismo local que quedó abandonado (Flow responde 500 a esos tokens); el pago real
+    // entró con otro token o a mano. Si el local registró un pago después de iniciar este, no se alerta.
+    if (motivo && (await pagoPosterior(p.restaurantId, p.createdAt))) motivo = "";
     if (motivo) await alertar(token, p.restaurantId, "Pago sin activar", `${motivo} Revisa la orden en Flow y, si está pagada, el plan del local.`).then(() => { res.alertas++; }).catch(() => {});
   }
   return res;
