@@ -11,7 +11,7 @@ import { ValoracionFila, VfStyles } from "@/components/v2/clientes/crm";
 import { abrirRecorrido } from "@/components/v2/Recorrido";
 import AddressPicker from "@/components/admin/AddressPicker";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ExternalLink, Check, MessageCircle, Play, ChevronRight, Store, UtensilsCrossed, Clock, ShoppingBag, ArrowRight, ArrowDown, ArrowUpDown, QrCode, Gift, Bike } from "lucide-react";
+import { ExternalLink, Check, MessageCircle, Play, ChevronRight, Store, UtensilsCrossed, Clock, ShoppingBag, ArrowRight, ArrowDown, ArrowUpDown, QrCode, Gift, Bike, Users } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Box, Btn, V2Styles, fmt } from "@/components/v2/ui";
 import { useVistaSucursal } from "@/components/v2/vistaSucursal";
@@ -872,7 +872,7 @@ export default function InicioV2() {
       {/* Diseño (dueño, dic 2026): una sola tarjeta. Los miembros (total) a la izquierda; lo del período a la derecha. */}
       <div className="q-ly">
         <div className="q-ly-h">
-          <span className="q-ly-i"><Gift /></span>
+          <span className="q-ly-i"><Users /></span>
           <div><b>{loy.a.miembros.toLocaleString("es-CL")}</b><small>{loy.a.miembros === 1 ? "miembro" : "miembros"} en tu tarjeta</small></div>
         </div>
         <div className="q-ly-s">
