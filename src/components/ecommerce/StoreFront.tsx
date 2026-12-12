@@ -7,6 +7,7 @@ import BienvenidaCliente from "./BienvenidaCliente";
 import ParaTiCliente from "./ParaTiCliente";
 import { misDirecciones, separarDireccion, type DireccionCliente } from "@/lib/ecommerce/cuentaCliente";
 import CustomerMenu, { type CustomerMenuView } from "./CustomerMenu";
+import MenuLocal from "./MenuLocal";
 import StoreBottomNav from "./StoreBottomNav";
 import StoreFooter from "./StoreFooter";
 import PageContentRenderer from "./PageContentRenderer";
@@ -125,6 +126,8 @@ export default function StoreFront({ tenant, categories, products, basePath, bra
   const [deliveryModalOpen, setDeliveryModalOpen] = useState(false);
   const [cartDrawerOpen, setCartDrawerOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  // Menú del LOCAL (carta, locales, redes, app): aparte de «Mi cuenta» (dueño, dic 2026).
+  const [localOpen, setLocalOpen] = useState(false);
   const [menuView, setMenuView] = useState<CustomerMenuView>("root");
   const [menuLoginExpanded, setMenuLoginExpanded] = useState(false);
   const [activeTab, setActiveTab] = useState<"home" | "favorites" | "contact" | "profile">("home");
@@ -481,10 +484,15 @@ export default function StoreFront({ tenant, categories, products, basePath, bra
               <span className="font-black text-xl text-gray-900">{tenant.name}</span>
             )}
           </div>
-          {/* Acceso a cuenta/menú — solo desktop (en móvil está el menú flotante) */}
-          <button onClick={() => openMenu("root")} aria-label="Menú" className={`hidden sm:flex absolute right-4 top-1/2 -translate-y-1/2 w-10 h-10 items-center justify-center rounded-xl transition ${headerDark ? "text-white hover:bg-white/15" : "text-gray-700 hover:bg-black/5"}`}>
-            <MenuIcon className="w-6 h-6" />
-          </button>
+          {/* Solo desktop (en móvil está la barra flotante de abajo): menú del local y Mi cuenta, separados. */}
+          <div className="hidden sm:flex absolute right-4 top-1/2 -translate-y-1/2 items-center gap-1">
+            <button onClick={() => openMenu("root")} aria-label="Mi cuenta" className={`w-10 h-10 flex items-center justify-center rounded-xl transition ${headerDark ? "text-white hover:bg-white/15" : "text-gray-700 hover:bg-black/5"}`}>
+              <User className="w-6 h-6" />
+            </button>
+            <button onClick={() => setLocalOpen(true)} aria-label="Menú del local" className={`w-10 h-10 flex items-center justify-center rounded-xl transition ${headerDark ? "text-white hover:bg-white/15" : "text-gray-700 hover:bg-black/5"}`}>
+              <MenuIcon className="w-6 h-6" />
+            </button>
+          </div>
         </div>
       </header>
 
@@ -715,7 +723,11 @@ export default function StoreFront({ tenant, categories, products, basePath, bra
       )}
 
       {menuOpen && (
-        <CustomerMenu tenant={tenant} primaryColor={primaryColor} onClose={() => { setMenuOpen(false); setActiveTab("home"); setMenuLoginExpanded(false); loadFavState(); }} products={products} initialView={menuView} initialLoginExpanded={menuLoginExpanded} variant="sheet" secciones={brandMode ? [] : [
+        <CustomerMenu tenant={tenant} primaryColor={primaryColor} onClose={() => { setMenuOpen(false); setActiveTab("home"); setMenuLoginExpanded(false); loadFavState(); }} products={products} initialView={menuView} initialLoginExpanded={menuLoginExpanded} variant="sheet" soloCuenta />
+      )}
+
+      {localOpen && (
+        <MenuLocal tenant={tenant} primaryColor={primaryColor} onClose={() => { setLocalOpen(false); setActiveTab("home"); }} secciones={brandMode ? [] : [
           { key: "carta", label: "Carta", icon: <UtensilsCrossed className="w-5 h-5" />, activo: view === "carta", onClick: () => goView("carta") },
           { key: "locales", label: "Locales", icon: <MapPin className="w-5 h-5" />, activo: view === "locales", onClick: () => goView("locales") },
           ...pages.map((pg) => pg.pageType === "external_link"
@@ -736,7 +748,7 @@ export default function StoreFront({ tenant, categories, products, basePath, bra
         onHome={() => { setActiveTab("home"); window.scrollTo({ top: 0, behavior: "smooth" }); }}
         onFavorites={() => { if (loggedIn === false) { promptLogin(""); return; } setActiveTab("favorites"); openMenu("favorites"); }}
         onCart={openCart}
-        onContact={() => { setActiveTab("contact"); openMenu("contact"); }}
+        onContact={() => { setActiveTab("contact"); setLocalOpen(true); }}
         onProfile={() => { setActiveTab("profile"); openMenu("root"); }}
       />
 

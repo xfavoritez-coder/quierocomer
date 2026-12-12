@@ -17,6 +17,7 @@ import { clp, slugify } from "@/lib/ecommerce/format";
 import { useFavicon } from "@/lib/ecommerce/useFavicon";
 import ProductModal from "./ProductModal";
 import CustomerMenu, { type CustomerMenuView } from "./CustomerMenu";
+import MenuLocal from "./MenuLocal";
 import BienvenidaCliente from "./BienvenidaCliente";
 import ParaTiCliente from "./ParaTiCliente";
 import StoreStyles from "./StoreStyles";
@@ -75,6 +76,8 @@ export default function ImpactStoreFront({ tenant, categories, products, basePat
   useEffect(() => { cargarFavs(); }, [cargarFavs]);
   // Actividad del cliente (ficha › Actividad): entró a la tienda (a los 3 s, como en Modern y Clásico, para no contar rebotes).
   useEffect(() => { const t = setTimeout(() => registrarActividad(tenant.id, "tienda_visita"), 3000); return () => clearTimeout(t); }, [tenant.id]);
+  // ☰ = menú del local (redes, app, carta mesa); la persona = Mi cuenta (dueño, dic 2026).
+  const [localOpen, setLocalOpen] = useState(false);
   const abrirCuenta = (vista: CustomerMenuView = "root", login = false) => { setMenuView(vista); setMenuLogin(login); setMenuOpen(true); };
   const tocarFav = useCallback((dishId: string) => {
     if (!conSesion()) {
@@ -343,7 +346,7 @@ export default function ImpactStoreFront({ tenant, categories, products, basePat
       {/* ── Header glass ── */}
       <div style={{ position: "sticky", top: 0, zIndex: 40, background: "rgba(16,16,16,0.45)", backdropFilter: "blur(22px) saturate(180%)", WebkitBackdropFilter: "blur(22px) saturate(180%)"}}>
         <div ref={headerRef} className="imp-menu-grid" style={{ display: "flex", alignItems: "center", gap: 10, padding: "calc(10px + env(safe-area-inset-top)) 16px 10px" }}>
-          <button onClick={() => abrirCuenta()} aria-label="Menú" style={glassBtn}><MenuIcon size={18} color="#eaeaea" /></button>
+          <button onClick={() => setLocalOpen(true)} aria-label="Menú del local" style={glassBtn}><MenuIcon size={18} color="#eaeaea" /></button>
           {tenant.logoUrl
             ? <img src={tenant.logoUrl} alt={tenant.name} style={{ width: 36, height: 36, borderRadius: 10, objectFit: "cover" }} />
             : <div style={{ width: 36, height: 36, borderRadius: 10, background: accent, display: "grid", placeItems: "center", fontWeight: 800, color: "#0e0e0e" }}>{tenant.name.charAt(0).toUpperCase()}</div>}
@@ -515,7 +518,8 @@ export default function ImpactStoreFront({ tenant, categories, products, basePat
       }} />}
       <CartDrawer open={cartDrawerOpen} onClose={() => setCartDrawerOpen(false)} tenant={tenant} primaryColor={accent} onOpenDeliveryModal={() => { setCartDrawerOpen(false); setDeliveryModalOpen(true); }} mobileOnly={false} basePath={storeBase} products={products} categories={categories} onOpenProduct={(p) => { setCartDrawerOpen(false); setTimeout(() => setSelectedProduct(p), 150); }} />
       {deliveryModalOpen && <DeliveryModal tenant={tenant} primaryColor={accent} onClose={() => setDeliveryModalOpen(false)} siblings={siblings} />}
-      {menuOpen && <CustomerMenu tenant={tenant} primaryColor={accent} onClose={() => { setMenuOpen(false); cargarFavs(); }} side="left" products={products} initialView={menuView} initialLoginExpanded={menuLogin} />}
+      {menuOpen && <CustomerMenu tenant={tenant} primaryColor={accent} onClose={() => { setMenuOpen(false); cargarFavs(); }} side="left" products={products} initialView={menuView} initialLoginExpanded={menuLogin} soloCuenta />}
+      {localOpen && <MenuLocal tenant={tenant} primaryColor={accent} oscuro onClose={() => setLocalOpen(false)} secciones={[{ key: "carta", label: "Carta", icon: <UtensilsCrossed size={20} />, activo: true, onClick: () => window.scrollTo({ top: 0, behavior: "smooth" }) }]} />}
     </div>
   );
 }

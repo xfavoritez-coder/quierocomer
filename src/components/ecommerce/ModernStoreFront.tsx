@@ -7,6 +7,7 @@ import BienvenidaCliente from "./BienvenidaCliente";
 import ParaTiCliente from "./ParaTiCliente";
 import CodigoCasillas from "./CodigoCasillas";
 import CustomerMenu, { BeneficiosLogin, type CustomerMenuView } from "./CustomerMenu";
+import { RedesLocal, BotonesApp, redesDe } from "./MenuLocal";
 import type { StoreTenant, StoreCategory, StoreProduct, BrandBranch } from "@/lib/ecommerce/storefront-data";
 import { useCartStore } from "@/lib/ecommerce/cart-store";
 import { clp, slugify } from "@/lib/ecommerce/format";
@@ -770,7 +771,7 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
             </div>
 
             {/* Drawer links */}
-            <nav className="flex-1 flex flex-col py-3 px-4 gap-0.5">
+            <nav className="flex-1 min-h-0 overflow-y-auto flex flex-col py-3 px-4 gap-0.5">
               <button
                 onClick={() => { closeDrawer(); if (activeView !== "carta") setActiveView("carta"); window.scrollTo({ top: 0, behavior: "smooth" }); }}
                 className={`flex items-center gap-3 px-3 py-3.5 rounded-xl transition text-left ${activeView === "carta" ? "text-gray-900" : "text-gray-700 hover:bg-gray-50"}`}
@@ -796,6 +797,12 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
                 <span className="text-[15px] font-semibold flex-1">Locales</span>
                 <ChevronRight className="w-4 h-4 text-gray-300 shrink-0" />
               </button>
+              {tenant.showTableMenu && (
+                <a href={`https://quierocomer.com/qr/${tenant.slug}`} target="_blank" rel="noopener noreferrer" onClick={() => closeDrawer()} className="flex items-center gap-3 px-3 py-3.5 rounded-xl text-gray-700 hover:bg-gray-50 transition text-left">
+                  <span className="text-[15px] font-semibold flex-1">Carta mesa</span>
+                  <ChevronRight className="w-4 h-4 text-gray-300 shrink-0" />
+                </a>
+              )}
               {pages.map(pg => pg.pageType === "external_link" ? (
                 <a key={pg.id} href={pg.externalUrl || "#"} target="_blank" rel="noopener noreferrer" onClick={() => closeDrawer()} className="flex items-center gap-3 px-3 py-3.5 rounded-xl text-gray-700 hover:bg-gray-50 transition text-left">
                   <span className="text-[15px] font-semibold flex-1">{pg.title}</span>
@@ -809,27 +816,10 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
               ))}
             </nav>
 
-            {/* Drawer footer */}
+            {/* Drawer footer: app del local y redes con su logo real (dic 2026) */}
             <div className="mt-auto border-t border-gray-100 px-5 py-4 flex flex-col items-center gap-3">
-              {(tenant.instagram || (tenant as any).facebook || (tenant as any).tiktok) && (
-                <div className="flex items-center gap-2">
-                  {tenant.instagram && (
-                    <a href={tenant.instagram.startsWith("http") ? tenant.instagram : `https://instagram.com/${tenant.instagram.replace("@", "")}`} target="_blank" rel="noopener noreferrer" className="w-8 h-8 flex items-center justify-center rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-50 transition">
-                      <svg className="w-4.5 h-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="5"/><circle cx="17.5" cy="6.5" r="1.5" fill="currentColor" stroke="none"/></svg>
-                    </a>
-                  )}
-                  {(tenant as any).facebook && (
-                    <a href={(tenant as any).facebook.startsWith("http") ? (tenant as any).facebook : `https://facebook.com/${(tenant as any).facebook}`} target="_blank" rel="noopener noreferrer" className="w-8 h-8 flex items-center justify-center rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-50 transition">
-                      <svg className="w-4.5 h-4.5" viewBox="0 0 24 24" fill="currentColor"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
-                    </a>
-                  )}
-                  {(tenant as any).tiktok && (
-                    <a href={(tenant as any).tiktok.startsWith("http") ? (tenant as any).tiktok : `https://tiktok.com/@${(tenant as any).tiktok.replace("@", "")}`} target="_blank" rel="noopener noreferrer" className="w-8 h-8 flex items-center justify-center rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-50 transition">
-                      <svg className="w-4.5 h-4.5" viewBox="0 0 24 24" fill="currentColor"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1v-3.5a6.37 6.37 0 0 0-.79-.05A6.34 6.34 0 0 0 3.15 15.2a6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.34-6.34V8.69a8.29 8.29 0 0 0 4.84 1.56v-3.5a4.84 4.84 0 0 1-1.08-.06z"/></svg>
-                    </a>
-                  )}
-                </div>
-              )}
+              {(tenant.appIosUrl || tenant.appAndroidUrl) && <div className="w-full"><BotonesApp tenant={tenant} columna /></div>}
+              {redesDe(tenant).length > 0 && <RedesLocal tenant={tenant} compacto />}
               <a href="https://quierocomer.com" target="_blank" rel="noopener noreferrer" className="text-[11px] text-gray-400 hover:text-gray-600 transition">
                 Creado por <span className="font-semibold">QuieroComer.com</span>
               </a>
@@ -1079,7 +1069,7 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
 
       {/* ── Customer menu (for logged-in users) ────── */}
       {menuOpen && (
-        <CustomerMenu tenant={tenant} primaryColor={primaryColor} onClose={() => { setMenuOpen(false); setMenuLoginExpanded(false); loadFavState(); }} products={products} initialView={menuView} initialLoginExpanded={menuLoginExpanded} variant="modern" />
+        <CustomerMenu tenant={tenant} primaryColor={primaryColor} onClose={() => { setMenuOpen(false); setMenuLoginExpanded(false); loadFavState(); }} products={products} initialView={menuView} initialLoginExpanded={menuLoginExpanded} variant="modern" soloCuenta />
       )}
 
 

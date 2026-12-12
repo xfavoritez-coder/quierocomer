@@ -24,7 +24,7 @@ export type MenuSeccion = { key: string; label: string; icon: React.ReactNode; a
 export type CustomerMenuView = "root" | "profile" | "orders" | "favorites" | "contact" | "social" | "coupons" | "addresses";
 type View = CustomerMenuView;
 
-export default function CustomerMenu({ tenant, primaryColor, onClose, side = "right", products = [], initialView = "root", variant = "drawer", initialLoginExpanded = false, secciones = [] }: { secciones?: MenuSeccion[]; tenant: StoreTenant; primaryColor: string; onClose: () => void; side?: "left" | "right"; products?: StoreProduct[]; initialView?: CustomerMenuView; variant?: "drawer" | "sheet" | "modern"; initialLoginExpanded?: boolean }) {
+export default function CustomerMenu({ tenant, primaryColor, onClose, side = "right", products = [], initialView = "root", variant = "drawer", initialLoginExpanded = false, secciones = [], soloCuenta = false }: { secciones?: MenuSeccion[]; /** Solo lo del cliente (dic 2026): lo del local va en MenuLocal. */ soloCuenta?: boolean; tenant: StoreTenant; primaryColor: string; onClose: () => void; side?: "left" | "right"; products?: StoreProduct[]; initialView?: CustomerMenuView; variant?: "drawer" | "sheet" | "modern"; initialLoginExpanded?: boolean }) {
   const [view, setView] = useState<View>(initialView);
   // Enlaces de descarga de la app: solo en la WEB (dentro de la app no tiene sentido).
   const [showAppLinks, setShowAppLinks] = useState(false);
@@ -135,7 +135,7 @@ export default function CustomerMenu({ tenant, primaryColor, onClose, side = "ri
             <button onClick={() => setView("root")} className="w-9 h-9 flex items-center justify-center rounded-xl text-gray-500 hover:bg-gray-50"><ArrowLeft className="w-5 h-5" /></button>
           ) : <div className="w-9" />}
           <h2 className={`flex-1 text-center ${variant === "modern" ? "font-bold" : "font-black"} text-gray-900`}>
-            {view === "root" ? (variant === "modern" ? "Mi cuenta" : "Menú") : view === "profile" ? "Mis datos" : view === "orders" ? "Mis pedidos" : view === "favorites" ? "Mis favoritos" : view === "coupons" ? "Mis cupones" : view === "addresses" ? "Mis direcciones" : view === "contact" ? "Contáctanos" : "Redes sociales"}
+            {view === "root" ? (variant === "modern" || soloCuenta ? "Mi cuenta" : "Menú") : view === "profile" ? "Mis datos" : view === "orders" ? "Mis pedidos" : view === "favorites" ? "Mis favoritos" : view === "coupons" ? "Mis cupones" : view === "addresses" ? "Mis direcciones" : view === "contact" ? "Contáctanos" : "Redes sociales"}
           </h2>
           <button onClick={requestClose} className={`w-9 h-9 flex items-center justify-center rounded-full transition active:scale-90 ${variant === "modern" ? "border border-gray-200 text-gray-400 hover:text-gray-600 hover:border-gray-300" : "qc-glass-x text-gray-500 hover:bg-gray-50"}`}><X className={variant === "modern" ? "w-4 h-4" : "w-5 h-5"} /></button>
         </div>
@@ -202,7 +202,7 @@ export default function CustomerMenu({ tenant, primaryColor, onClose, side = "ri
                 </div>
               )}
 
-              {secciones.length > 0 && (
+              {!soloCuenta && secciones.length > 0 && (
                 <div className="bg-white rounded-2xl border border-gray-100 divide-y divide-gray-100 overflow-hidden mb-4">
                   {secciones.map((sc) => sc.href ? (
                     <a key={sc.key} href={sc.href} target="_blank" rel="noopener noreferrer" className="w-full flex items-center gap-3 px-4 py-3.5 hover:bg-gray-50 transition text-left">
@@ -230,7 +230,7 @@ export default function CustomerMenu({ tenant, primaryColor, onClose, side = "ri
               </div>
 
               {/* Redes sociales y contacto */}
-              {(tenant.instagram || tenant.website || tenant.whatsapp || tenant.phone) && (
+              {!soloCuenta && (tenant.instagram || tenant.website || tenant.whatsapp || tenant.phone) && (
                 <div className="bg-white rounded-2xl border border-gray-100 divide-y divide-gray-100 overflow-hidden">
                   {tenant.instagram && (() => {
                     const ig = tenant.instagram.trim();
@@ -265,7 +265,7 @@ export default function CustomerMenu({ tenant, primaryColor, onClose, side = "ri
                 </div>
               )}
 
-              <div className="bg-white rounded-2xl border border-gray-100 divide-y divide-gray-100 overflow-hidden">
+              {!soloCuenta && <div className="bg-white rounded-2xl border border-gray-100 divide-y divide-gray-100 overflow-hidden">
                 {tenant.showTableMenu && (
                   <a href={`https://quierocomer.com/qr/${tenant.slug}`} target="_blank" rel="noopener noreferrer" className="w-full flex items-center gap-3 px-4 py-3.5 hover:bg-gray-50 transition text-left">
                     <span style={{ color: primaryColor }}><QrCode className="w-5 h-5" /></span>
@@ -287,7 +287,7 @@ export default function CustomerMenu({ tenant, primaryColor, onClose, side = "ri
                     <ChevronRight className="w-4 h-4 text-gray-300" />
                   </a>
                 )}
-              </div>
+              </div>}
             </>
           )}
 
