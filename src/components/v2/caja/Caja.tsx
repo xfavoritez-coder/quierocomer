@@ -20,6 +20,78 @@ import Historial from "./Historial";
 
 const METODOS_FIJOS = ["efectivo", "debito", "credito", "transferencia", "app_pago", "webpay"];
 const BILLETES = [20000, 10000, 5000, 2000, 1000, 500, 100, 50, 10];
+
+// Forma del recibo que generan `recibo()` y `reciboGuardado()`.
+interface ReciboPDF {
+  restaurantName?: string;
+  date: string; openedAt: string; closedAt: string; closedAccounts: number;
+  methods: { label: string; amount: number; count: number }[];
+  totalTips: number; totalSales: number; opening: number; cashSales: number;
+  movimientos: { tipo: string; monto: number; motivo: string | null }[];
+  expectedCash: number; countedCash: number | null; difference: number | null; note?: string;
+}
+const escHtml = (s: string) =>
+  String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string));
+
+// Imprime el cierre como PDF usando el diálogo del navegador. Es el fallback
+// cuando NO hay agente de impresión / impresora local (getBridgeUrl() vacío):
+// abre un iframe oculto con el recibo y lanza print() → el usuario elige
+// «Guardar como PDF» o cualquier impresora del sistema.
+function imprimirReciboPDF(p: ReciboPDF) {
+  const line = (l: string, v: string, strong = false) =>
+    `<div class="r${strong ? " s" : ""}"><span>${escHtml(l)}</span><b>${escHtml(v)}</b></div>`;
+  const metodos = (p.methods || []).filter((m) => m.amount || m.count)
+    .map((m) => line(`${m.label}${m.count ? ` (${m.count})` : ""}`, fmt(m.amount))).join("");
+  const movs = (p.movimientos || [])
+    .map((m) => line(`${m.tipo === "retiro" ? "Retiro" : "Ingreso"}${m.motivo ? " · " + m.motivo : ""}`, `${m.tipo === "retiro" ? "−" : "+"}${fmt(m.monto)}`)).join("");
+  const dif = p.difference;
+  const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Cierre de caja</title>
+<style>
+  @page { margin: 10mm; }
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, system-ui, Arial, sans-serif; color: #111; margin: 0; }
+  .t { width: 320px; max-width: 100%; margin: 0 auto; padding: 8px 4px; font-size: 13px; }
+  h1 { font-size: 16px; text-align: center; margin: 0 0 2px; }
+  .sub { text-align: center; font-size: 12px; color: #555; margin: 0 0 10px; }
+  .r { display: flex; justify-content: space-between; gap: 10px; padding: 2px 0; }
+  .r span { color: #333; } .r b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .r.s { font-weight: 800; font-size: 14px; border-top: 1.5px solid #111; margin-top: 4px; padding-top: 5px; }
+  .sec { font-weight: 800; margin: 10px 0 2px; font-size: 11px; text-transform: uppercase; letter-spacing: .4px; color: #666; }
+  hr { border: none; border-top: 1px dashed #bbb; margin: 8px 0; }
+  .note { margin-top: 8px; font-size: 12px; color: #444; white-space: pre-wrap; }
+  .ft { text-align: center; color: #999; font-size: 11px; margin-top: 14px; }
+</style></head><body><div class="t">
+  <h1>${escHtml(p.restaurantName || "Cierre de caja")}</h1>
+  <p class="sub">Cierre de caja · ${escHtml(p.date)}</p>
+  ${line("Abierta", p.openedAt)}
+  ${line("Cerrada", p.closedAt)}
+  ${line("Cuentas cerradas", String(p.closedAccounts ?? 0))}
+  <div class="sec">Ventas por método</div>
+  ${metodos || line("—", fmt(0))}
+  ${line("Total ventas", fmt(p.totalSales), true)}
+  ${p.totalTips ? line("Propinas", fmt(p.totalTips)) : ""}
+  <hr>
+  ${line("Apertura (fondo)", fmt(p.opening))}
+  ${line("Ventas en efectivo", fmt(p.cashSales))}
+  ${movs ? `<div class="sec">Movimientos</div>${movs}` : ""}
+  <hr>
+  ${line("Efectivo esperado", fmt(p.expectedCash), true)}
+  ${p.countedCash != null ? line("Efectivo contado", fmt(p.countedCash)) : ""}
+  ${dif != null ? line("Diferencia", `${dif > 0 ? "+" : ""}${fmt(dif)}`) : ""}
+  ${p.note ? `<div class="note"><b>Nota:</b> ${escHtml(p.note)}</div>` : ""}
+  <div class="ft">QuieroComer · ${escHtml(new Date().toLocaleString("es-CL"))}</div>
+</div></body></html>`;
+
+  const ifr = document.createElement("iframe");
+  ifr.setAttribute("aria-hidden", "true");
+  ifr.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden";
+  document.body.appendChild(ifr);
+  const win = ifr.contentWindow;
+  if (!win) { ifr.remove(); return; }
+  win.document.open(); win.document.write(html); win.document.close();
+  // Margen para que renderice (onload no siempre dispara con document.write).
+  setTimeout(() => { try { win.focus(); win.print(); } catch { /* noop */ } setTimeout(() => ifr.remove(), 1500); }, 300);
+}
 const PASOS = ["Abrir turno", "Abrir caja", "Cerrar caja", "Cerrar turno"];
 
 type Info = {
@@ -182,8 +254,14 @@ function Hoy({ rid, sp, ir }: { rid: string; sp: URLSearchParams; ir: (p: Record
   };
   async function imprimirParcial() {
     if (!caja) return;
-    const r = await printCashClose(recibo(caja));
-    avisar(r.ok ? "Enviado a la impresora de caja" : `No se pudo imprimir: ${r.error || "revisa el agente de impresión"}`);
+    const p = recibo(caja);
+    if (getBridgeUrl()) {
+      const r = await printCashClose(p);
+      avisar(r.ok ? "Enviado a la impresora de caja" : `No se pudo imprimir: ${r.error || "revisa el agente de impresión"}`);
+    } else {
+      imprimirReciboPDF(p);
+      avisar("Sin impresora detectada · abriendo PDF del cierre");
+    }
   }
 
   // ── Acciones ──
@@ -236,6 +314,10 @@ function Hoy({ rid, sp, ir }: { rid: string; sp: URLSearchParams; ir: (p: Record
       if (imprimir && getBridgeUrl()) {
         const pr = await printCashClose(payload);
         avisar(pr.ok ? "Caja cerrada · se imprimió el cierre" : `El cierre se guardó. No se pudo imprimir: ${pr.error || "revisa el agente de impresión"}`, pr.ok ? 3200 : 6000);
+      } else if (imprimir) {
+        // Sin agente/impresora local → PDF por el diálogo del navegador.
+        imprimirReciboPDF(payload);
+        avisar("Caja cerrada · sin impresora, abriendo PDF del cierre", 4200);
       } else avisar("Caja cerrada");
     } catch (e) { avisar((e as Error).message || "No se pudo cerrar la caja"); } finally { setOcupado(false); }
   }
@@ -256,8 +338,14 @@ function Hoy({ rid, sp, ir }: { rid: string; sp: URLSearchParams; ir: (p: Record
   async function reimprimirUltima() {
     const c = info?.ultimaCaja;
     if (!c) return;
-    const r = await printCashClose(reciboGuardado(c, local?.name));
-    avisar(r.ok ? "Enviado a la impresora de caja" : `No se pudo imprimir: ${r.error || "revisa el agente de impresión"}`);
+    const p = reciboGuardado(c, local?.name);
+    if (getBridgeUrl()) {
+      const r = await printCashClose(p);
+      avisar(r.ok ? "Enviado a la impresora de caja" : `No se pudo imprimir: ${r.error || "revisa el agente de impresión"}`);
+    } else {
+      imprimirReciboPDF(p);
+      avisar("Sin impresora detectada · abriendo PDF del cierre");
+    }
   }
 
   if (loading || !info) return <Girando texto="Cargando la caja…" />;
@@ -370,7 +458,7 @@ function Hoy({ rid, sp, ir }: { rid: string; sp: URLSearchParams; ir: (p: Record
           {dif != null && (!ciego || revelado) && <div className={`cj-dif ${dif === 0 ? "is-ok" : dif < 0 ? "is-neg" : "is-pos"}`}>{dif === 0 ? "✓ Cuadra perfecto" : dif < 0 ? `Faltan ${fmt(-dif)}` : `Sobran ${fmt(dif)}`}</div>}
           <details className="cj-det2" style={{ marginTop: 10 }} open={!!nota}><summary>Agregar una nota</summary><textarea rows={2} value={nota} onChange={(e) => setNota(e.target.value)} placeholder="Ej: faltaron billetes de $1.000, se pagó en otra caja…" /></details>
           <Btn kind="pri" style={{ width: "100%", justifyContent: "center", marginTop: 14 }} onClick={() => cerrarCaja()} disabled={ocupado}>{ocupado ? "Cerrando…" : "Cerrar caja"}</Btn>
-          <label className="cj-prt"><input type="checkbox" checked={imprimir} onChange={(e) => setImprimir(e.target.checked)} /> Imprimir el cierre</label>
+          <label className="cj-prt"><input type="checkbox" checked={imprimir} onChange={(e) => setImprimir(e.target.checked)} /> Imprimir el cierre <small style={{ opacity: .7 }}>(PDF si no hay impresora)</small></label>
         </aside>
       </div>}
 
