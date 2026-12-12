@@ -1,9 +1,10 @@
 "use client";
 import { useState, useEffect, useMemo } from "react";
+import Link from "next/link";
 import { usePanelSession } from "@/lib/admin/usePanelSession";
 import { useVistaSucursal, tituloDeVista } from "@/components/v2/vistaSucursal";
 import FinanzasTodas from "@/components/v2/finanzas/FinanzasTodas";
-import { ChevronLeft, ChevronRight, Plus, X, Download, TrendingUp, Landmark, ChevronDown } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, X, ReceiptText } from "lucide-react";
 import CargaQC from "@/components/v2/CargaQC";
 
 const F = "var(--font-display, system-ui)";
@@ -454,30 +455,18 @@ function RecentEntries({ entries, restaurantId, onDelete }: { entries: Entry[]; 
 // Explainer Card
 // ─────────────────────────────────────────────────────────────────────────────
 function ExplainerCard() {
-  const [open, setOpen] = useState(false);
+  // Se abre desde el link «¿Cómo funciona?» del encabezado (diseño nuevo, dic 2026).
+  const open = true;
   return (
     <div style={{
       borderRadius: 14,
-      border: "1px solid var(--adm-card-border, #e8e8e8)",
+      border: "1px solid #ECEAE5",
       background: "var(--adm-card, #fff)",
-      marginBottom: 20,
+      marginBottom: 16,
       overflow: "hidden",
     }}>
-      <button
-        onClick={() => setOpen(o => !o)}
-        style={{ width: "100%", display: "flex", alignItems: "center", gap: 12, padding: "13px 16px", background: "none", border: "none", cursor: "pointer", textAlign: "left" }}
-      >
-        <div style={{ width: 34, height: 34, borderRadius: 9, flexShrink: 0, background: "linear-gradient(135deg,#F4A623,#e8941a)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-          <TrendingUp size={16} color="#fff" />
-        </div>
-        <p style={{ fontFamily: F, fontSize: "0.85rem", fontWeight: 700, color: "var(--adm-text,#111)", margin: 0, flex: 1 }}>
-          ¿Cómo funciona?
-        </p>
-        <ChevronDown size={15} color="var(--adm-text3,#999)" style={{ transform: open ? "rotate(180deg)" : "none", transition: "transform 0.2s", flexShrink: 0 }} />
-      </button>
-
       {open && (
-        <div style={{ borderTop: "1px solid var(--adm-card-border,#f0f0f0)", padding: "18px 16px 16px" }}>
+        <div style={{ padding: "18px 16px 16px" }}>
 
           {/* Pipeline visual horizontal */}
           <div style={{ display: "flex", alignItems: "stretch", gap: 0, marginBottom: 18, overflowX: "auto", paddingBottom: 4 }}>
@@ -552,6 +541,7 @@ function FlujoUnaSucursal() {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [loading, setLoading] = useState(false);
   const [showModal, setShowModal] = useState(false);
+  const [ayuda, setAyuda] = useState(false);
 
   const daysInMonth = new Date(year, month, 0).getDate();
 
@@ -571,13 +561,14 @@ function FlujoUnaSucursal() {
 
   // Retiros de agentes sin justificar del mes (mismo cálculo que Conciliación → Agentes)
   const [agentPending, setAgentPending] = useState(0)
+  const [agentCount, setAgentCount] = useState(0)
   useEffect(() => {
     if (!selectedRestaurantId) return;
     let alive = true;
     fetch(`/api/flujo/resumen?restaurantId=${selectedRestaurantId}&month=${year}-${String(month).padStart(2, "0")}`)
       .then(r => r.ok ? r.json() : null)
-      .then(d => { if (alive) setAgentPending(Math.max(0, Number(d?.sinJustificar) || 0)) })
-      .catch(() => { if (alive) setAgentPending(0) });
+      .then(d => { if (!alive) return; setAgentPending(Math.max(0, Number(d?.sinJustificar) || 0)); setAgentCount(Array.isArray(d?.agents) ? d.agents.filter((a: { retirado?: number }) => (a.retirado || 0) > 0).length : 0) })
+      .catch(() => { if (alive) { setAgentPending(0); setAgentCount(0) } });
     return () => { alive = false };
   }, [selectedRestaurantId, year, month]);
 
@@ -594,32 +585,43 @@ function FlujoUnaSucursal() {
 
   return (
     <div style={{ maxWidth: 680, margin: "0 auto" }}>
-      {/* Header */}
-      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", marginBottom: 20, flexWrap: "wrap", gap: 12 }}>
-        <div>
-          <p style={{ fontFamily: F, fontSize: "0.65rem", letterSpacing: "0.2em", textTransform: "uppercase", color: "var(--adm-text3,#999)", margin: "0 0 2px" }}>Administración</p>
-          <h1 style={{ fontFamily: F, fontSize: "1.5rem", fontWeight: 800, color: "var(--adm-text,#111)", margin: 0 }}>Flujo de Caja</h1>
+      {/* Header (diseño nuevo del panel, dic 2026: propuesta A) */}
+      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, marginBottom: 16 }}>
+        <div style={{ minWidth: 0 }}>
+          <h1 style={{ fontFamily: F, fontSize: 26, fontWeight: 800, letterSpacing: "-0.03em", color: "var(--adm-text,#17160F)", margin: "0 0 4px" }}>Flujo de caja</h1>
+          <p style={{ fontFamily: FB, fontSize: 13.5, lineHeight: 1.45, color: "#6B675F", margin: 0 }}>
+            Lo que entra y sale, mes a mes.{" "}
+            <button onClick={() => setAyuda(a => !a)} style={{ background: "none", border: "none", padding: 0, font: "inherit", fontWeight: 600, color: "#A86E00", textDecoration: "underline", textUnderlineOffset: 3, cursor: "pointer" }}>
+              {ayuda ? "Ocultar ayuda" : "¿Cómo funciona?"}
+            </button>
+          </p>
         </div>
         <button onClick={() => setShowModal(true)}
-          style={{ display: "flex", alignItems: "center", gap: 6, padding: "10px 18px", borderRadius: 10, border: "none", background: "#F4A623", color: "#fff", fontFamily: F, fontSize: "0.85rem", fontWeight: 700, cursor: "pointer" }}>
-          <Plus size={15} /> Nuevo movimiento
+          style={{ flex: "none", display: "inline-flex", alignItems: "center", gap: 6, height: 44, padding: "0 16px", borderRadius: 10, border: "none", background: "#FEAC01", color: "#fff", fontFamily: F, fontSize: 14, fontWeight: 600, cursor: "pointer" }}>
+          <Plus size={16} strokeWidth={2.4} /> Nuevo
         </button>
       </div>
 
-      {/* Card explicativa colapsable */}
-      <ExplainerCard />
+      {ayuda && <ExplainerCard />}
 
-      {/* Tabs: Mensual / Resumen Anual */}
-      <div style={{ display: "flex", gap: 4, marginBottom: 20, borderBottom: "1px solid var(--adm-card-border,#e5e7eb)" }}>
-        {([["mensual", "📊 Mensual"], ["anual", "📅 Resumen Anual"]] as const).map(([key, label]) => (
-          <button key={key} onClick={() => setTab(key)} style={{
-            padding: "10px 20px", border: "none", background: "none", fontFamily: F,
-            fontSize: "0.85rem", fontWeight: 600, cursor: "pointer",
-            color: tab === key ? "var(--adm-text,#111)" : "var(--adm-text3,#888)",
-            borderBottom: tab === key ? "2px solid #F4A623" : "2px solid transparent",
-            transition: "all 0.15s",
-          }}>{label}</button>
-        ))}
+      {/* Mensual / Anual + mes */}
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap", marginBottom: 16 }}>
+        <div style={{ display: "inline-flex", background: "#ECEAE5", borderRadius: 10, padding: 3, gap: 2 }}>
+          {([["mensual", "Mensual"], ["anual", "Anual"]] as const).map(([key, label]) => (
+            <button key={key} onClick={() => setTab(key)} style={{
+              height: 36, padding: "0 14px", border: "none", borderRadius: 8, cursor: "pointer", fontFamily: F, fontSize: 13.5, fontWeight: 600,
+              background: tab === key ? "#fff" : "transparent", color: tab === key ? "#17160F" : "#6B675F",
+              boxShadow: tab === key ? "0 1px 2px rgba(0,0,0,.08)" : "none",
+            }}>{label}</button>
+          ))}
+        </div>
+        {tab === "mensual" && (
+          <div style={{ display: "flex", alignItems: "center", gap: 2 }}>
+            <button onClick={goPrev} aria-label="Mes anterior" style={navBtn}><ChevronLeft size={16} /></button>
+            <span style={{ fontFamily: F, fontSize: 14, fontWeight: 700, color: "var(--adm-text,#17160F)", padding: "0 8px", whiteSpace: "nowrap", textTransform: "capitalize", minWidth: 72, textAlign: "center" }}>{mesCorto(year, month)}</span>
+            <button onClick={goNext} aria-label="Mes siguiente" style={navBtn}><ChevronRight size={16} /></button>
+          </div>
+        )}
       </div>
 
       {/* Annual tab */}
@@ -630,45 +632,40 @@ function FlujoUnaSucursal() {
       {/* Monthly tab content */}
       {tab === "mensual" && <>
 
-      {/* Month navigation */}
-      <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 20 }}>
-        <button onClick={goPrev} style={{ width: 34, height: 34, borderRadius: "50%", border: "1px solid var(--adm-card-border,#e5e7eb)", background: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--adm-text,#111)" }}>
-          <ChevronLeft size={16} />
-        </button>
-        <span style={{ fontFamily: F, fontSize: "1rem", fontWeight: 700, color: "var(--adm-text,#111)", textTransform: "capitalize", minWidth: 160, textAlign: "center" }}>{monthLabel(year, month)}</span>
-        <button onClick={goNext} style={{ width: 34, height: 34, borderRadius: "50%", border: "1px solid var(--adm-card-border,#e5e7eb)", background: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--adm-text,#111)" }}>
-          <ChevronRight size={16} />
-        </button>
-      </div>
-
-      {/* Aviso: retiros de agentes aún sin justificar (ya restan en egresos) */}
-      {agentPending > 0 && (
-        <div style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "12px 14px", borderRadius: 12, background: "#fffbeb", border: "1px solid #fde68a", marginBottom: 14 }}>
-          <span style={{ fontSize: 18, lineHeight: 1 }}>⚠️</span>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <p style={{ fontFamily: F, fontSize: "0.86rem", fontWeight: 800, color: "#92400e", margin: 0 }}>
-              Retiros de agentes sin justificar: {clp(agentPending)}
-            </p>
-            <p style={{ fontFamily: FB, fontSize: "0.76rem", color: "#a16207", margin: "3px 0 0", lineHeight: 1.45 }}>
-              Ya se cuentan como egreso (salieron del banco). Cuando el agente registre sus compras en /flujo, este monto baja y el gasto pasa a su categoría.
-            </p>
+      {/* KPIs */}
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 10, marginBottom: 12 }}>
+        <Kpi label="Ingresos" value={clp(totalIncome)} />
+        <Kpi label="Egresos" value={clp(totalExpense)} />
+        <div style={{ ...kpiCard, gridColumn: "1 / -1", display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 10 }}>
+          <div style={{ minWidth: 0 }}>
+            <small style={kpiLabel}>{resultado >= 0 ? "Utilidad del mes" : "Pérdida del mes"}</small>
+            <b style={{ ...kpiValue, fontSize: 24, fontWeight: 800, color: resultado >= 0 ? "#15803D" : "#B91C1C" }}>{resultado < 0 ? "−" : ""}{clp(resultado)}</b>
           </div>
+          {totalIncome > 0 && (
+            <span style={{ flex: "none", fontFamily: FB, fontSize: 12, fontWeight: 600, padding: "4px 10px", borderRadius: 999, background: resultado >= 0 ? "#ECFDF3" : "#FEF2F2", color: resultado >= 0 ? "#15803D" : "#B91C1C" }}>
+              Margen {Math.round(resultado / totalIncome * 100)}%
+            </span>
+          )}
         </div>
-      )}
-
-      {/* KPI strip */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 8, marginBottom: 20 }}>
-        <Kpi label="Ingresos" value={clp(totalIncome)} color="#16a34a" bg="#f0fdf4" border="#bbf7d0" />
-        <Kpi label="Egresos" value={clp(totalExpense)} color="#dc2626" bg="#fef2f2" border="#fecaca" />
-        <Kpi
-          label={resultado >= 0 ? "Utilidad" : "Pérdida"}
-          value={clp(resultado)}
-          color={resultado >= 0 ? "#16a34a" : "#dc2626"}
-          bg={resultado >= 0 ? "#f0fdf4" : "#fef2f2"}
-          border={resultado >= 0 ? "#bbf7d0" : "#fecaca"}
-          sub={totalIncome > 0 ? `margen ${Math.round(resultado / totalIncome * 100)}%` : undefined}
-        />
       </div>
+
+      {/* Retiros de agentes aún sin justificar (ya restan en egresos): una fila, no un banner */}
+      {agentPending > 0 && (
+        <Link href="/panel/administracion/conciliacion?tab=agentes" style={{ display: "flex", alignItems: "center", gap: 12, background: "var(--adm-card,#fff)", border: "1px solid #ECEAE5", borderRadius: 14, padding: 14, marginBottom: 12, textDecoration: "none", color: "var(--adm-text,#17160F)" }}>
+          <span style={{ width: 40, height: 40, borderRadius: 12, background: "#FFF4D6", color: "#A86E00", display: "grid", placeItems: "center", flex: "none" }}>
+            <ReceiptText size={20} />
+          </span>
+          <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
+            <b style={{ fontFamily: F, fontSize: 14.5, fontWeight: 600 }}>Por justificar de agentes</b>
+            <small style={{ fontFamily: FB, fontSize: 12.5, color: "#6B675F", marginTop: 1 }}>Ya restado en egresos{agentCount > 0 ? ` · ${agentCount} ${agentCount === 1 ? "agente" : "agentes"}` : ""}</small>
+          </span>
+          <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", flex: "none" }}>
+            <b style={{ fontFamily: F, fontSize: 15, fontWeight: 700, color: "#A86E00", fontVariantNumeric: "tabular-nums" }}>{clp(agentPending)}</b>
+            <small style={{ fontFamily: FB, fontSize: 11.5, color: "#6B675F" }}>Revisar</small>
+          </span>
+          <ChevronRight size={16} color="#9a968d" style={{ flex: "none" }} />
+        </Link>
+      )}
 
       {/* P&L Card */}
       <div style={{ padding: "20px", borderRadius: 16, background: "var(--adm-card,#fff)", border: "1px solid var(--adm-card-border,#f0f0f0)" }}>
@@ -691,12 +688,19 @@ function FlujoUnaSucursal() {
   );
 }
 
-function Kpi({ label, value, color, bg, border, sub }: { label: string; value: string; color: string; bg: string; border: string; sub?: string }) {
+const kpiCard: React.CSSProperties = { padding: "12px 14px", borderRadius: 12, background: "var(--adm-card,#fff)", border: "1px solid #ECEAE5", minWidth: 0 };
+const kpiLabel: React.CSSProperties = { display: "block", fontFamily: FB, fontSize: 12, fontWeight: 600, color: "#6B675F" };
+const kpiValue: React.CSSProperties = { display: "block", fontFamily: F, fontSize: 20, fontWeight: 700, marginTop: 4, color: "var(--adm-text,#17160F)", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" };
+const navBtn: React.CSSProperties = { width: 36, height: 36, borderRadius: 10, border: "none", background: "var(--adm-card,#fff)", boxShadow: "inset 0 0 0 1px #E2DFD8", cursor: "pointer", display: "grid", placeItems: "center", color: "#4C4A44" };
+const MESES_CORTOS = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+const mesCorto = (y: number, m: number) => `${MESES_CORTOS[m - 1]} ${y}`;
+
+function Kpi({ label, value, color, bg, border, sub }: { label: string; value: string; color?: string; bg?: string; border?: string; sub?: string }) {
   return (
-    <div style={{ padding: "12px 14px", borderRadius: 12, background: bg, border: `1px solid ${border}` }}>
-      <p style={{ fontFamily: F, fontSize: "0.62rem", textTransform: "uppercase", letterSpacing: "0.08em", color, margin: "0 0 3px" }}>{label}</p>
-      <p style={{ fontFamily: F, fontSize: "1rem", fontWeight: 800, color, margin: 0 }}>{value}</p>
-      {sub && <p style={{ fontFamily: FB, fontSize: "0.7rem", color, opacity: 0.7, margin: "2px 0 0" }}>{sub}</p>}
+    <div style={{ ...kpiCard, ...(bg ? { background: bg } : {}), ...(border ? { border: `1px solid ${border}` } : {}) }}>
+      <small style={kpiLabel}>{label}</small>
+      <b style={{ ...kpiValue, ...(color ? { color } : {}) }}>{value}</b>
+      {sub && <p style={{ fontFamily: FB, fontSize: "0.7rem", color: color || "#6B675F", opacity: 0.8, margin: "2px 0 0" }}>{sub}</p>}
     </div>
   );
 }

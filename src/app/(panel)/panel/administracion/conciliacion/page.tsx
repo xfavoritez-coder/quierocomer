@@ -60,6 +60,14 @@ function fmtDate(iso: string) {
   return d.toLocaleDateString("es-CL", { day: "2-digit", month: "short" });
 }
 
+const MESES_CORTOS = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+function mesCorto(m: string) {
+  const [y, mo] = m.split("-");
+  return `${MESES_CORTOS[Number(mo) - 1] || ""} ${y}`;
+}
+// Diseño nuevo del panel (dic 2026, igual que Flujo de caja): tarjetas blancas, borde suave, ámbar solo en acciones.
+const navBtn: React.CSSProperties = { width: 36, height: 36, borderRadius: 10, border: "none", background: "var(--adm-card,#fff)", boxShadow: "inset 0 0 0 1px #E2DFD8", cursor: "pointer", display: "grid", placeItems: "center", color: "#4C4A44" };
+
 function monthLabel(m: string) {
   const [y, mo] = m.split("-");
   return new Date(Number(y), Number(mo) - 1).toLocaleDateString("es-CL", { month: "long", year: "numeric" });
@@ -156,12 +164,17 @@ function CategorySelect({
 
 // ─── KPI card ─────────────────────────────────────────────────────────────────
 
-function KPI({ label, value, color, sub }: { label: string; value: string; color: string; sub?: string }) {
+function KPI({ label, value, color, sub, barra }: { label: string; value: string; color?: string; sub?: string; barra?: number }) {
   return (
-    <div style={{ padding: "14px 16px", background: "var(--adm-card,#fff)", border: "1px solid var(--adm-card-border,#f0f0f0)", borderRadius: 12 }}>
-      <p style={{ fontFamily: F, fontSize: "0.62rem", letterSpacing: "0.15em", textTransform: "uppercase", color: "var(--adm-text3,#999)", margin: "0 0 4px" }}>{label}</p>
-      <p style={{ fontFamily: F, fontSize: "1.2rem", fontWeight: 800, color, margin: "0 0 2px" }}>{value}</p>
-      {sub && <p style={{ fontFamily: FB, fontSize: "0.72rem", color: "var(--adm-text3,#aaa)", margin: 0 }}>{sub}</p>}
+    <div style={{ padding: "12px 14px", background: "var(--adm-card,#fff)", border: "1px solid #ECEAE5", borderRadius: 12, minWidth: 0 }}>
+      <small style={{ display: "block", fontFamily: FB, fontSize: 12, fontWeight: 600, color: "#6B675F" }}>{label}</small>
+      <b style={{ display: "block", fontFamily: F, fontSize: 20, fontWeight: 700, marginTop: 4, color: color || "var(--adm-text,#17160F)", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{value}</b>
+      {barra != null && (
+        <div style={{ height: 6, borderRadius: 99, background: "#F3F1EC", marginTop: 8, overflow: "hidden" }}>
+          <div style={{ width: `${Math.max(0, Math.min(100, barra))}%`, height: "100%", background: "#16A34A", borderRadius: 99 }} />
+        </div>
+      )}
+      {sub && <p style={{ fontFamily: FB, fontSize: 12, color: "#6B675F", margin: "4px 0 0" }}>{sub}</p>}
     </div>
   );
 }
@@ -689,7 +702,8 @@ export default function ConciliacionPage() {
   };
   const [preview, setPreview] = useState<PreviewData | null>(null);
 
-  const [tab, setTab] = useState<TabKey>("PENDING");
+  // ?tab=agentes (desde Flujo de caja → «Por justificar de agentes») abre directo la pestaña Agentes.
+  const [tab, setTab] = useState<TabKey>(() => (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("tab") === "agentes" ? "AGENTS" : "PENDING"));
   const fileRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async (rid: string, m: string) => {
@@ -853,38 +867,31 @@ export default function ConciliacionPage() {
 
   return (
     <div style={{ maxWidth: 900, margin: "0 auto", paddingBottom: 48 }}>
-      {/* Header */}
-      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", marginBottom: 24, flexWrap: "wrap", gap: 12 }}>
-        <div>
-          <p style={{ fontFamily: F, fontSize: "0.65rem", letterSpacing: "0.2em", textTransform: "uppercase", color: "var(--adm-text3,#999)", margin: "0 0 2px" }}>Administración</p>
-          <h1 style={{ fontFamily: F, fontSize: "1.5rem", fontWeight: 800, color: "var(--adm-text,#111)", margin: "0 0 2px" }}>Conciliación Bancaria</h1>
-          <p style={{ fontFamily: FB, fontSize: "0.8rem", color: "var(--adm-text3,#aaa)", margin: 0 }}>Importa movimientos BCI y asígnalos a categorías financieras.</p>
+      {/* Header (diseño nuevo, dic 2026) */}
+      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, marginBottom: 16 }}>
+        <div style={{ minWidth: 0 }}>
+          <h1 style={{ fontFamily: F, fontSize: 26, fontWeight: 800, letterSpacing: "-0.03em", color: "var(--adm-text,#17160F)", margin: "0 0 4px" }}>Conciliación bancaria</h1>
+          <p style={{ fontFamily: FB, fontSize: 13.5, lineHeight: 1.45, color: "#6B675F", margin: 0 }}>Sube la cartola del banco y asigna cada movimiento a su categoría.</p>
         </div>
         <button
           onClick={() => fileRef.current?.click()}
           disabled={importing || !restaurantId}
-          style={{ display: "flex", alignItems: "center", gap: 7, padding: "10px 18px", borderRadius: 10, border: "none", background: importing ? "var(--adm-card-border,#e5e7eb)" : "#F4A623", color: importing ? "var(--adm-text3,#aaa)" : "#fff", fontFamily: F, fontSize: "0.85rem", fontWeight: 700, cursor: importing ? "default" : "pointer", flexShrink: 0 }}
+          style={{ flex: "none", display: "inline-flex", alignItems: "center", gap: 6, height: 44, padding: "0 16px", borderRadius: 10, border: "none", background: "#FEAC01", color: "#fff", fontFamily: F, fontSize: 14, fontWeight: 600, cursor: importing ? "default" : "pointer", opacity: importing ? 0.7 : 1 }}
         >
-          {importing ? <RefreshCw size={15} style={{ animation: "spin 1s linear infinite" }} /> : <Upload size={15} />}
-          {importing ? "Analizando..." : "Importar archivo"}
+          {importing ? <RefreshCw size={16} style={{ animation: "spin 1s linear infinite" }} /> : <Upload size={16} />}
+          {importing ? "Analizando…" : "Importar"}
         </button>
         <input ref={fileRef} type="file" accept=".xlsx,.xls,.pdf" style={{ display: "none" }} onChange={e => { if (e.target.files?.[0]) handleFile(e.target.files[0]); }} />
       </div>
 
-      {/* Month navigation */}
-      <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 20 }}>
-        <button onClick={() => setMonth(prevMonth(month))} style={{ background: "none", border: "1px solid var(--adm-card-border,#e5e7eb)", borderRadius: 8, padding: "6px 10px", cursor: "pointer", color: "var(--adm-text,#111)", display: "flex", alignItems: "center" }}>
-          <ChevronLeft size={16} />
-        </button>
-        <span style={{ fontFamily: F, fontWeight: 700, fontSize: "1rem", color: "var(--adm-text,#111)", minWidth: 180, textAlign: "center", textTransform: "capitalize" }}>
-          {monthLabel(month)}
-        </span>
-        <button onClick={() => setMonth(nextMonth(month))} style={{ background: "none", border: "1px solid var(--adm-card-border,#e5e7eb)", borderRadius: 8, padding: "6px 10px", cursor: "pointer", color: "var(--adm-text,#111)", display: "flex", alignItems: "center" }}>
-          <ChevronRight size={16} />
-        </button>
+      {/* Mes */}
+      <div style={{ display: "flex", alignItems: "center", gap: 2, marginBottom: 16 }}>
+        <button onClick={() => setMonth(prevMonth(month))} aria-label="Mes anterior" style={navBtn}><ChevronLeft size={16} /></button>
+        <span style={{ fontFamily: F, fontWeight: 700, fontSize: 14, color: "var(--adm-text,#17160F)", padding: "0 8px", minWidth: 72, textAlign: "center", whiteSpace: "nowrap" }}>{mesCorto(month)}</span>
+        <button onClick={() => setMonth(nextMonth(month))} aria-label="Mes siguiente" style={navBtn}><ChevronRight size={16} /></button>
         {loading && (
-          <span style={{ fontFamily: FB, fontSize: "0.78rem", color: "var(--adm-text3,#aaa)", display: "flex", alignItems: "center", gap: 5 }}>
-            <RefreshCw size={13} style={{ animation: "spin 1s linear infinite" }} /> Cargando...
+          <span style={{ fontFamily: FB, fontSize: 12.5, color: "#6B675F", display: "flex", alignItems: "center", gap: 5, marginLeft: 8 }}>
+            <RefreshCw size={13} style={{ animation: "spin 1s linear infinite" }} /> Cargando…
           </span>
         )}
       </div>
@@ -951,7 +958,7 @@ export default function ConciliacionPage() {
               <button onClick={() => { setPreview(null); setPendingFile(null); }} style={{ padding: "9px 18px", borderRadius: 8, border: "1px solid var(--adm-card-border)", background: "none", color: "var(--adm-text2)", fontFamily: FB, fontSize: "0.875rem", cursor: "pointer" }}>
                 Cancelar
               </button>
-              <button onClick={confirmImport} disabled={importing} style={{ padding: "9px 18px", borderRadius: 8, border: "none", background: "#F4A623", color: "#fff", fontFamily: FB, fontSize: "0.875rem", fontWeight: 700, cursor: importing ? "wait" : "pointer", opacity: importing ? 0.7 : 1 }}>
+              <button onClick={confirmImport} disabled={importing} style={{ padding: "9px 18px", borderRadius: 8, border: "none", background: "#FEAC01", color: "#fff", fontFamily: FB, fontSize: "0.875rem", fontWeight: 700, cursor: importing ? "wait" : "pointer", opacity: importing ? 0.7 : 1 }}>
                 {importing ? "Importando..." : `Importar ${preview.newCount} movimientos`}
               </button>
             </div>
@@ -988,29 +995,48 @@ export default function ConciliacionPage() {
 
       {/* KPI strip */}
       {loaded && movements.length > 0 && (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 10, marginBottom: 16 }}>
-          <KPI label="Abonos" value={fmtClp(totalAbonos)} color="#22c55e" />
-          <KPI label="Cargos" value={fmtClp(totalCargos)} color="#ef4444" />
-          <KPI label="Por categorizar" value={fmtClp(pendingAmount)} color="#f59e0b" sub={`${pendingCount} movimientos`} />
-          <KPI label="% Conciliado" value={`${pctReconciled}%`} color="#6366f1" sub={`${reconciled.length} de ${movements.length}`} />
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10, marginBottom: 12 }}>
+          <KPI label="Abonos" value={fmtClp(totalAbonos)} />
+          <KPI label="Cargos" value={fmtClp(totalCargos)} />
+          <KPI label="Por categorizar" value={fmtClp(pendingAmount)} color={pendingCount > 0 ? "#A86E00" : undefined} sub={`${pendingCount} ${pendingCount === 1 ? "movimiento" : "movimientos"}`} />
+          <KPI label="Conciliado" value={`${pctReconciled}%`} color={pctReconciled >= 100 ? "#15803D" : undefined} barra={pctReconciled} />
         </div>
       )}
 
-      {/* Agent strip */}
+      {/* Agentes: una fila por agente dentro de una tarjeta */}
       {loaded && agents.some(a => a.isActive) && agentMovements.length > 0 && (
-        <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginBottom: 16 }}>
+        <div style={{ background: "var(--adm-card,#fff)", border: "1px solid #ECEAE5", borderRadius: 14, overflow: "hidden", marginBottom: 16 }}>
+          {/* El resumen (reportado / por justificar) es del total de agentes, no de cada uno: va arriba, una vez. */}
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "14px 16px 8px" }}>
+            <span style={{ display: "flex", flexDirection: "column" }}>
+              <span style={{ fontFamily: "'JetBrains Mono', ui-monospace, monospace", fontSize: 11, fontWeight: 600, letterSpacing: ".08em", textTransform: "uppercase", color: "#8A867D" }}>Agentes</span>
+              <small style={{ fontFamily: FB, fontSize: 12.5, color: "#6B675F", marginTop: 2 }}>Reportado en /flujo: {resumen ? fmtClp(resumen.totalReportado) : "…"}</small>
+            </span>
+            {resumen && (resumen.sinJustificar > 0 ? (
+              <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", flex: "none" }}>
+                <b style={{ fontFamily: F, fontSize: 15, fontWeight: 700, color: "#A86E00", fontVariantNumeric: "tabular-nums" }}>{fmtClp(resumen.sinJustificar)}</b>
+                <small style={{ fontFamily: FB, fontSize: 11.5, color: "#6B675F" }}>por justificar</small>
+              </span>
+            ) : (
+              <span style={{ flex: "none", fontFamily: FB, fontSize: 12, fontWeight: 600, padding: "3px 9px", borderRadius: 999, background: "#ECFDF3", color: "#15803D" }}>Al día</span>
+            ))}
+          </div>
           {agents.filter(a => a.isActive).map(ag => {
             const ms = agentMovements.filter(m => m.agent?.id === ag.id);
             if (!ms.length) return null;
             // Solo contar los no-conciliados (los RECONCILED son sueldos u otros categorizados directamente)
             const total = ms.filter(m => m.status !== "RECONCILED").reduce((s, m) => s + movAmount(m), 0);
+            const ini = ag.name.split(/\s+/).filter(Boolean).map(w => w[0]).join("").slice(0, 2).toUpperCase();
             return (
-              <div key={ag.id} style={{ padding: "10px 16px", background: "var(--adm-card,#fff)", border: "1px solid var(--adm-card-border,#f0f0f0)", borderRadius: 10, display: "flex", alignItems: "center", gap: 12 }}>
-                <User size={14} color="#d97706" />
-                <span style={{ fontFamily: F, fontWeight: 700, fontSize: "0.82rem", color: "var(--adm-text,#111)" }}>{ag.name}</span>
-                <span style={{ fontFamily: FB, fontSize: "0.78rem", color: "var(--adm-text2,#666)" }}>Retirado: <b style={{ color: "#ef4444" }}>{fmtClp(Math.abs(total))}</b></span>
-                <span style={{ fontFamily: FB, fontSize: "0.78rem", color: "var(--adm-text2,#666)" }}>Reportado: <b style={{ color: "#22c55e" }}>{resumen ? fmtClp(resumen.totalReportado) : "…"}</b></span>
-                <span style={{ fontFamily: FB, fontSize: "0.78rem", color: resumen && resumen.sinJustificar > 0 ? "#ef4444" : "var(--adm-text3,#aaa)" }}>Sin justificar: <b>{resumen ? (resumen.sinJustificar > 0 ? fmtClp(resumen.sinJustificar) : "✓ OK") : "…"}</b></span>
+              <div key={ag.id} style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 16px", borderTop: "1px solid #F3F1EC" }}>
+                <span style={{ width: 40, height: 40, borderRadius: 12, background: "#FFF8E8", color: "#8A5A00", display: "grid", placeItems: "center", fontFamily: F, fontWeight: 800, fontSize: 13.5, flex: "none" }}>{ini || <User size={16} />}</span>
+                <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
+                  <b style={{ fontFamily: F, fontSize: 14.5, fontWeight: 600, color: "var(--adm-text,#17160F)" }}>{ag.name}</b>
+                  <small style={{ fontFamily: FB, fontSize: 12.5, color: "#6B675F", marginTop: 1 }}>
+                    Retiros del mes sin conciliar
+                  </small>
+                </span>
+                <b style={{ flex: "none", fontFamily: F, fontSize: 15, fontWeight: 700, color: "var(--adm-text,#17160F)", fontVariantNumeric: "tabular-nums" }}>{fmtClp(Math.abs(total))}</b>
               </div>
             );
           })}
@@ -1029,36 +1055,29 @@ export default function ConciliacionPage() {
       {/* Tabs */}
       {loaded && movements.length > 0 && (
         <>
-          {/* Tab bar */}
-          <div style={{ display: "flex", gap: 2, marginBottom: 16, borderBottom: "2px solid var(--adm-card-border,#f0f0f0)", overflowX: "auto" }}>
+          {/* Pestañas: selector tipo pastilla (se desliza en celular); contadores en ámbar suave */}
+          <div style={{ display: "flex", gap: 2, padding: 3, marginBottom: 16, background: "#ECEAE5", borderRadius: 10, overflowX: "auto", width: "fit-content", maxWidth: "100%" }}>
             {tabs.map(t => {
               const isActive = tab === t.key;
-              // Badges: needsAction + count > 0 → naranja/rojo notorio; el resto → tenue o sin badge
-              const badgeBg = isActive
-                ? (t.needsAction ? "#F4A62322" : "var(--adm-card-border,#f0f0f0)")
-                : (t.needsAction && t.count > 0 ? "#ef444418" : "transparent");
-              const badgeColor = isActive
-                ? (t.needsAction ? "#b45309" : "var(--adm-text3,#aaa)")
-                : (t.needsAction && t.count > 0 ? "#dc2626" : "var(--adm-text3,#aaa)");
-              const badgeBorder = !isActive && t.needsAction && t.count > 0 ? "1px solid #ef444433" : "1px solid transparent";
+              const alerta = t.needsAction && t.count > 0;
               return (
                 <button
                   key={t.key}
                   onClick={() => setTab(t.key)}
                   style={{
-                    fontFamily: F, fontSize: "0.8rem", fontWeight: isActive ? 700 : 400,
-                    padding: "8px 14px", background: "none", border: "none",
-                    borderBottom: isActive ? "2px solid #F4A623" : "2px solid transparent",
-                    marginBottom: -2,
-                    color: isActive ? "#b45309" : "var(--adm-text2,#888)",
-                    cursor: "pointer", whiteSpace: "nowrap", display: "flex", alignItems: "center", gap: 6,
+                    height: 36, padding: "0 12px", border: "none", borderRadius: 8, cursor: "pointer", whiteSpace: "nowrap",
+                    display: "inline-flex", alignItems: "center", gap: 6, fontFamily: F, fontSize: 13.5, fontWeight: 600,
+                    background: isActive ? "#fff" : "transparent", color: isActive ? "#17160F" : "#6B675F",
+                    boxShadow: isActive ? "0 1px 2px rgba(0,0,0,.08)" : "none",
                   }}
                 >
                   {t.label}
                   {t.count > 0 && (
-                    <span style={{ background: badgeBg, color: badgeColor, border: badgeBorder, borderRadius: 20, padding: "1px 7px", fontSize: "0.7rem", fontWeight: 700 }}>
-                      {t.count}
-                    </span>
+                    <span style={{
+                      fontSize: 11.5, fontWeight: 700, padding: "1px 7px", borderRadius: 999,
+                      background: alerta ? "#FFF4D6" : "#F5F5F4", color: alerta ? "#A86E00" : "#57534E",
+                      border: `1px solid ${alerta ? "#F7DD9A" : "transparent"}`,
+                    }}>{t.count}</span>
                   )}
                 </button>
               );
