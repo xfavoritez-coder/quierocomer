@@ -13,12 +13,13 @@
 // se muestran los clientes que tienen algo en la sucursal elegida.
 import { prisma } from "@/lib/prisma";
 import { phoneKey } from "@/lib/ecommerce/phoneCL";
+import { cargarImportados, estadoImportado } from "@/lib/ecommerce/importedCustomers";
 import { guestIdValido, leerClienteUnico, type UnionRow } from "@/lib/clienteUnico";
 import { propinaRestable } from "@/lib/ventas/propina";
 
-export type Origen = "menu" | "cumple" | "tienda" | "ws" | "pos" | "app" | "loy" | "enc";
+export type Origen = "menu" | "cumple" | "tienda" | "ws" | "pos" | "app" | "loy" | "enc" | "imp";
 export type Estado = "activo" | "nuevo" | "riesgo" | "perdido";
-export const ORIGENES: Origen[] = ["menu", "cumple", "tienda", "ws", "pos", "app", "loy", "enc"];
+export const ORIGENES: Origen[] = ["menu", "cumple", "tienda", "ws", "pos", "app", "loy", "enc", "imp"];
 // Pedidos que llegan desde apps de delivery (PedidosYa, Uber Eats) al POS: su canal es la app, no el punto de venta.
 export const esApp = (provider: string | null | undefined) => provider === "pedidosya" || provider === "pya" || provider === "ubereats";
 
@@ -47,6 +48,8 @@ export interface Grupo {
   guestIds: string[];
   claves: string[];
   uniones: UnionRow[];
+  /** Solo en clientes importados de bases externas (sin pedidos reales): agregados precalculados. */
+  imp?: { pedidos: number; gastado: number; ultima: number | null; primera: number | null; favorito: string | null; estado: Estado; freq: number | null };
 }
 
 export interface Base {
@@ -344,6 +347,41 @@ async function armarBaseYa(foco: string[], clave: string): Promise<Base> {
     x.id = x.qrUserIds[0] ? "u_" + x.qrUserIds[0] : x.email ? "e_" + x.email : x.phone ? "t_" + x.phone : "m_" + x.memberIds[0];
     x.pedidos.sort((a, b) => b.t - a.t);
   }
+
+  // ── Clientes importados de bases externas (SOLO contactos). El dato real siempre gana: se agregan
+  //    únicamente los teléfonos/correos que NO tienen ya un cliente con actividad en el sistema. ──
+  try {
+    const importados = await cargarImportados(allIds);
+    if (importados.length) {
+      const realByPhone = new Map<string, Grupo>();
+      const realByEmail = new Map<string, Grupo>();
+      for (const x of grupos) {
+        for (const p of x.phones) { const k = phoneKey(p); if (k.length >= 8 && !realByPhone.has(k)) realByPhone.set(k, x); }
+        for (const e of x.emails) if (e && !realByEmail.has(e)) realByEmail.set(e, x);
+      }
+      const now = Date.now();
+      for (const im of importados) {
+        const gPhone = im.phoneKey ? realByPhone.get(im.phoneKey) : undefined;
+        const gEmail = im.email ? realByEmail.get(im.email) : undefined;
+        const real = gPhone || gEmail;
+        if (real) { real.origenes.add("imp"); continue; } // ya existe como cliente real; no duplicar
+        const { estado, freq } = estadoImportado(im.firstMs, im.lastMs, im.orders, now);
+        const phone = im.phoneKey || "";
+        const email = im.email || "";
+        grupos.push({
+          id: email ? "e_" + email : phone ? "t_" + phone : "imp_" + im.dedupKey,
+          name: im.name || (email ? email.split("@")[0] : phone ? "+56 " + phone : "Sin nombre"),
+          email, phone,
+          emails: email ? [email] : [], phones: phone ? [phone] : [],
+          qrUserIds: [], memberIds: [], pedidos: [], origenes: new Set<Origen>(["imp"]),
+          birthDate: null, dietType: null, registeredAt: null, regSource: null,
+          lastSessionAt: null, sessions: 0, stampAt: null, enrolledAt: null, stamps: 0,
+          guestIds: [], claves: [email ? "e:" + email : phone ? "t:" + phone : ""].filter(Boolean), uniones: [],
+          imp: { pedidos: im.orders, gastado: im.totalSpent, ultima: im.lastMs, primera: im.firstMs, favorito: im.favProduct, estado, freq },
+        });
+      }
+    }
+  } catch (e) { console.error("[clientes-v2] importados", e); }
 
   const hay = (o: Origen) => grupos.some((x) => x.origenes.has(o));
   const modulos = ORIGENES.filter((o) =>

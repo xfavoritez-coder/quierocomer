@@ -1281,6 +1281,33 @@ model Customer {
   @@index([restaurantId])
 }
 
+/// Clientes importados de bases externas (p.ej. Hand Roll desde otro sistema): SOLO contactos
+/// para ver recencia / segmentar / mensajear. NO alimentan reportes de ventas ni ingresos;
+/// se muestran en /panel/clientes fusionados por teléfono/email (el dato real siempre gana).
+/// Tabla creada por SQL crudo en prod (scripts/create-imported-customers-table.ts), NUNCA db push.
+model ImportedCustomer {
+  id           String    @id @default(cuid())
+  restaurantId String
+  dedupKey     String
+  phoneKey     String    @default("")
+  phoneRaw     String?
+  email        String?
+  name         String?
+  address      String?
+  orders       Int       @default(1)
+  totalSpent   Int       @default(0)
+  avgTicket    Int       @default(0)
+  lastOrderAt  DateTime?
+  firstOrderAt DateTime?
+  favDay       String?
+  favProduct   String?
+  source       String?
+  createdAt    DateTime  @default(now())
+
+  @@unique([restaurantId, dedupKey])
+  @@index([restaurantId])
+}
+
 model Review {
   id           String     @id @default(cuid())
   restaurantId String

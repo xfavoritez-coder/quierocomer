@@ -27,6 +27,28 @@ export async function GET(req: NextRequest) {
     const base = await cargarBase(ids, req.nextUrl.searchParams.get("fresh") === "1");
     const now = Date.now();
     const clientes = base.grupos.map((x) => {
+      // Cliente importado de base externa sin actividad real: usar sus agregados precalculados.
+      if (x.imp && x.pedidos.length === 0) {
+        const im = x.imp;
+        return {
+          id: x.id,
+          nombre: x.name,
+          email: x.email || null,
+          telefono: x.phone || null,
+          origenes: [...x.origenes],
+          pedidos: im.pedidos,
+          gastado: im.gastado,
+          ultima: im.ultima ? new Date(im.ultima).toISOString() : null,
+          primera: new Date(im.primera ?? im.ultima ?? now).toISOString(),
+          frecuenciaDias: im.freq ? Math.round(im.freq) : null,
+          estado: im.estado,
+          cumple: null,
+          dieta: null,
+          qrUserId: null,
+          registrado: null,
+          via: "import",
+        };
+      }
       const u = Math.max(x.pedidos[0]?.t || 0, x.lastSessionAt || 0, x.stampAt || 0, x.registeredAt || 0, x.enrolledAt || 0);
       const { estado, freq } = estadoDe(x, u, now);
       const ts = x.pedidos.map((p) => p.t);

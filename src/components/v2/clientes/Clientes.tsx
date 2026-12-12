@@ -8,14 +8,14 @@
 //              ?vista=detalles (pestaña en celular) · ?act=<tipo> (filtro de la línea de tiempo) · ?editar=1 · ?borrar=1.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, ChevronRight, Download, Lock, Mail, MessageCircle, MoreHorizontal, Merge, Pencil, Phone, Search, SlidersHorizontal, Trash2, Undo2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, ChevronRight, Download, Lock, Mail, MessageCircle, MoreHorizontal, Merge, Pencil, Phone, Search, SlidersHorizontal, Trash2, Undo2, Upload, X } from "lucide-react";
 import { useVistaSucursal, tituloDeVista } from "@/components/v2/vistaSucursal";
 import { useAdminSession } from "@/lib/admin/useAdminSession";
 import { usePanelSession } from "@/lib/admin/usePanelSession";
 import { canAccess, maxVisibleClients } from "@/lib/plans";
 import { Box, Btn, Empty, Field, PageHead, Panel, Stats, Toast, V2Styles, fmt, initials, Girando } from "@/components/v2/ui";
 
-type Origen = "menu" | "cumple" | "tienda" | "ws" | "pos" | "app" | "loy" | "enc";
+type Origen = "menu" | "cumple" | "tienda" | "ws" | "pos" | "app" | "loy" | "enc" | "imp";
 type Estado = "activo" | "nuevo" | "riesgo" | "perdido";
 type Cli = {
   id: string; nombre: string; email: string | null; telefono: string | null; origenes: Origen[]; pedidos: number; gastado: number;
@@ -46,6 +46,7 @@ const CANAL_TXT: Record<string, string> = { menu: "menú digital", tienda: "tien
 export const ORIG: Record<Origen, [string, string]> = {
   menu: ["Menú digital", "#7C3AED"], cumple: ["Cumpleaños", "#DB2777"], tienda: ["Tienda online", "#2563EB"], ws: ["WhatsApp", "#16A34A"],
   pos: ["Punto de venta", "#FEAC01"], app: ["Apps de delivery", "#DC2626"], loy: ["Loyalty", "#0D9488"], enc: ["Encuesta", "#64748B"],
+  imp: ["Importado", "#4F46E5"],
 };
 const EST: Record<Estado | "anonimo", [string, string]> = {
   activo: ["Activo", "ok"], nuevo: ["Nuevo", "ok"], riesgo: ["En riesgo", "warn"], perdido: ["Perdido", "dn"], anonimo: ["Anónimo", "mute"],
@@ -175,6 +176,7 @@ export default function ClientesV2() {
   }, []);
   const [toast, setToast] = useState<string | null>(null);
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(null), 2800); };
+  const [impOpen, setImpOpen] = useState(false);
 
   const load = useCallback((fresh = false) => {
     if (isDemo) { setDatos(DEMO); return; }
@@ -255,7 +257,10 @@ export default function ClientesV2() {
       <PageHead
         title="Clientes"
         lead={ids ? <>Los clientes de <b>{vista.tipo === "todas" ? "todas tus sucursales" : tituloDeVista(vista)}</b> ({ids.length}), de todos los canales.</> : "Todos tus clientes de todos los canales, en un solo lugar."}
-        actions={<Btn onClick={exportar} title={canExport ? "Descargar en CSV" : "Disponible en un plan superior"} className={canExport ? "" : "q-cl-off"}>{canExport ? <Download /> : <Lock />}Exportar</Btn>}
+        actions={<>
+          {rid && !isDemo && !ids && <Btn onClick={() => setImpOpen(true)} title="Importar clientes desde un archivo CSV"><Upload />Importar</Btn>}
+          <Btn onClick={exportar} title={canExport ? "Descargar en CSV" : "Disponible en un plan superior"} className={canExport ? "" : "q-cl-off"}>{canExport ? <Download /> : <Lock />}Exportar</Btn>
+        </>}
       />
       {err && <div className="q-err">{err}</div>}
       {!datos ? <Girando texto="Cargando clientes…" /> : (<>
@@ -367,6 +372,7 @@ export default function ClientesV2() {
           onChanged={(msg, cerrar, nuevoId) => { say(msg); load(true); if (cerrar) setSp({ cliente: null, ...CERRAR }); else if (nuevoId) setSp({ cliente: nuevoId, ...CERRAR }); }}
         />
       )}
+      {impOpen && rid && <ImportarPanel rid={rid} onClose={() => setImpOpen(false)} onDone={(msg) => { setImpOpen(false); say(msg); load(true); }} />}
       <Toast text={toast} />
     </div>
   );
@@ -674,6 +680,59 @@ function BorrarPanel({ f, rid, onClose, onDone }: { f: Extract<Ficha, { anonimo:
 }
 
 
+function ImportarPanel({ rid, onClose, onDone }: { rid: string; onClose: () => void; onDone: (msg: string) => void }) {
+  const [file, setFile] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [res, setRes] = useState<{ total: number; imported: number; skipped: number; withDate: number } | null>(null);
+
+  const subir = async () => {
+    if (!file) return;
+    setBusy(true); setErr(null); setRes(null);
+    try {
+      const text = await file.text();
+      const r = await fetch(`/api/panel/ecommerce/clientes/import?restaurantId=${rid}`, {
+        method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: text,
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { setErr(d.error || "No se pudo importar el archivo"); return; }
+      setRes({ total: d.total ?? 0, imported: d.imported ?? 0, skipped: d.skipped ?? 0, withDate: d.withDate ?? 0 });
+    } catch {
+      setErr("No se pudo leer el archivo");
+    } finally { setBusy(false); }
+  };
+
+  return (
+    <Panel open onClose={onClose} title="Importar clientes"
+      footer={res
+        ? <Btn kind="pri" onClick={() => onDone(`${res.imported.toLocaleString("es-CL")} contactos importados`)}>Ver clientes</Btn>
+        : <><Btn onClick={onClose} disabled={busy}>Cancelar</Btn><Btn kind="pri" onClick={subir} disabled={busy || !file}>{busy ? "Importando…" : "Importar"}</Btn></>}>
+      <div className="q-sec">
+        {err && <div className="q-err">{err}</div>}
+        {res ? (
+          <>
+            <p style={{ margin: "0 0 10px", lineHeight: 1.55 }}>Listo ✅ Se importaron <b>{res.imported.toLocaleString("es-CL")}</b> contactos
+              {res.withDate ? <> ({res.withDate.toLocaleString("es-CL")} con fecha de último pedido)</> : null}.</p>
+            {res.skipped > 0 && <p className="q-note">{res.skipped.toLocaleString("es-CL")} fila(s) se omitieron por no tener teléfono ni correo válido.</p>}
+            <p className="q-note">Aparecen en la lista con la etiqueta <b>Importado</b> y su estado (En riesgo / Perdido) según su último pedido. Si un teléfono ya es cliente tuyo en QuieroComer, gana el dato real.</p>
+          </>
+        ) : (
+          <>
+            <p style={{ margin: "0 0 10px", lineHeight: 1.55 }}>Sube un archivo <b>CSV</b> con tus clientes de otra base de datos. Detecto automáticamente las columnas de teléfono, nombre, dirección, nº de pedidos, total y fecha del último pedido.</p>
+            <label className="q-imp-drop">
+              <input type="file" accept=".csv,text/csv,text/plain" onChange={(e) => { setFile(e.target.files?.[0] || null); setErr(null); }} style={{ display: "none" }} />
+              <Upload />
+              <span>{file ? file.name : "Elegir archivo CSV…"}</span>
+            </label>
+            <p className="q-note">Son <b>solo contactos</b>: sirven para ver recencia, segmentar y mensajear. No se suman a tus reportes de ventas ni ingresos. Al importar se reemplaza la última lista subida.</p>
+          </>
+        )}
+      </div>
+    </Panel>
+  );
+}
+
+
 // ── Modo demo (locales de demostración, como la pantalla anterior) ─────────
 const hace = (d: number) => new Date(Date.now() - d * DIA).toISOString();
 const DEMO: Datos = {
@@ -880,5 +939,8 @@ function ClStyles() {
       .q-cl-split.v-det .q-cl-act{display:none}
       .q-cl-lock{flex-wrap:wrap}.q-cl-lock a{width:100%;justify-content:center}
     }
+    .q-imp-drop{display:flex;align-items:center;gap:10px;justify-content:center;padding:18px 14px;border:2px dashed #D9D5CC;border-radius:14px;cursor:pointer;color:var(--dark);font-weight:600;background:#FBFAF8;transition:border-color .15s,background .15s}
+    .q-imp-drop:hover{border-color:#FEAC01;background:#FFFCF3}
+    .q-imp-drop svg{width:20px;height:20px;flex:none}
   `}</style>;
 }
