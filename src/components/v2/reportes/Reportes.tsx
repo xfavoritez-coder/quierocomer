@@ -11,7 +11,7 @@ import { useAdminSession } from "@/lib/admin/useAdminSession";
 import { useVistaSucursal } from "@/components/v2/vistaSucursal";
 import { Btn, Stats, Toast, V2Styles, fmt, Girando } from "@/components/v2/ui";
 import {
-  addD, Barras, BarrasH, CANALES, COMPARAR, Caja, Delta, PERIODOS, SinDatos, compararDefecto, diaCorto, diaSem, hoyCL, miles, num, pct, rango, rangoComparar, rangoTxt, useJson, ordenTabla,
+  addD, Barras, BarrasH, CANALES, COMPARAR, Caja, Delta, PERIODOS, SinDatos, compararDefecto, diaCorto, diaSem, hoyCL, plata, num, pct, rango, rangoComparar, rangoTxt, useJson, ordenTabla,
   type Agg, type Canal, type MenuRep, type Rango, type Reporte,
 } from "./comun";
 import { ClientesTab, DeliveryTab, FinanzasTab, LoyaltyTab, MenuTab, MesasTab, SugerenciasTab, TiendaTab, RpOtrosStyles } from "./Pestanas";
@@ -50,7 +50,18 @@ export function useParams() {
   const [sp, setSp] = useState<URLSearchParams>(() => new URLSearchParams());
   useEffect(() => {
     const r = () => setSp(new URLSearchParams(window.location.search));
-    r(); window.addEventListener("popstate", r); return () => window.removeEventListener("popstate", r);
+    // Sin período en la URL: el que tenías marcado en Inicio (Hoy / Ayer / Esta semana / Este mes) en vez de «Esta semana» fijo.
+    // Se escribe en la URL con replaceState (no agrega un paso a «Atrás»).
+    const ini = () => {
+      const q = new URLSearchParams(window.location.search);
+      if (!q.get("periodo") && !q.get("desde")) {
+        let p: string | null = null;
+        try { p = ({ hoy: "hoy", ayer: "ayer", semana: "esta-semana", mes: "este-mes" } as Record<string, string>)[sessionStorage.getItem("qc:periodoInicio") || ""] || null; } catch {}
+        if (p && p !== "esta-semana") { q.set("periodo", p); window.history.replaceState(window.history.state, "", window.location.pathname + "?" + q.toString()); }
+      }
+      setSp(q);
+    };
+    ini(); window.addEventListener("popstate", r); return () => window.removeEventListener("popstate", r);
   }, []);
   // pushState: «Atrás» vuelve al filtro anterior (004).
   const set = useCallback((patch: Record<string, string | null>) => {
@@ -343,8 +354,8 @@ function VentasTab({ c }: { c: Ctx }) {
     ]} /></div>
     {vacio ? <Caja t="Sin ventas"><SinDatos t="No hay ventas en este período" txt={`Revisa otro período${c.canal ? " o quita el filtro de canal" : ""}. Las ventas salen del punto de venta y de la tienda online.`} /></Caja> : (<>
       <Caja t={unDia ? "Ventas por hora" : "Ventas por día"} extra={<Leyenda c={c} />}>
-        <p className="q-rp-sub">{unDia ? "En miles de pesos" : "En miles de pesos (M = millones)"} · <span className="q-rp-hd">pasa el mouse para comparar</span><span className="q-rp-hm">toca el gráfico para comparar</span></p>
-        {unDia ? <Barras aria="Ventas por hora" fmtEje={miles} data={horasConVenta(a, b).map((h) => ({
+        <p className="q-rp-sub"><span className="q-rp-hd">pasa el mouse para comparar</span><span className="q-rp-hm">toca el gráfico para comparar</span></p>
+        {unDia ? <Barras aria="Ventas por hora" fmtEje={plata} data={horasConVenta(a, b).map((h) => ({
           k: String(h.hora), label: `${h.hora}h`, v: h.v, c: h.c,
           tip: <><b>{h.hora}:00 · {fmt(h.v)}</b><br />{h.n} pedidos{b ? ` · ${cn} ${fmt(h.c || 0)}` : ""}</>,
         }))} /> : <VentasPorDia c={c} a={a} b={b} />}
@@ -418,7 +429,7 @@ function VentasPorDia({ c, a, b }: { c: Ctx; a: Agg; b: Agg | null }) {
   }
   const muchas = grupos.length > 62;
   // Eje y valores: con meses de varios millones, «8,9 M» en vez de «8.932» (que además se cortaba en el celular).
-  const corto = (v: number) => (v >= 1e6 ? `${(Math.round(v / 1e5) / 10).toLocaleString("es-CL")} M` : miles(v));
+  const corto = plata;
   // Etiquetas: todas si caben; si no, el 1 de cada mes (o cada 7 días hasta 2 meses).
   const etiqueta = (g: G, i: number) => {
     if (agr === "mes") return mesTxt(g.ini, true);
@@ -598,7 +609,7 @@ export function RpStyles() {
     .q-rp-lg{display:flex;gap:14px;font-size:12.5px;color:var(--ink3)}.q-rp-lg span{display:inline-flex;align-items:center;gap:6px}
     .q-rp-lg i{width:10px;height:10px;border-radius:3px;background:var(--amber)}.q-rp-lg i.b{background:#EADFC8}
     .q-rp-lg i.ln{height:0;border-top:2px dashed var(--dark);border-radius:0;background:none;width:16px}
-    .q-rp-ch{position:relative;height:var(--h);margin:22px 18px 0 52px}
+    .q-rp-ch{position:relative;height:var(--h);margin:22px 18px 0 64px}
     .q-rp-grid{position:absolute;inset:0}
     .q-rp-grid>div{position:absolute;left:0;right:0;border-top:1px solid #F1EFEA}
     .q-rp-grid span{position:absolute;right:calc(100% + 8px);top:-8px;font-size:11px;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -680,7 +691,7 @@ export function RpStyles() {
       .q-rp-k4 .q-stats>div:nth-child(3):last-child,.q-rp-k3 .q-stats>div:nth-child(3):last-child{grid-column:1/-1}
       .q-rp-g2{grid-template-columns:1fr;gap:0}
       .q-rp-hd{display:none}.q-rp-hm{display:inline}
-      .q-rp-ch{margin-left:40px;margin-right:12px}
+      .q-rp-ch{margin-left:56px;margin-right:12px}
       .q-rp-val{font-size:10px}
       .q-rp-cols{gap:3px}
       .q-rp-sw{display:inline}

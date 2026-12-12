@@ -555,6 +555,8 @@ export default function InicioV2() {
     leer(); window.addEventListener("popstate", leer);
     return () => window.removeEventListener("popstate", leer);
   }, []);
+  // Reportes abre con el mismo período que tenías marcado en Inicio (dueño, dic 2026).
+  useEffect(() => { try { sessionStorage.setItem("qc:periodoInicio", periodo); } catch {} }, [periodo]);
   const setPeriodo = (p: Periodo) => {
     setPeriodoSt(p);
     const u = new URL(window.location.href);
@@ -790,7 +792,7 @@ export default function InicioV2() {
   const P = periodo === "ayer"
     ? { ventas: "Ventas de ayer", corto: "ayer", vs: `el ${diaAyer} anterior`, vsc: `${diaAyer.slice(0, 3)} anterior`, cmp: `${cap(diaAyer)} anterior`, sub: "Ayer", rep: "ayer", pas: "del día anterior" }
     : periodo === "semana"
-    ? { ventas: "Ventas de la semana", corto: "esta semana", vs: "la semana pasada a esta altura", vsc: "semana pasada", cmp: "Semana pasada", sub: "Esta semana (lunes a hoy), sumando cada hora", rep: null, pas: "de la semana pasada" }
+    ? { ventas: "Ventas de la semana", corto: "esta semana", vs: "la semana pasada a esta altura", vsc: "semana pasada", cmp: "Semana pasada", sub: "Esta semana (lunes a hoy), sumando cada hora", rep: "esta-semana", pas: "de la semana pasada" }
     : periodo === "mes"
     ? { ventas: "Ventas del mes", corto: "este mes", vs: "el mes pasado a esta altura", vsc: "mes pasado", cmp: "Mes pasado", sub: "Este mes (día 1 a hoy), sumando cada hora", rep: "este-mes", pas: "del mes pasado" }
     : { ventas: "Ventas de hoy", corto: "hoy", vs: `el ${fecha.dia} pasado a esta hora`, vsc: `${fecha.dia.slice(0, 3)} pasado`, cmp: `${cap(fecha.dia) || "Mismo día"} pasado`, sub: "Hoy", rep: "hoy", pas: "del día pasado" };

@@ -10,7 +10,7 @@
 import { useMemo, useState } from "react";
 import { ArrowRight, Clock, Heart, Lightbulb, Store, Trophy, TrendingUp, Utensils, Wallet, Bike } from "lucide-react";
 import { fmt } from "@/components/v2/ui";
-import { Barras, Delta, diaSem, diaCorto, miles, num, pct, useJson, type Agg, type Reporte } from "./comun";
+import { Barras, Delta, diaSem, diaCorto, plata, num, pct, useJson, type Agg, type Reporte } from "./comun";
 import { Cargando, totales, useReporte, type Ctx } from "./Reportes";
 
 /** Colores categóricos (validados para daltonismo, en este orden fijo); el 6.º y siguientes van en «Otras». */
@@ -296,10 +296,10 @@ function HorasMini({ a }: { a: Agg }) {
   if (!con.length) return <p className="rs-vac">Sin ventas con hora registrada.</p>;
   const ini = Math.min(...con.map((h) => h.hora)), fin = Math.max(...con.map((h) => h.hora));
   const max = Math.max(...con.map((h) => h.ventas));
-  return <Barras aria="Ventas por hora" alto={150} fmtEje={miles} data={Array.from({ length: fin - ini + 1 }, (_, i) => {
+  return <Barras aria="Ventas por hora" alto={150} fmtEje={plata} data={Array.from({ length: fin - ini + 1 }, (_, i) => {
     const hh = ini + i, h = a.horas.find((x) => x.hora === hh);
     const v = h?.ventas || 0;
-    return { k: String(hh), label: `${hh}`, v, valor: v === max ? miles(v) : "", tip: <><b>{HORA(hh)} · {fmt(v)}</b><br />{num(h?.pedidos || 0)} pedidos · {pc(v, a.ventas)}% del total</> };
+    return { k: String(hh), label: `${hh}`, v, valor: v === max ? plata(v) : "", tip: <><b>{HORA(hh)} · {fmt(v)}</b><br />{num(h?.pedidos || 0)} pedidos · {pc(v, a.ventas)}% del total</> };
   })} />;
 }
 

@@ -102,6 +102,13 @@ export function rangoComparar(r: Rango, cmp: string): { from: string; to: string
 
 // ── Formato ──
 export const miles = (n: number) => Math.round(n / 1000).toLocaleString("es-CL");
+/** Monto corto y claro para gráficos: «$122 mil», «$1,25 M», «$800». (Antes «122» solo, que confundía.) */
+export const plata = (n: number) => {
+  if (!n) return "0";
+  if (Math.abs(n) >= 1e6) return `$${(Math.round(n / 1e4) / 100).toLocaleString("es-CL")} M`;
+  if (Math.abs(n) >= 1000) return `$${Math.round(n / 1000).toLocaleString("es-CL")} mil`;
+  return `$${Math.round(n).toLocaleString("es-CL")}`;
+};
 export const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b - 1) * 100) : null);
 export const num = (n: number) => n.toLocaleString("es-CL");
 export function Delta({ a, b, inverso, sufijo = "" }: { a: number; b: number | null | undefined; inverso?: boolean; sufijo?: string }) {

@@ -5,7 +5,7 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import { Stats, fmt } from "@/components/v2/ui";
 import { useAdminSession } from "@/lib/admin/useAdminSession";
-import { Barras, BarrasH, Caja, Delta, SinDatos, diaSem, hoyCL, miles, num, pct, rango, rangoComparar, useJson, ordenTabla, type LoyRep, type MesaFila, type Reporte, type TiendaRep } from "./comun";
+import { Barras, BarrasH, Caja, Delta, SinDatos, diaSem, hoyCL, plata, num, pct, rango, rangoComparar, useJson, ordenTabla, type LoyRep, type MesaFila, type Reporte, type TiendaRep } from "./comun";
 import { Cargando, PorSucursal, qSuc, totales, useMenuRep, useReporte, type Ctx } from "./Reportes";
 
 const pc = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : 0);
@@ -513,8 +513,8 @@ export function TiendaTab({ c }: { c: Ctx }) {
       <div className="q-rp-g2">
         {variosDias ? (
           <Caja t="Ventas por día">
-            <p className="q-rp-sub">En miles de pesos · tienda online y app</p>
-            <Barras aria="Ventas de la tienda por día" fmtEje={miles} data={v.porDia.map((d) => ({ k: d.ymd, label: v.porDia.length > 7 ? String(Number(d.ymd.slice(8))) : diaSem(d.ymd), v: d.ventas, tip: <><b>{diaSem(d.ymd)} · {fmt(d.ventas)}</b><br />{d.pedidos} pedidos</> }))} />
+            <p className="q-rp-sub">Tienda online y app</p>
+            <Barras aria="Ventas de la tienda por día" fmtEje={plata} data={v.porDia.map((d) => ({ k: d.ymd, label: v.porDia.length > 7 ? String(Number(d.ymd.slice(8))) : diaSem(d.ymd), v: d.ventas, tip: <><b>{diaSem(d.ymd)} · {fmt(d.ventas)}</b><br />{d.pedidos} pedidos</> }))} />
           </Caja>
         ) : null}
         <Caja t="A qué hora te compran">
