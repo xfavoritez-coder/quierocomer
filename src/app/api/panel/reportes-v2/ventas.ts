@@ -9,6 +9,7 @@
 import { prisma } from "@/lib/prisma";
 import { chileDayRangeUtc } from "@/lib/driver/serialize";
 import { parseCentroPedidosConfig } from "@/lib/ecommerce/config";
+import { propinaRestable } from "@/lib/ventas/propina";
 
 // ── Carta compartida (multimarca): atribución POR ÍTEM, igual que el reporte del POS ──
 // Un pedido tomado en un local puede llevar productos de la carta de OTRO local del mismo
@@ -134,7 +135,7 @@ export async function cargarVentas(restaurantId: string, fromYmd: string, toYmd:
     prisma.posOrder.findMany({
       where: { restaurantId, posStatus: { not: "canceled" }, provider: { not: "legacy" }, createdAt: { gte: start, lte: end } },
       select: {
-        id: true, externalId: true, provider: true, totalAmount: true, deliveryFee: true, tipAmount: true, discountAmount: true, createdAt: true,
+        id: true, externalId: true, provider: true, totalAmount: true, paidAmount: true, deliveryFee: true, tipAmount: true, discountAmount: true, createdAt: true,
         vendorName: true, items: true, isDelivery: true, saleType: true, tableLabel: true, customerEmail: true, customerPhone: true, customerName: true,
         opsDispatchedAt: true, opsDeliveredAt: true, rawPayload: true,
       },
@@ -195,7 +196,9 @@ export async function cargarVentas(restaurantId: string, fromYmd: string, toYmd:
     const covers = Number(rp.mesa?.covers);
     out.push({
       id: o.id, t: created, ymd: chileYmd(o.createdAt), hora: chileHour(o.createdAt), canal,
-      neto: Math.max(0, totalAmount - (o.deliveryFee || 0) - tip), propina: tip, descuento: o.discountAmount || 0,
+      // La propina se resta solo si venía dentro del total (dic 2026: igual que Inicio y el reporte del POS; si se cobró
+      // aparte, restarla bajaba la venta real).
+      neto: Math.max(0, totalAmount - (o.deliveryFee || 0) - propinaRestable({ totalAmount, tipAmount: tip, paidAmount: o.paidAmount, rawPayload: o.rawPayload })), propina: tip, descuento: o.discountAmount || 0,
       pago: canal === "apps" ? "En la app de delivery" : pagoDe(String(rp.posPayment?.method || rp.webPayment?.method || ""), ooId ? tipoWebpay.get(ooId) : null),
       items: lineas(items), email: (o.customerEmail || "").trim().toLowerCase(), phone: o.customerPhone || "", nombre: (o.customerName || "").trim(),
       mesa: mesa ? {

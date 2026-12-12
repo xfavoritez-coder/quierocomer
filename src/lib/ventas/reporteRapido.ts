@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { chileDayRangeUtc } from "@/lib/driver/serialize";
 import { canalDeVenta, canalOnlineSolo, type Canal as CanalK } from "@/app/api/panel/reportes-v2/ventas";
 import { propinaRestable } from "@/lib/ventas/propina";
+import { parseCentroPedidosConfig } from "@/lib/ecommerce/config";
 
 // Reporte ligero de ventas (Inicio y notificaciones). Movido desde /api/panel/inicio/ventas.
 
@@ -39,7 +40,16 @@ const TIENDA = "Tienda online";
 const nombreLinea = (it: Record<string, unknown>) => String(it.name || it.productName || it.dishName || "").trim();
 const ONLINE_PAY = ["webpay", "flow", "mercadopago"];
 
-/** Reporte ligero de un rango de fechas para el Inicio. No hace atribución multimarca (eso es del reporte completo). */
+// Carta compartida (dueño, dic 2026: «Horus muestra datos diferentes» en Inicio y Reportes). Mismo cálculo que el reporte
+// del POS y Reportes: el ingreso de un ítem y la carta a la que pertenece (item.menuRestaurantId).
+const itemOwner = (it: Record<string, unknown>): string | null =>
+  typeof it?.menuRestaurantId === "string" && it.menuRestaurantId ? (it.menuRestaurantId as string) : null;
+const itemRev = (it: Record<string, unknown>): number =>
+  it?.courtesy ? 0 : (Number(it?.unit_price ?? it?.unitTotal ?? 0) || 0) * (Number(it?.quantity) || 1);
+const enMesa = (o: { isDelivery: boolean | null; tableLabel: string | null; saleType: string | null }) =>
+  !o.isDelivery && (!!(o.tableLabel && o.tableLabel.trim()) || o.saleType === "dine-in");
+
+/** Reporte ligero de un rango de fechas para el Inicio. Aplica la misma atribución de carta compartida que Reportes. */
 export async function reporteRapido(restaurantId: string, fromYmd: string, toYmd: string, untilMinute: number | null): Promise<Rep> {
   const start = chileDayRangeUtc(fromYmd).start;
   const end = chileDayRangeUtc(toYmd).end;
@@ -47,25 +57,64 @@ export async function reporteRapido(restaurantId: string, fromYmd: string, toYmd
   // los días, y la semana o el mes pasado se comparaban solo hasta esta hora de cada día).
   const passMinute = (d: Date) => untilMinute === null || ymdCL(d) < toYmd || chileMinute(d) <= untilMinute;
 
-  const [posTodos, onlineOrders] = await Promise.all([
+  const [posTodos, onlineOrders, restRow] = await Promise.all([
     prisma.posOrder.findMany({
       where: { restaurantId, posStatus: { not: "canceled" }, provider: { not: "legacy" }, createdAt: { gte: start, lte: end } },
-      select: { totalAmount: true, tipAmount: true, discountAmount: true, deliveryFee: true, createdAt: true, saleType: true, items: true, externalId: true, rawPayload: true, provider: true, isDelivery: true, tableLabel: true, vendorName: true },
+      select: { totalAmount: true, paidAmount: true, tipAmount: true, discountAmount: true, deliveryFee: true, createdAt: true, saleType: true, items: true, externalId: true, rawPayload: true, provider: true, isDelivery: true, tableLabel: true, vendorName: true },
     }),
     prisma.onlineOrder.findMany({
       where: { restaurantId, status: { not: "CANCELLED" }, source: { in: ["ecommerce", "toteat-import"] }, createdAt: { gte: start, lte: end }, OR: [{ paymentStatus: "paid" }, { paymentMethod: { notIn: ONLINE_PAY } }] },
       select: { id: true, total: true, discount: true, couponCode: true, deliveryFee: true, createdAt: true, source: true, orderType: true, items: true, channel: true, fromApp: true },
     }),
+    prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { ownerId: true, centroPedidosConfig: true } }),
   ]);
 
   // POS multimarca (dueño, dic 2026): un pedido RUTEADO desde otra marca (rawPayload.brandOrigin; ej. la tienda de Kojo
   // Recoleta que se prepara en el POS de Horus) es venta del local de origen, que ya lo cuenta por su OnlineOrder.
   // Igual que el reporte del POS y Reportes: aquí no se cuenta, para no sumarlo dos veces.
-  const posOrders = posTodos.filter((o) => {
+  let posOrders = posTodos.filter((o) => {
     const rp = o.rawPayload && typeof o.rawPayload === "object" && !Array.isArray(o.rawPayload) ? (o.rawPayload as Record<string, unknown>) : null;
     return !rp?.brandOrigin;
   });
   const mirroredIds = new Set(posOrders.filter((o) => o.externalId?.startsWith("oo-")).map((o) => o.externalId!.slice(3)));
+  // Carta compartida, igual que Reportes y el reporte del POS (la mesa queda entera en el local donde está):
+  //  (a) si este local vende la carta de otra marca con atribución al dueño, se le quitan esos ítems;
+  //  (b) si este local es el dueño de una carta que otros venden así, se le suman sus ítems vendidos allá.
+  if (parseCentroPedidosConfig(restRow?.centroPedidosConfig).crossMenuAttributeToOwner === true) {
+    posOrders = posOrders.flatMap((o) => {
+      if (enMesa(o)) return [o];
+      const items = Array.isArray(o.items) ? (o.items as Record<string, unknown>[]) : [];
+      const foreign = items.filter((it) => { const ow = itemOwner(it); return ow && ow !== restaurantId; });
+      if (!foreign.length) return [o];
+      const own = items.filter((it) => { const ow = itemOwner(it); return !ow || ow === restaurantId; });
+      if (!own.length) return [];
+      const foreignRev = foreign.reduce((s, it) => s + itemRev(it), 0);
+      const ownRev = own.reduce((s, it) => s + itemRev(it), 0);
+      const allRev = ownRev + foreignRev, tip = o.tipAmount || 0;
+      return [{ ...o, totalAmount: Math.max(0, (o.totalAmount || 0) - foreignRev), tipAmount: allRev > 0 ? Math.round((tip * ownRev) / allRev) : tip, items: own as unknown as typeof o.items }];
+    });
+  }
+  if (restRow?.ownerId) {
+    const siblings = await prisma.restaurant.findMany({ where: { ownerId: restRow.ownerId, id: { not: restaurantId } }, select: { id: true, centroPedidosConfig: true } });
+    const feederIds = siblings.filter((x) => { const c = parseCentroPedidosConfig(x.centroPedidosConfig); return c.sellsMenuFromRestaurantId === restaurantId && c.crossMenuAttributeToOwner === true; }).map((x) => x.id);
+    if (feederIds.length) {
+      const feeders = await prisma.posOrder.findMany({
+        where: { restaurantId: { in: feederIds }, posStatus: { not: "canceled" }, provider: { not: "legacy" }, createdAt: { gte: start, lte: end } },
+        select: { totalAmount: true, paidAmount: true, tipAmount: true, discountAmount: true, deliveryFee: true, createdAt: true, saleType: true, items: true, externalId: true, rawPayload: true, provider: true, isDelivery: true, tableLabel: true, vendorName: true },
+      });
+      for (const fo of feeders) {
+        const rp = fo.rawPayload && typeof fo.rawPayload === "object" && !Array.isArray(fo.rawPayload) ? (fo.rawPayload as Record<string, unknown>) : null;
+        if (rp?.brandOrigin || enMesa(fo)) continue;
+        const items = Array.isArray(fo.items) ? (fo.items as Record<string, unknown>[]) : [];
+        const mine = items.filter((it) => itemOwner(it) === restaurantId);
+        if (!mine.length) continue;
+        const mineRev = mine.reduce((s, it) => s + itemRev(it), 0);
+        const allRev = items.reduce((s, it) => s + itemRev(it), 0);
+        const tip = fo.tipAmount || 0;
+        posOrders.push({ ...fo, externalId: "", totalAmount: mineRev, paidAmount: mineRev, deliveryFee: 0, discountAmount: 0, tipAmount: allRev > 0 ? Math.round((tip * mineRev) / allRev) : 0, items: mine as unknown as typeof fo.items });
+      }
+    }
+  }
   // Canal de cada venta con la MISMA regla que Reportes (dueño, dic 2026: en Horus todo salía «Tienda online», porque los
   // pedidos tomados en el POS —mesa, retiro, delivery, venta rápida— también quedan como pedido online espejado «oo-»).
   // Lo que distingue un pedido del POS de uno de la tienda es el canal del pedido original («manual» = hecho en el POS).
