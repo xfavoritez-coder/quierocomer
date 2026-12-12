@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { MapPin, Pencil, Trash2, Ban, Save, Maximize2, Minimize2, X, HelpCircle, MinusCircle } from "lucide-react";
 import { useGoogleMaps } from "@/lib/ecommerce/useGoogleMaps";
+import { computeDistanceFee } from "@/lib/ecommerce/delivery";
 import type { DeliveryConfig, LatLng } from "@/lib/ecommerce/delivery";
 
 const F = "var(--font-display)";
@@ -58,6 +59,11 @@ export default function DeliveryPolygonEditorMulti({
 
   // Refs a círculos de referencia de distancia (anillos km)
   const distCirclesRef = useRef<any[]>([]);
+
+  // Buscador de direcciones de prueba (marcador temporal, no se guarda)
+  const testSearchRef = useRef<HTMLInputElement>(null);
+  const testMarkerRef = useRef<any>(null);
+  const [testResult, setTestResult] = useState<{ available: boolean; fee: number; km: number; reason?: string } | null>(null);
 
   // Refs a polígonos y marcadores por sucursal
   const polyRefs = useRef<Record<string, { included: any; excluded: any; marker: any; vertexLabels: any[] }>>({});
@@ -370,6 +376,51 @@ export default function DeliveryPolygonEditorMulti({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mapReady, activeBranchId]);
 
+  // ── Buscador de direcciones de prueba ──
+  // Ubica un marcador temporal (pin rojo) y dice si la dirección cae dentro de la
+  // zona de la sucursal activa, con el costo estimado. No guarda nada.
+  const clearTest = () => {
+    if (testMarkerRef.current) { testMarkerRef.current.setMap(null); testMarkerRef.current = null; }
+    setTestResult(null);
+    if (testSearchRef.current) testSearchRef.current.value = "";
+  };
+  useEffect(() => {
+    if (!mapReady || !testSearchRef.current) return;
+    const g = (window as any).google;
+    if (!g.maps.places?.Autocomplete) return;
+    const ac = new g.maps.places.Autocomplete(testSearchRef.current, {
+      componentRestrictions: { country: ["cl"] },
+      fields: ["formatted_address", "geometry"],
+    });
+    ac.addListener("place_changed", () => {
+      const place = ac.getPlace();
+      const loc = place?.geometry?.location;
+      if (!loc) return;
+      const dest: LatLng = { lat: loc.lat(), lng: loc.lng() };
+      mapRef.current?.panTo(dest);
+      mapRef.current?.setZoom(15);
+      if (testMarkerRef.current) testMarkerRef.current.setMap(null);
+      testMarkerRef.current = new g.maps.Marker({
+        position: dest, map: mapRef.current, zIndex: 9,
+        animation: g.maps.Animation.DROP,
+        title: place.formatted_address || "Dirección de prueba",
+      });
+      const cfg = branchesRef.current.find((b) => b.id === activeIdRef.current)?.config;
+      if (cfg) {
+        const r = computeDistanceFee(cfg, dest);
+        setTestResult({ available: r.available, fee: r.fee, km: r.distanceKm, reason: r.reason });
+      }
+    });
+    const el = testSearchRef.current;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Enter") e.preventDefault(); };
+    el.addEventListener("keydown", onKey);
+    return () => { el.removeEventListener("keydown", onKey); g.maps?.event?.clearInstanceListeners?.(ac); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mapReady, activeBranchId]);
+
+  // Al cambiar de sucursal activa, limpia el marcador de prueba (el costo es por sucursal).
+  useEffect(() => { clearTest(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [activeBranchId]);
+
   if (!gmapsKey) {
     return (
       <div style={{ padding: 16, borderRadius: 12, background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.3)", fontFamily: FB, fontSize: "0.82rem", color: "var(--adm-text2)" }}>
@@ -409,6 +460,42 @@ export default function DeliveryPolygonEditorMulti({
 
       {/* Mapa */}
       <div ref={mapDiv} style={{ width: "100%", height: fullscreen ? "calc(100vh - 340px)" : 400, minHeight: 280, borderRadius: 14, border: "1px solid var(--adm-card-border)", background: "var(--adm-hover)", flexShrink: 0 }} />
+
+      {/* Buscador de direcciones de prueba (temporal, no se guarda) */}
+      <div style={{ padding: 12, background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 12, display: "flex", flexDirection: "column", gap: 8 }}>
+        <label style={lbl}>Probar una dirección</label>
+        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+          <input
+            ref={testSearchRef}
+            placeholder={ready ? "Escribe una dirección para ubicarla en el mapa…" : "Cargando mapa…"}
+            style={{ ...inp, flex: 1, minWidth: 220 }}
+          />
+          {(testResult || testMarkerRef.current) && (
+            <button onClick={clearTest} style={btnGhost} title="Quitar marcador de prueba">
+              <X size={14} /> Quitar
+            </button>
+          )}
+        </div>
+        {testResult && (
+          <div style={{
+            display: "flex", alignItems: "center", gap: 8, padding: "8px 10px", borderRadius: 9,
+            background: testResult.available ? "rgba(34,197,94,0.1)" : "rgba(239,68,68,0.08)",
+            border: `1px solid ${testResult.available ? "rgba(34,197,94,0.35)" : "rgba(239,68,68,0.3)"}`,
+          }}>
+            <MapPin size={14} style={{ flexShrink: 0, color: testResult.available ? "#16a34a" : "#ef4444" }} />
+            <span style={{ fontFamily: FB, fontSize: "0.8rem", color: "var(--adm-text2)", lineHeight: 1.4 }}>
+              {testResult.available ? (
+                <><b style={{ color: "#16a34a" }}>Dentro de la zona</b> · ~{testResult.km.toFixed(1)} km · costo estimado <b>${testResult.fee.toLocaleString("es-CL")}</b></>
+              ) : (
+                <><b style={{ color: "#ef4444" }}>Fuera de la zona</b>{testResult.reason ? ` — ${testResult.reason}` : ""}</>
+              )}
+            </span>
+          </div>
+        )}
+        <p style={{ fontFamily: FB, fontSize: "0.7rem", color: "var(--adm-text3)", margin: 0 }}>
+          Solo para revisar: ubica la dirección en el mapa y te dice si cae dentro de la zona de <strong>{activeBranch?.branchName || activeBranch?.name}</strong>. No se guarda nada.
+        </p>
+      </div>
 
       {/* Panel de edición — solo sucursal activa */}
       {activeBranch && activeConfig && (
