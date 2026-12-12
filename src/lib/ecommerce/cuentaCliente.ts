@@ -18,6 +18,26 @@ export type Cuenta = CuentaLite & {
 
 export const conSesion = () => { try { return /(?:^|;\s*)qr_user_id=/.test(document.cookie); } catch { return false; } };
 
+// Copia en el navegador de la última respuesta (dueño, dic 2026: el saludo y las recomendaciones salían segundos
+// después de la carta). Se muestra al tiro desde aquí y la consulta al servidor solo la refresca por detrás, sin
+// frenar la página. Va amarrada al cliente con sesión (cookie qr_user_id): si cambia de cuenta o cierra sesión, no se usa.
+const uidSesion = () => { try { return document.cookie.match(/(?:^|;\s*)qr_user_id=([^;]*)/)?.[1] || ""; } catch { return ""; } };
+const CLAVE_GUARDADO = "qc-cuenta:";
+export function guardado<T>(tipo: string, restaurantId: string): T | null {
+  const u = uidSesion();
+  if (!u) return null;
+  try {
+    const j = JSON.parse(localStorage.getItem(`${CLAVE_GUARDADO}${tipo}:${restaurantId}`) || "null");
+    if (j && j.u === u && Date.now() - j.t < 30 * 864e5) return j.d as T;
+  } catch {}
+  return null;
+}
+function guardar(tipo: string, restaurantId: string, d: unknown) {
+  const u = uidSesion();
+  if (!u || !d) return;
+  try { localStorage.setItem(`${CLAVE_GUARDADO}${tipo}:${restaurantId}`, JSON.stringify({ u, t: Date.now(), d })); } catch {}
+}
+
 const cacheLite = new Map<string, Promise<CuentaLite | null>>();
 /** Saludo + último pedido (se comparte entre componentes de la misma página). */
 export function cuentaLite(restaurantId: string): Promise<CuentaLite | null> {
@@ -25,12 +45,16 @@ export function cuentaLite(restaurantId: string): Promise<CuentaLite | null> {
   let p = cacheLite.get(restaurantId);
   if (!p) {
     p = fetch(`/api/ecommerce/mi-cuenta?restaurantId=${encodeURIComponent(restaurantId)}&lite=1`, { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      .then((r) => (r.ok ? r.json() : null)).catch(() => null)
+      .then((d) => { if (d?.user) guardar("lite", restaurantId, d); return d; });
     cacheLite.set(restaurantId, p);
   }
   return p;
 }
-export const olvidarCuenta = () => cacheLite.clear();
+export const olvidarCuenta = () => {
+  cacheLite.clear(); cacheReco.clear();
+  try { for (const k of Object.keys(localStorage)) if (k.startsWith(CLAVE_GUARDADO)) localStorage.removeItem(k); } catch {}
+};
 
 export function cuentaCompleta(restaurantId: string): Promise<Cuenta | null> {
   return fetch(`/api/ecommerce/mi-cuenta?restaurantId=${encodeURIComponent(restaurantId)}`, { cache: "no-store" })
@@ -103,7 +127,8 @@ export function paraTi(restaurantId: string): Promise<ParaTi | null> {
     p = fetch(`/api/ecommerce/mi-cuenta?restaurantId=${encodeURIComponent(restaurantId)}&reco=1`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => (j ? { reco: j.reco ?? null, favoritos: Array.isArray(j.favoritos) ? j.favoritos : [], vistos: Array.isArray(j.vistos) ? j.vistos : [] } : null))
-      .catch(() => null);
+      .catch(() => null)
+      .then((d) => { if (d) guardar("reco", restaurantId, d); return d; });
     cacheReco.set(restaurantId, p);
   }
   return p;

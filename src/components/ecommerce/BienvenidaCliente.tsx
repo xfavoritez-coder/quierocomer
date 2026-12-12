@@ -8,7 +8,7 @@ import { Gift, RotateCcw, X } from "lucide-react";
 import { toast } from "sonner";
 import type { StoreProduct } from "@/lib/ecommerce/storefront-data";
 import { useCartStore } from "@/lib/ecommerce/cart-store";
-import { cuentaLite, reordenar, resumenItems, haceCuanto, type CuentaLite } from "@/lib/ecommerce/cuentaCliente";
+import { cuentaLite, guardado, reordenar, resumenItems, haceCuanto, type CuentaLite } from "@/lib/ecommerce/cuentaCliente";
 import { guardarCuponPendiente } from "@/lib/ecommerce/pendingCoupon";
 import { registrarActividad } from "@/lib/ecommerce/actividadCliente";
 
@@ -23,8 +23,10 @@ export default function BienvenidaCliente({ restaurantId, products, color, tema 
   useEffect(() => {
     try { if (sessionStorage.getItem(clave) === "1") { setCerrado(true); return; } } catch {}
     let vivo = true;
-    // Después de pintar la carta: no compite con lo primero que ve el cliente.
-    const t = window.setTimeout(() => { cuentaLite(restaurantId).then((d) => { if (vivo && d?.user) setC(d); }); }, 300);
+    // Lo de la visita anterior sale al tiro, junto con la carta; después se refresca por detrás (no frena la página).
+    const g = guardado<CuentaLite>("lite", restaurantId);
+    if (g?.user) setC(g);
+    const t = window.setTimeout(() => { cuentaLite(restaurantId).then((d) => { if (vivo && d?.user) setC(d); }); }, g ? 300 : 0);
     return () => { vivo = false; window.clearTimeout(t); };
   }, [restaurantId, clave]);
 

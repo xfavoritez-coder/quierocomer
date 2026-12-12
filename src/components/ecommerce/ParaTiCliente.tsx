@@ -12,7 +12,7 @@ import { useCartStore } from "@/lib/ecommerce/cart-store";
 import { liquido } from "./BienvenidaCliente";
 import type { StoreProduct } from "@/lib/ecommerce/storefront-data";
 import { clp } from "@/lib/ecommerce/format";
-import { borrarVistos, cuentaLite, guardarVistosEnCuenta, juntarVistos, leerVistos, paraTi, type MasPedidos, type ParaTi } from "@/lib/ecommerce/cuentaCliente";
+import { borrarVistos, cuentaLite, guardado, guardarVistosEnCuenta, juntarVistos, leerVistos, paraTi, type MasPedidos, type ParaTi } from "@/lib/ecommerce/cuentaCliente";
 
 const hoy = () => new Date().toISOString().slice(0, 10);
 
@@ -28,18 +28,28 @@ export default function ParaTiCliente({ restaurantId, products, color, tema = "c
   const [vistosIds, setVistosIds] = useState<string[]>([]);
   const [miraCerrado, setMiraCerrado] = useState(true);
   const claveMira = `qc-miraesto:${restaurantId}`;
+  // «Han pedido lo mismo que tú» se puede quitar para siempre en este local (con la X del título).
+  const claveGemelo = `qc-ocultar-gemelo:${restaurantId}`;
+  const [gemeloOculto, setGemeloOculto] = useState(false);
+  // Cada visita muestra una mezcla distinta de las recomendaciones (las más parecidas siguen saliendo más seguido).
+  const [semilla] = useState(() => Math.random());
 
   useEffect(() => {
     setVistosIds(leerVistos());
     try { setMiraCerrado(localStorage.getItem(claveMira) === hoy()); } catch { setMiraCerrado(false); }
+    try { setGemeloOculto(localStorage.getItem(claveGemelo) === "1"); } catch {}
     let vivo = true;
+    // Lo guardado de la visita anterior sale al tiro, junto con la carta. La consulta al servidor va por detrás y
+    // queda guardada para la próxima visita (así no cambian los platos mientras el cliente los está mirando).
+    const g = guardado<ParaTi>("reco", restaurantId);
+    if (g) setData(g);
     const t = window.setTimeout(() => {
-      paraTi(restaurantId).then((r) => { if (vivo) setData(r); });
+      paraTi(restaurantId).then((r) => { if (vivo && !g) setData(r); });
       // «Lo más pedido» se quitó de la carta (dueño, dic 2026): no se pide.
       cuentaLite(restaurantId).then((c) => { if (vivo) setNombre(c?.user?.nombre || null); });
-    }, 600);
+    }, g ? 600 : 0);
     return () => { vivo = false; window.clearTimeout(t); };
-  }, [restaurantId, claveMira]);
+  }, [restaurantId, claveMira, claveGemelo]);
 
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
 
@@ -69,10 +79,14 @@ export default function ParaTiCliente({ restaurantId, products, color, tema = "c
       .filter((id) => !pedidos.has(id)).map(plato).filter(Boolean) as StoreProduct[];
     // «Mira esto» solo si ya pidió algo: prefiere el mismo tipo (categoría) que lo que más pide.
     const m = reco.masPedidos.length ? (cand.find((p) => t && p.category_id === t.category_id) || cand[0] || null) : null;
-    const g = (reco.gemelo?.ids || []).filter((id) => !pedidos.has(id) && id !== m?.id).map(plato).filter(Boolean).slice(0, 6) as StoreProduct[];
+    // Mezcla por visita: puesto en la lista + un poco de azar (los más parecidos igual tienden a salir primero).
+    let x = Math.floor(semilla * 2147483647) || 1;
+    const azar = () => { x = (x * 48271) % 2147483647; return x / 2147483647; };
+    const g = ((reco.gemelo?.ids || []).filter((id) => !pedidos.has(id) && id !== m?.id).map(plato).filter(Boolean) as StoreProduct[])
+      .map((p, i) => ({ p, k: i + azar() * 6 })).sort((a, b) => a.k - b.k).map((o) => o.p).slice(0, 6);
     return { mira: m, gemelo: g.length >= 2 ? g : [], top: t };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reco, data, byId, piso]);
+  }, [reco, data, byId, piso, semilla]);
 
   const vistos = useMemo(() => vistosIds.map(disponible).filter(Boolean).slice(0, 8) as StoreProduct[],
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -95,7 +109,7 @@ export default function ParaTiCliente({ restaurantId, products, color, tema = "c
   // Filas en orden de importancia; se muestran máximo 3.
   const filas = ([
     favoritos.length >= 1 && "fav",
-    gemelo.length > 0 && "gemelo",
+    gemelo.length > 0 && !gemeloOculto && "gemelo",
     false && populares.length >= 3 && mas?.periodo && "mas", // quitado (dueño, dic 2026)
     vistos.length >= 2 && "vistos",
   ].filter(Boolean) as string[]).slice(0, 3);
@@ -139,7 +153,8 @@ export default function ParaTiCliente({ restaurantId, products, color, tema = "c
       )}
 
       {ver("gemelo") && (
-        <Fila icono={Users} titulo="Pidieron lo mismo que tú" sub="…y además se llevaron esto" items={gemelo} color={color} oscuro={oscuro} onAbrir={onAbrir} onAgregar={onAgregar} />
+        <Fila icono={Users} titulo="Han pedido lo mismo que tú" sub="…y además se llevaron esto" items={gemelo} color={color} oscuro={oscuro} onAbrir={onAbrir} onAgregar={onAgregar}
+          onOcultar={() => { setGemeloOculto(true); try { localStorage.setItem(claveGemelo, "1"); } catch {} }} />
       )}
 
       {ver("mas") && (
@@ -162,9 +177,11 @@ function Foto({ p, size, color }: { p: StoreProduct; size: number; color: string
 // Diseño A (dueño, dic 2026): foto grande con «+» encima (al sumar pasa a «− 1 +»), nombre y precio. Títulos con
 // ícono de línea sin color (nada de emojis). En Impact todo es vidrio («liquid glass»).
 type Icono = React.ComponentType<{ className?: string; strokeWidth?: number; style?: React.CSSProperties }>;
-function Fila({ icono: Ico, titulo, sub, items, color, oscuro, onAbrir, onAgregar, accion }: {
+function Fila({ icono: Ico, titulo, sub, items, color, oscuro, onAbrir, onAgregar, accion, onOcultar }: {
   icono?: Icono; titulo: string; sub?: string; items: StoreProduct[]; color: string; oscuro: boolean; onAbrir: (p: StoreProduct) => void;
   onAgregar?: (p: StoreProduct, el?: HTMLElement | null) => void; accion?: { texto: string; fn: () => void };
+  /** X del título: quita la fila y no vuelve a salir. */
+  onOcultar?: () => void;
 }) {
   const tx = oscuro ? "#fff" : "#292524";
   const tx2 = oscuro ? "rgba(255,255,255,.6)" : "#78716C";
@@ -179,6 +196,7 @@ function Fila({ icono: Ico, titulo, sub, items, color, oscuro, onAbrir, onAgrega
           {sub && <p className="text-[13px] mt-0.5" style={{ color: tx2 }}>{sub}</p>}
         </div>
         {accion && <button onClick={accion.fn} className="text-[13px] font-semibold shrink-0" style={{ color: tx2 }}>{accion.texto}</button>}
+        {onOcultar && <button onClick={onOcultar} aria-label="No mostrar más" title="No mostrar más" className="self-start w-8 h-8 -mr-1.5 rounded-full flex items-center justify-center shrink-0" style={{ color: oscuro ? "rgba(255,255,255,.55)" : "#A8A29E" }}><X className="w-[18px] h-[18px]" /></button>}
       </div>
       <div className="flex gap-3 overflow-x-auto pb-1 -mx-4 px-4 md:mx-0 md:px-0" style={{ scrollbarWidth: "none" }}>
         {items.map((p) => <Tarjeta key={p.id} p={p} color={color} oscuro={oscuro} onAbrir={onAbrir} onAgregar={onAgregar} />)}
