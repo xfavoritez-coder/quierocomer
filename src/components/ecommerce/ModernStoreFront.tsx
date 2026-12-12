@@ -601,7 +601,8 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
         }}
       >
         {/* ── Mobile header ── */}
-        <div className="lg:hidden max-w-5xl mx-auto px-4 h-[66px] flex items-center justify-between relative">
+        {/* Íconos de menú y carrito sobre la misma línea que las tarjetas de abajo (16 px), con el área de toque de 40 px. */}
+        <div className="lg:hidden max-w-5xl mx-auto h-[66px] flex items-center justify-between relative" style={{ paddingLeft: 4, paddingRight: 5 }}>
           <button onClick={() => setDrawerOpen(true)} aria-label="Menú" className={`w-10 h-10 flex items-center justify-center rounded-lg transition ${headerDark ? "text-white hover:bg-white/15" : "text-gray-700 hover:bg-black/5"}`}>
             <MenuIcon className="w-[24px] h-[24px]" />
           </button>
@@ -874,7 +875,7 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
         <div className="w-full max-w-5xl mx-auto px-4 pt-3 pb-3">
           <button
             onClick={openDelivery}
-            className="w-full flex items-center gap-3 bg-white rounded-full px-5 py-3 shadow-sm hover:shadow transition group cursor-pointer"
+            className="w-full flex items-center gap-3 bg-white rounded-full px-4 py-3 shadow-sm hover:shadow transition group cursor-pointer"
           >
             {!deliverySelected ? (
               <>

@@ -73,20 +73,22 @@ export default function BienvenidaCliente({ restaurantId, products, color, tema 
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[24px] font-extrabold leading-tight tracking-[-.02em] truncate" style={{ color: tx }}>{nombre ? `Hola, ${nombre} 👋` : "¡Hola de nuevo! 👋"}</p>
-          <p className="text-[14px] mt-0.5" style={{ color: tx2 }}>{ultimo && repetible ? "¿Lo de siempre o algo nuevo?" : "¿Qué se te antoja hoy?"}</p>
+          <p className="text-[14px]" style={{ color: tx2, marginTop: 2 }}>{ultimo && repetible ? "¿Lo de siempre o algo nuevo?" : "¿Qué se te antoja hoy?"}</p>
         </div>
-        <button onClick={cerrar} aria-label="Cerrar" className="shrink-0 -mr-1 rounded-full flex items-center justify-center transition"
+        <button onClick={cerrar} aria-label="Cerrar" className="shrink-0 rounded-full flex items-center justify-center transition"
           style={oscuro
             ? { width: 32, height: 32, background: "rgba(255,255,255,.10)", border: "1px solid rgba(255,255,255,.16)", boxShadow: "inset 0 1px 0 rgba(255,255,255,.25)", color: "#eaeaea", backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)" }
-            : { width: 32, height: 32, color: "#A8A29E" }}>
+            : { width: 32, height: 32, color: "#A8A29E", marginRight: -7 }}>
           <X className="w-[18px] h-[18px]" />
         </button>
       </div>
       {ultimo && repetible && (
-        <div className="mt-3 p-3 grid grid-cols-[72px_minmax(0,1fr)] @lg:grid-cols-[72px_minmax(0,1fr)_auto] gap-x-3 gap-y-3 items-center"
-          style={oscuro
+        <div className="grid grid-cols-[72px_minmax(0,1fr)] @lg:grid-cols-[72px_minmax(0,1fr)_auto] gap-x-3 gap-y-3 items-center"
+          style={{ ...(oscuro
             ? { borderRadius: 24, background: "linear-gradient(135deg, rgba(255,255,255,.10), rgba(255,255,255,.035))", border: "1px solid rgba(255,255,255,.13)", boxShadow: "inset 0 1px 0 rgba(255,255,255,.14), 0 12px 32px rgba(0,0,0,.3)", backdropFilter: "blur(20px) saturate(160%)", WebkitBackdropFilter: "blur(20px) saturate(160%)" }
-            : { borderRadius: 22, background: "#fff", boxShadow: "0 1px 2px rgba(0,0,0,.04), 0 8px 24px rgba(30,25,15,.06)" }}>
+            : { borderRadius: 22, background: "#fff", boxShadow: "0 1px 2px rgba(0,0,0,.04), 0 8px 24px rgba(30,25,15,.06)" }),
+            // Relleno de 16 px: la foto y el botón quedan en la misma línea interior que la tarjeta de la sucursal.
+            padding: 16, marginTop: 14 }}>
           {foto
             ? <img src={foto} alt="" className="w-[72px] h-[72px] object-cover" style={{ borderRadius: 16 }} loading="lazy" />
             : <div className="w-[72px] h-[72px] flex items-center justify-center" style={{ borderRadius: 16, background: `color-mix(in srgb, ${color} 14%, transparent)`, color: oscuro ? "#fff" : color }}><RotateCcw className="w-6 h-6" /></div>}

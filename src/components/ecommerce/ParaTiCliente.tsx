@@ -128,6 +128,7 @@ export default function ParaTiCliente({ restaurantId, products, color, tema = "c
 
   return (
     <div className={`flex flex-col gap-7 ${className}`}>
+      <style>{`.qc-fila{margin-left:calc(-1 * var(--qc-gut,16px));margin-right:calc(-1 * var(--qc-gut,16px));padding-left:var(--qc-gut,16px);padding-right:var(--qc-gut,16px);scroll-padding-left:var(--qc-gut,16px)}@media (min-width:768px){.qc-fila{margin-left:0;margin-right:0;padding-left:0;padding-right:0}}`}</style>
       {verMira && mira && (
         <div className="relative rounded-2xl p-3.5"
           style={oscuro
@@ -187,18 +188,20 @@ function Fila({ icono: Ico, titulo, sub, items, color, oscuro, onAbrir, onAgrega
   const tx2 = oscuro ? "rgba(255,255,255,.6)" : "#78716C";
   return (
     <div>
-      <div className="flex items-end justify-between gap-3 mb-3">
+      <div className="flex items-end justify-between gap-3" style={{ marginBottom: 12 }}>
         <div className="min-w-0">
           <p className="flex items-center gap-2 text-[17px] font-extrabold tracking-[-.01em]" style={{ color: tx }}>
             {Ico && <Ico className="w-[18px] h-[18px] shrink-0" strokeWidth={2.2} style={{ color: oscuro ? "rgba(255,255,255,.85)" : "#57534E" }} />}
             <span className="truncate">{titulo}</span>
           </p>
-          {sub && <p className="text-[13px] mt-0.5" style={{ color: tx2 }}>{sub}</p>}
+          {sub && <p className="text-[13px]" style={{ color: tx2, marginTop: 2 }}>{sub}</p>}
         </div>
         {accion && <button onClick={accion.fn} className="text-[13px] font-semibold shrink-0" style={{ color: tx2 }}>{accion.texto}</button>}
-        {onOcultar && <button onClick={onOcultar} aria-label="No mostrar más" title="No mostrar más" className="self-start w-8 h-8 -mr-1.5 rounded-full flex items-center justify-center shrink-0" style={{ color: oscuro ? "rgba(255,255,255,.55)" : "#A8A29E" }}><X className="w-[18px] h-[18px]" /></button>}
+        {onOcultar && <button onClick={onOcultar} aria-label="No mostrar más" title="No mostrar más" className="self-start w-8 h-8 rounded-full flex items-center justify-center shrink-0" style={{ color: oscuro ? "rgba(255,255,255,.55)" : "#A8A29E", marginRight: -7 }}><X className="w-[18px] h-[18px]" /></button>}
       </div>
-      <div className="flex gap-3 overflow-x-auto pb-1 -mx-4 px-4 md:mx-0 md:px-0" style={{ scrollbarWidth: "none" }}>
+      {/* La fila llega hasta el borde de la pantalla para deslizarse, pero la primera foto parte en la misma línea que todo
+          lo demás (dueño, dic 2026). Con clase propia: en la tienda un «* { margin: 0 }» global anula el -mx-4 de Tailwind. */}
+      <div className="qc-fila flex gap-3 overflow-x-auto pb-1" style={{ scrollbarWidth: "none" }}>
         {items.map((p) => <Tarjeta key={p.id} p={p} color={color} oscuro={oscuro} onAbrir={onAbrir} onAgregar={onAgregar} />)}
       </div>
     </div>

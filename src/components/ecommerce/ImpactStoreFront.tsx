@@ -430,7 +430,7 @@ export default function ImpactStoreFront({ tenant, categories, products, basePat
       {/* ── Lo del cliente (dueño, dic 2026): saludo + «Repetir pedido» y «Pidieron lo mismo que tú», en vidrio, ARRIBA de
           las categorías y del menú. «Tu año» se quitó de la tienda. ── */}
       {!q && (
-        <div className="imp-menu-grid flex flex-col gap-7 empty:hidden" style={{ position: "relative", zIndex: 1, padding: "22px 14px 6px" }}>
+        <div className="imp-menu-grid flex flex-col gap-7 empty:hidden" style={{ position: "relative", zIndex: 1, padding: "22px 14px 6px", ["--qc-gut" as string]: "14px" } as React.CSSProperties}>
           <BienvenidaCliente restaurantId={tenant.id} products={products} color={accent} tema="oscuro" className="md:max-w-[720px]" onAgregado={openCart} />
           <ParaTiCliente restaurantId={tenant.id} products={products} color={accent} tema="oscuro" onAbrir={openProduct} onAgregar={(p) => directAdd(p)} />
         </div>
