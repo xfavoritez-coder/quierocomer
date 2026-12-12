@@ -12,6 +12,7 @@ const FB = "var(--font-body)";
 const ACCENT = "#F4A623";
 // Driver genérico de impresoras térmicas POS (Windows).
 const POS_DRIVER_URL = "https://awbeyxfqtrdfhengabmw.supabase.co/storage/v1/object/public/fotos/drivers/diver-generico-pos.exe";
+const QC_IMIN_APK_URL = "https://awbeyxfqtrdfhengabmw.supabase.co/storage/v1/object/public/fotos/apps/qc-impresion-imin.apk";
 
 const selStyle: React.CSSProperties = { width: "100%", padding: "10px 12px", background: "var(--adm-input, var(--adm-card))", border: "1px solid var(--adm-input-border, var(--adm-card-border))", borderRadius: 8, color: "var(--adm-text)", fontFamily: FB, fontSize: "0.86rem", outline: "none", boxSizing: "border-box" };
 const lblStyle: React.CSSProperties = { display: "block", fontFamily: F, fontSize: "0.8rem", fontWeight: 700, color: "var(--adm-text)", marginBottom: 6 };
@@ -208,6 +209,12 @@ export default function ImpresionConfig({ restaurantId, storeName }: { restauran
               <p style={{ fontFamily: FB, fontSize: "0.74rem", color: "var(--adm-text3)", margin: 0, lineHeight: 1.5 }}>
                 Alternativa a imprimir por navegador: instala la app <strong>QC Impresión</strong> en este iMin y pega el token de abajo. Imprime las comandas <strong>aunque QuieroComer esté minimizado o uses otra app</strong>. Requiere Modo de impresión «Automática».
               </p>
+              <a href={QC_IMIN_APK_URL} download style={{ alignSelf: "flex-start", display: "inline-flex", alignItems: "center", gap: 6, padding: "9px 14px", borderRadius: 10, border: "none", background: ACCENT, color: "#1a1a1a", fontFamily: F, fontSize: "0.82rem", fontWeight: 800, cursor: "pointer", textDecoration: "none" }}>
+                <Printer size={15} /> Descargar app (Android · .apk)
+              </a>
+              <span style={{ fontFamily: FB, fontSize: "0.72rem", color: "var(--adm-text3)", lineHeight: 1.45, margin: 0 }}>
+                Descárgala <strong>en el iMin</strong> y ábrela para instalar (permite «instalar apps desconocidas»). Luego pega el token y toca «Guardar y activar».
+              </span>
               {cfg.printToken ? (
                 <div style={{ display: "flex", alignItems: "center", gap: 8, background: "var(--adm-hover)", border: "1px solid var(--adm-card-border)", borderRadius: 8, padding: "8px 10px" }}>
                   <code style={{ flex: 1, minWidth: 0, fontFamily: "monospace", fontSize: "0.72rem", color: "var(--adm-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{cfg.printToken}</code>
