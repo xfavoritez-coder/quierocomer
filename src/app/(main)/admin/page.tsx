@@ -5,6 +5,8 @@ import { useAdminSession } from "@/lib/admin/useAdminSession";
 
 const F = "var(--font-display)";
 const GOLD = "#F4A623";
+/** Días de holgura tras vencer el plan: igual que el cron grace-period (que pausa al pasar) y Mi suscripción. */
+const HOLGURA_DIAS = 5;
 const PERIODS = [
   { key: "today", label: "Hoy" },
   { key: "yesterday", label: "Ayer" },
@@ -35,7 +37,7 @@ type VentaLocal = { id: string; name: string; orders: number; revenue: number };
 interface BillingRow {
   id: string; name: string; plan: string; subscriptionStatus: string; logo?: string | null; sucursal?: string | null;
   currentPeriodEnd: string | null; lastPaymentAt: string | null; trialEndsAt: string | null;
-  billingExempt: boolean; daysLeft: number | null; netAmount: number; grossAmount: number; method: string;
+  billingExempt: boolean; daysLeft: number | null; autoRenew?: boolean; netAmount: number; grossAmount: number; method: string;
   billingRut: string | null;
   items?: string[] | null; lastPayment?: { monto: number | null; tipo: string | null; at: string } | null;
 }
@@ -430,7 +432,12 @@ function BillingSection({ data }: { data: BillingData }) {
     if (vb === null || vb === undefined) return -1;
     return orden.asc ? va - vb : vb - va;
   });
-  const flecha = (col: "dias" | "monto") => (orden.col === col ? (orden.asc ? " ↑" : " ↓") : "");
+  // Flecha simple (dueño, dic 2026: «nada de ↕»): tenue si la columna no ordena; hacia arriba o abajo según el sentido.
+  const flecha = (col: "dias" | "monto") => (
+    <svg className={`fx-fl${orden.col === col ? " on" : ""}${orden.col === col && orden.asc ? " up" : ""}`} width="11" height="11" viewBox="0 0 12 12" aria-hidden="true">
+      <path d="M6 2v8M2.5 6.5 6 10l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
   const activos = grupos.activos;
   const totalMes = activos.reduce((s, r) => s + r.grossAmount, 0);
   const porVencer = activos.filter((r) => r.daysLeft !== null && r.daysLeft > 0 && r.daysLeft <= 5).length;
@@ -473,7 +480,7 @@ function BillingSection({ data }: { data: BillingData }) {
         .fx-hd{display:grid;grid-template-columns:minmax(0,1fr) 220px 210px;gap:20px;align-items:center;padding:6px 14px 8px;border-bottom:1px solid var(--adm-card-border)}
         .fx-hd>span,.fx-hd button{font:inherit;font-size:.68rem;font-weight:700;color:var(--adm-text3);text-transform:uppercase;letter-spacing:.06em}
         .fx-hd button{border:0;background:none;padding:4px 0;cursor:pointer;text-align:left;display:flex;align-items:baseline;gap:6px;white-space:nowrap}.fx-hd button.r{justify-content:flex-end;text-align:right}
-        .fx-hd button:hover,.fx-hd button.on{color:#A86E00}.fx-hd small{font-size:.66rem;font-weight:500;text-transform:none;letter-spacing:0;color:var(--adm-text3)}
+        .fx-hd button:hover,.fx-hd button.on{color:#A86E00}.fx-hd button{align-items:center}.fx-fl{flex:none;opacity:.35;transition:transform .15s}.fx-fl.on{opacity:1}.fx-fl.up{transform:rotate(180deg)}.fx-hd small{font-size:.66rem;font-weight:500;text-transform:none;letter-spacing:0;color:var(--adm-text3)}
         .fx-e{padding:26px;text-align:center;color:var(--adm-text3);font-size:.85rem}
         @media(max-width:760px){.fx-top{padding:18px 16px 14px}.fx-kp{width:100%;display:grid!important;grid-template-columns:1fr 1fr;gap:8px}.fx-k{flex:1;min-width:0}.fx-tabs{margin:0 16px 6px;max-width:calc(100% - 32px)}.fx-l{padding:4px 6px 10px}
           .fx-r{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n m" "s s";gap:10px 12px;padding:14px 10px}.fx-n{grid-area:n}.fx-m{grid-area:m}.fx-st{grid-area:s;flex-direction:row;align-items:center;flex-wrap:wrap;gap:8px}.fx-bar{flex:1;min-width:80px}
@@ -498,14 +505,19 @@ function BillingSection({ data }: { data: BillingData }) {
           <div className="fx-hd">
             <span>Local</span>
             <button type="button" className={orden.col === "dias" ? "on" : ""} onClick={() => ordenar("dias")} title={orden.col === "dias" && orden.asc ? "Primero los que vencen antes" : "Primero los que tienen más días"}>
-              Vence{flecha("dias") || " ↕"}<small>{orden.col === "dias" ? (orden.asc ? "primero los que vencen" : "primero los renovados") : ""}</small>
+              Vence{flecha("dias")}<small>{orden.col === "dias" ? (orden.asc ? "primero los que vencen" : "primero los renovados") : ""}</small>
             </button>
             <button type="button" className={`r${orden.col === "monto" ? " on" : ""}`} onClick={() => ordenar("monto")}>
-              Monto{flecha("monto") || " ↕"}<small>{orden.col === "monto" ? (orden.asc ? "menor primero" : "mayor primero") : ""}</small>
+              Monto{flecha("monto")}<small>{orden.col === "monto" ? (orden.asc ? "menor primero" : "mayor primero") : ""}</small>
             </button>
           </div>
           {rows.map((r) => {
-            const [lbl, cls] = r.billingExempt ? ["Bonificado", "bo"] : esVencido(r) && r.subscriptionStatus === "ACTIVE" ? ["En holgura", "mal"] : ESTADO[r.subscriptionStatus] || ESTADO.NONE;
+            const enHolgura = !r.billingExempt && esVencido(r) && r.subscriptionStatus === "ACTIVE";
+            // Holgura: HOLGURA_DIAS desde el vencimiento (mismo plazo que el cron grace-period, que la pausa al pasar).
+            const finH = enHolgura && r.currentPeriodEnd ? new Date(new Date(r.currentPeriodEnd).getTime() + HOLGURA_DIAS * 864e5) : null;
+            const qh = finH ? Math.ceil((finH.getTime() - Date.now()) / 864e5) : null;
+            const lblH = r.autoRenew || qh === null ? "En holgura" : qh > 1 ? `En holgura · quedan ${qh} días` : qh === 1 ? "En holgura · último día" : "Holgura terminada";
+            const [lbl, cls] = r.billingExempt ? ["Bonificado", "bo"] : enHolgura ? [lblH, "mal"] : ESTADO[r.subscriptionStatus] || ESTADO.NONE;
             const dl = r.daysLeft;
             const urg = dl !== null && dl <= 5;
             const fin = r.currentPeriodEnd || r.trialEndsAt;
@@ -519,8 +531,8 @@ function BillingSection({ data }: { data: BillingData }) {
                 <div className="fx-st">
                   <span className={`fx-p ${cls}`}>{lbl}</span>
                   {!r.billingExempt && fin && <>
-                    <span className={`fx-v${urg ? " u" : ""}`}>{dl !== null && dl <= 0 ? `Venció el ${fechaCorta(fin)}` : `Vence el ${fechaCorta(fin)}${dl !== null ? ` · ${dl} ${dl === 1 ? "día" : "días"}` : ""}`}</span>
-                    {dl !== null && <div className="fx-bar"><i className={dl <= 0 ? "x" : urg ? "u" : ""} style={{ width: dl <= 0 ? "100%" : `${Math.min(100, (dl / 30) * 100)}%` }} /></div>}
+                    <span className={`fx-v${urg ? " u" : ""}`}>{dl !== null && dl <= 0 ? `Venció el ${fechaCorta(fin)}${enHolgura ? (r.autoRenew ? " · Flow reintenta el cobro" : finH && qh !== null && qh > 0 ? ` · se pausa el ${fechaCorta(finH.toISOString())}` : " · se pausa hoy") : ""}` : `Vence el ${fechaCorta(fin)}${dl !== null ? ` · ${dl} ${dl === 1 ? "día" : "días"}` : ""}`}</span>
+                    {dl !== null && <div className="fx-bar"><i className={dl <= 0 ? "x" : urg ? "u" : ""} style={{ width: dl <= 0 ? (enHolgura && !r.autoRenew && qh !== null ? `${Math.max(4, Math.min(100, (qh / HOLGURA_DIAS) * 100))}%` : "100%") : `${Math.min(100, (dl / 30) * 100)}%` }} /></div>}
                   </>}
                 </div>
                 <div className="fx-m">

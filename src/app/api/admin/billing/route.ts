@@ -112,6 +112,8 @@ export async function GET(req: NextRequest) {
       trialEndsAt: r.trialEndsAt?.toISOString() ?? null,
       billingExempt: r.billingExempt,
       daysLeft,
+      // Con suscripción Flow el cron de holgura no la pausa (Flow reintenta el cobro).
+      autoRenew: !!r.flowSubscriptionId,
       netAmount: net,
       grossAmount: gross,
       method,
