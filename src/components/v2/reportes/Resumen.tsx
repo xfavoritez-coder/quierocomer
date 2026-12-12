@@ -105,7 +105,8 @@ function top5<T>(xs: T[], v: (x: T) => number, label: (x: T) => string, key: (x:
 
 // ── Conclusiones automáticas ─────────────────────────────────────────────────────────────────────────
 // Cada idea: etiqueta corta (k), el dato grande (v) y una línea de contexto (s). Diseño A (dueño, dic 2026).
-type Idea = { i: React.ReactNode; k: string; v: React.ReactNode; s: React.ReactNode; tono?: "up" | "dn" };
+// Diseño B (dueño, dic 2026): el producto estrella va grande con su foto (plato) y los demás, en 3 tarjetas chicas (vc = valor corto).
+type Idea = { i: React.ReactNode; k: string; v: React.ReactNode; s: React.ReactNode; tono?: "up" | "dn"; plato?: string; vc?: string };
 function ideas(c: Ctx, data: Reporte): Idea[] {
   const a = data.actual, b = data.comparar, out: Idea[] = [];
   const dias = a.dias.filter((d) => d.ymd <= c.hoy && d.ventas > 0);
@@ -116,7 +117,7 @@ function ideas(c: Ctx, data: Reporte): Idea[] {
   const hs = a.horas.filter((h) => h.ventas > 0);
   if (hs.length > 2 && a.ventas > 0) {
     const h = hs.reduce((x, y) => (y.ventas > x.ventas ? y : x));
-    out.push({ i: <Clock />, k: "Hora fuerte", v: `${HORA(h.hora)}–${HORA((h.hora + 1) % 24)}`, s: <>ahí entra el {pc(h.ventas, a.ventas)}% de la venta</> });
+    out.push({ i: <Clock />, k: "Hora fuerte", v: `${HORA(h.hora)}–${HORA((h.hora + 1) % 24)}`, vc: `${h.hora}–${(h.hora + 1) % 24} h`, s: <>ahí entra el {pc(h.ventas, a.ventas)}% de la venta</> });
   }
   if (data.sucursales && data.sucursales.length > 1) {
     const s = [...data.sucursales].sort((x, y) => y.ventas - x.ventas)[0];
@@ -126,13 +127,32 @@ function ideas(c: Ctx, data: Reporte): Idea[] {
     if (peor && peor.p <= -10) out.push({ i: <TrendingUp />, tono: "dn", k: "Para revisar", v: c.nombres[peor.x.id] || "Una sucursal", s: <><span className="rs-dn">▼ {Math.abs(peor.p)}%</span> vs. {c.cmpNombre?.toLowerCase() || "antes"}</> });
   }
   const top = [...a.platos].sort((x, y) => y.venta - x.venta)[0];
-  if (top && top.venta > 0) out.push({ i: <Utensils />, k: "Producto estrella", v: top.name, s: <>{fmt(top.venta)} · {num(Math.round(top.qty))} vendidos</> });
+  const estrella: Idea | null = top && top.venta > 0 ? { i: <Utensils />, k: "Producto estrella", v: top.name, plato: top.name, s: <>{fmt(top.venta)} · {num(Math.round(top.qty))} vendidos</> } : null;
   const tk = a.pedidos ? a.ventas / a.pedidos : 0, tkb = b && b.pedidos ? b.ventas / b.pedidos : 0;
   const ptk = tkb ? (pct(tk, tkb) as number) : null;
   if (ptk != null && Math.abs(ptk) >= 5) out.push({ i: <Wallet />, tono: ptk > 0 ? "up" : "dn", k: "Ticket promedio", v: fmt(tk), s: <><span className={ptk > 0 ? "rs-up" : "rs-dn"}>{ptk > 0 ? "▲" : "▼"} {Math.abs(ptk)}%</span> vs. {c.cmpNombre?.toLowerCase() || "antes"}</> });
   const cl = data.clientes;
   if (cl && cl.compradores > 4) out.push({ i: <Heart />, k: "Clientes que vuelven", v: `${pc(cl.vuelven, cl.compradores)}%`, s: <>ya habían comprado antes · {num(cl.nuevos)} nuevos</> });
-  return out.slice(0, 4);
+  return estrella ? [estrella, ...out.slice(0, 3)] : out.slice(0, 4);
+}
+
+/** Producto estrella grande, con la foto del plato (o la inicial sobre un degradado si no tiene). */
+function Estrella({ c, x }: { c: Ctx; x: Idea }) {
+  const q = c.ids ? `ids=${c.ids.join(",")}` : `restaurantId=${c.rid}`;
+  const foto = useJson<{ url: string | null }>(x.plato ? `/api/panel/reportes-v2/foto?${q}&nombre=${encodeURIComponent(x.plato)}` : null);
+  const url = foto.data?.url || null;
+  const [rota, setRota] = useState(false);
+  const conFoto = !!url && !rota;
+  return (
+    <button type="button" className={`rs-est${conFoto ? "" : " sin"}`} onClick={() => c.ir("platos")} aria-label={`Producto estrella: ${x.plato}. Ver platos`}>
+      {conFoto ? <img src={url!} alt="" loading="lazy" onError={() => setRota(true)} /> : <span className="rs-est-ini" aria-hidden>{(x.plato || "?").trim().charAt(0).toUpperCase()}</span>}
+      <span className="rs-est-ov">
+        <span className="rs-est-chip">Producto estrella</span>
+        <b title={x.plato}>{x.v}</b>
+        <small>{x.s}</small>
+      </span>
+    </button>
+  );
 }
 
 // ── Resumen ──────────────────────────────────────────────────────────────────────────────────────────
@@ -233,7 +253,10 @@ export function ResumenTab({ c }: { c: Ctx }) {
     {lista.length > 0 && (
       <div className="q-box rs-ideas">
         <div className="rs-ti"><Lightbulb /><b>Lo que tienes que saber</b></div>
-        <ul>{lista.map((x, i) => <li key={i} className={x.tono || ""}><span className="rs-ik"><span className="rs-ic">{x.i}</span>{x.k}</span><b title={typeof x.v === "string" ? x.v : undefined}>{x.v}</b><small>{x.s}</small></li>)}</ul>
+        {lista[0]?.plato && <Estrella c={c} x={lista[0]} />}
+        {(() => { const resto = lista.filter((x) => !x.plato); return resto.length > 0 && (
+          <ul className={lista[0]?.plato ? "rs-mini" : ""} style={lista[0]?.plato ? { ["--n" as string]: resto.length } : undefined}>{resto.map((x, i) => <li key={i} className={x.tono || ""}><span className="rs-ik"><span className="rs-ic">{x.i}</span>{x.k}</span><b title={typeof x.v === "string" ? x.v : undefined}>{lista[0]?.plato && x.vc ? x.vc : x.v}</b><small>{x.s}</small></li>)}</ul>
+        ); })()}
       </div>
     )}
 
@@ -356,6 +379,18 @@ function RsStyles() {
     .rs-ideas li>small{font-size:12.5px;color:var(--ink3);line-height:1.4}
     .rs-ic{width:24px;height:24px;border-radius:8px;background:#FFF1D1;color:#A86E00;display:grid;place-items:center;flex:none}.rs-ic svg{width:13px;height:13px}
     .rs-ideas li.up .rs-ic{background:#ECFDF3;color:#15803D}.rs-ideas li.dn .rs-ic{background:#FEF2F2;color:#B91C1C}
+    .rs-est{position:relative;display:block;width:100%;height:180px;border:0;padding:0;border-radius:16px;overflow:hidden;cursor:pointer;margin-bottom:10px;background:#2A2118;text-align:left;font:inherit}
+    .rs-est img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .4s}.rs-est:hover img{transform:scale(1.03)}
+    .rs-est.sin{background:linear-gradient(135deg,#5C3F00,#A86E00 55%,#F0B429)}
+    .rs-est-ini{position:absolute;right:18px;top:50%;transform:translateY(-50%);font-size:120px;font-weight:800;line-height:1;color:rgba(255,255,255,.18)}
+    .rs-est-ov{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:14px 16px;background:linear-gradient(90deg,rgba(0,0,0,.72),rgba(0,0,0,.08) 78%);color:#fff}
+    .rs-est.sin .rs-est-ov{background:none}
+    .rs-est-chip{position:absolute;top:12px;left:14px;background:#FFF4D6;color:#A86E00;border:1px solid #F7DD9A;font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:3px 9px;border-radius:999px}
+    .rs-est-ov b{font-size:26px;font-weight:800;letter-spacing:-.02em;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:85%}
+    .rs-est-ov small{font-size:13px;opacity:.92;margin-top:3px}
+    .rs-ideas ul.rs-mini{grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap:8px}
+    .rs-mini li{padding:11px;gap:4px}.rs-mini li>b{font-size:17px}.rs-mini li>small{font-size:11.5px}
+    .rs-mini .rs-ik{font-size:10.5px;letter-spacing:.03em;text-transform:none;font-weight:700}
     .rs-up{color:#15803D;font-weight:700}.rs-dn{color:#B91C1C;font-weight:700}
     .rs-g2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
     .rs-b{padding:16px 18px;min-width:0}.rs-b .q-rp-ch{margin-bottom:30px}
@@ -392,6 +427,8 @@ function RsStyles() {
       .rs-te-g{grid-template-columns:1fr 1fr;gap:14px 0}.rs-te-g>div{padding:4px 14px}.rs-te-big{grid-column:1/-1;border-left:0!important;padding-left:0!important}.rs-te-g>div:nth-child(2),.rs-te-g>div:nth-child(4){border-left:0;padding-left:0}.rs-te-g>div:nth-child(3),.rs-te-g>div:nth-child(5){border-left:1px solid var(--line);padding-left:14px}
       .rs-k4{grid-template-columns:1fr 1fr;margin:0 -16px}.rs-k4>div{padding:12px 16px}.rs-k4>div:nth-child(3){border-left:0}.rs-k4>div:nth-child(n+3){border-top:1px solid var(--line)}
       .rs-ideas ul{grid-template-columns:1fr 1fr}.rs-ideas li>b{font-size:18px}
+      .rs-est{height:150px}.rs-est-ov b{font-size:22px}
+      .rs-ideas ul.rs-mini{grid-template-columns:repeat(var(--n,3),minmax(0,1fr))}.rs-mini li{padding:10px}.rs-mini li>b{font-size:15px}.rs-mini .rs-ic{display:none}
       .rs-g2{grid-template-columns:1fr}
       .rs-dn{flex-direction:column;align-items:stretch}.rs-dn-g{align-self:center}
       .rs-cv{height:140px}
