@@ -1,6 +1,6 @@
 "use client";
 import React from "react";
-import { Home, Heart, ShoppingCart, MessageCircle, User } from "lucide-react";
+import { Home, Heart, ShoppingCart, LayoutGrid, User } from "lucide-react";
 
 // Barra flotante inferior del storefront (5 íconos planos estilo Instagram, con
 // el color de la marca en el activo; el carrito lleva su badge). Componente ÚNICO
@@ -40,7 +40,7 @@ export default function StoreBottomNav({
             )}
           </span>
         </NavBtn>
-        <NavBtn label="Contacto" color={color} active={active === "contact"} onClick={onContact}><MessageCircle className="w-6 h-6" /></NavBtn>
+        <NavBtn label="Contacto" color={color} active={active === "contact"} onClick={onContact}><LayoutGrid className="w-6 h-6" /></NavBtn>
         <NavBtn label="Perfil" color={color} active={active === "profile"} onClick={onProfile}><User className="w-6 h-6" /></NavBtn>
       </div>
     </nav>
