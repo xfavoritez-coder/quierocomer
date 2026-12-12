@@ -13,7 +13,7 @@ import { useSessionContext } from "@/lib/admin/SessionContext";
 import { useRouter } from "next/navigation";
 import { usePosSync, useOpenAccounts, useSessionSummary, flushAndVerify } from "@/lib/pos";
 import { usePosCash, toLegacyCashSession, type ServerCaja } from "@/lib/pos/cashApi";
-import { printCashClose, getBridgeUrl } from "@/lib/pos/bridge";
+import { printCashClose, getBridgeUrl, type CashClosePayload } from "@/lib/pos/bridge";
 import { Btn, V2Styles, fmt, Girando } from "@/components/v2/ui";
 import { Estilos, Modal, PillDif, conPuntos, diaSiNoHoy, hora, dia, metodo, quien, reciboGuardado, soloDigitos, useAviso, useDireccion, type CajaH, type Mov } from "./comun";
 import Historial from "./Historial";
@@ -21,15 +21,6 @@ import Historial from "./Historial";
 const METODOS_FIJOS = ["efectivo", "debito", "credito", "transferencia", "app_pago", "webpay"];
 const BILLETES = [20000, 10000, 5000, 2000, 1000, 500, 100, 50, 10];
 
-// Forma del recibo que generan `recibo()` y `reciboGuardado()`.
-interface ReciboPDF {
-  restaurantName?: string;
-  date: string; openedAt: string; closedAt: string; closedAccounts: number;
-  methods: { label: string; amount: number; count: number }[];
-  totalTips: number; totalSales: number; opening: number; cashSales: number;
-  movimientos: { tipo: string; monto: number; motivo: string | null }[];
-  expectedCash: number; countedCash: number | null; difference: number | null; note?: string;
-}
 const escHtml = (s: string) =>
   String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string));
 
@@ -37,7 +28,7 @@ const escHtml = (s: string) =>
 // cuando NO hay agente de impresión / impresora local (getBridgeUrl() vacío):
 // abre un iframe oculto con el recibo y lanza print() → el usuario elige
 // «Guardar como PDF» o cualquier impresora del sistema.
-function imprimirReciboPDF(p: ReciboPDF) {
+function imprimirReciboPDF(p: CashClosePayload) {
   const line = (l: string, v: string, strong = false) =>
     `<div class="r${strong ? " s" : ""}"><span>${escHtml(l)}</span><b>${escHtml(v)}</b></div>`;
   const metodos = (p.methods || []).filter((m) => m.amount || m.count)
@@ -252,16 +243,19 @@ function Hoy({ rid, sp, ir }: { rid: string; sp: URLSearchParams; ir: (p: Record
       countedCash: hayContado ? n : null, difference: hayContado ? (dif as number) : null, note: nota || undefined,
     };
   };
+  // Imprime el cierre: por el agente/impresora local si responde; si no hay agente
+  // configurado O no contesta (ej. "Failed to fetch"), cae a PDF por el navegador.
+  async function imprimirCierre(p: CashClosePayload): Promise<"agent" | "pdf"> {
+    if (getBridgeUrl()) {
+      try { const r = await printCashClose(p); if (r.ok) return "agent"; } catch { /* agente caído → PDF */ }
+    }
+    imprimirReciboPDF(p);
+    return "pdf";
+  }
   async function imprimirParcial() {
     if (!caja) return;
-    const p = recibo(caja);
-    if (getBridgeUrl()) {
-      const r = await printCashClose(p);
-      avisar(r.ok ? "Enviado a la impresora de caja" : `No se pudo imprimir: ${r.error || "revisa el agente de impresión"}`);
-    } else {
-      imprimirReciboPDF(p);
-      avisar("Sin impresora detectada · abriendo PDF del cierre");
-    }
+    const via = await imprimirCierre(recibo(caja));
+    avisar(via === "agent" ? "Enviado a la impresora de caja" : "Sin impresora · abriendo PDF del cierre");
   }
 
   // ── Acciones ──
@@ -311,13 +305,9 @@ function Hoy({ rid, sp, ir }: { rid: string; sp: URLSearchParams; ir: (p: Record
         totalSales: totalVentas, totalTips: totalPropinas, closedAccounts: cuentas,
       });
       await refresh();
-      if (imprimir && getBridgeUrl()) {
-        const pr = await printCashClose(payload);
-        avisar(pr.ok ? "Caja cerrada · se imprimió el cierre" : `El cierre se guardó. No se pudo imprimir: ${pr.error || "revisa el agente de impresión"}`, pr.ok ? 3200 : 6000);
-      } else if (imprimir) {
-        // Sin agente/impresora local → PDF por el diálogo del navegador.
-        imprimirReciboPDF(payload);
-        avisar("Caja cerrada · sin impresora, abriendo PDF del cierre", 4200);
+      if (imprimir) {
+        const via = await imprimirCierre(payload);
+        avisar(via === "agent" ? "Caja cerrada · se imprimió el cierre" : "Caja cerrada · abriendo PDF del cierre", 4000);
       } else avisar("Caja cerrada");
     } catch (e) { avisar((e as Error).message || "No se pudo cerrar la caja"); } finally { setOcupado(false); }
   }
@@ -338,14 +328,8 @@ function Hoy({ rid, sp, ir }: { rid: string; sp: URLSearchParams; ir: (p: Record
   async function reimprimirUltima() {
     const c = info?.ultimaCaja;
     if (!c) return;
-    const p = reciboGuardado(c, local?.name);
-    if (getBridgeUrl()) {
-      const r = await printCashClose(p);
-      avisar(r.ok ? "Enviado a la impresora de caja" : `No se pudo imprimir: ${r.error || "revisa el agente de impresión"}`);
-    } else {
-      imprimirReciboPDF(p);
-      avisar("Sin impresora detectada · abriendo PDF del cierre");
-    }
+    const via = await imprimirCierre(reciboGuardado(c, local?.name));
+    avisar(via === "agent" ? "Enviado a la impresora de caja" : "Sin impresora · abriendo PDF del cierre");
   }
 
   if (loading || !info) return <Girando texto="Cargando la caja…" />;
