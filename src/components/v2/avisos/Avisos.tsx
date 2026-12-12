@@ -209,7 +209,7 @@ export const AVISOS_CSS = `
 .qa-mt{display:inline-flex;align-items:center;gap:5px;border:0;background:none;padding:6px 8px;border-radius:9px;font:600 12.5px inherit;color:#B45309;cursor:pointer;white-space:nowrap}.qa-mt:hover{background:#FFF7E0}.qa-mt:disabled{opacity:.6;cursor:wait}.qa-mt svg{width:15px;height:15px}
 .qa-ph a{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;color:#78716C}.qa-ph a:hover{background:#F3F1EC;color:#57534E}.qa-ph svg{width:16px;height:16px}
 .qa-sc{overflow-y:auto;flex:1}
-.qa-sheet{position:fixed;inset:0;z-index:120;background:#fff;font-family:Inter,var(--font-body),system-ui,sans-serif;font-size:14px;color:#292524;display:flex;flex-direction:column;animation:qaUp .18s ease-out;padding-bottom:env(safe-area-inset-bottom)}
+.qa-sheet{position:fixed;inset:0;z-index:120;background:#fff;font-family:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;font-size:14px;color:#292524;display:flex;flex-direction:column;animation:qaUp .18s ease-out;padding-bottom:env(safe-area-inset-bottom)}
 @keyframes qaUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 .qa-sh-h{display:grid;grid-template-columns:40px 1fr 40px;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 10px 8px;border-bottom:1px solid #F0ECE6}
 .qa-sh-h b{text-align:center;font-size:16px;color:#292524}
