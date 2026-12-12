@@ -189,6 +189,7 @@ const CSS = `
 .cr-ttl{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin-bottom:4px}.cr .cr-hd .cr-ttl h1{margin:0}.cr-ttl .cr-como{margin-left:0}
 .cr-stat{display:flex;align-items:center;gap:10px;padding:10px 14px;border:1px solid #EFEDE8;border-radius:12px;background:#fff;font-size:13.5px;color:var(--ink2);margin-bottom:8px}
 .cr-stat>span{flex:1;min-width:0}.cr-stat b{color:var(--ink)}
+.cr-stat>span>small{display:block;color:#78716C;font-size:12.5px;line-height:1.4;margin-top:1px}.cr-stat:has(>span>small:not(.cr-only-d))>i{align-self:flex-start;margin-top:6px}
 .cr-stat>i{width:8px;height:8px;border-radius:50%;background:#22C55E;box-shadow:0 0 0 3px #DCFCE7;flex:none}
 .cr-stat.off>i{background:#D97706;box-shadow:0 0 0 3px var(--amber-tint)}
 .cr-lnk{color:var(--amber-ink)!important;font-weight:600!important;text-decoration:underline;text-underline-offset:2px;flex:none;padding:0}

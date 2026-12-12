@@ -6,7 +6,7 @@
 //       /api/panel/ecommerce/recovery/import (clientes de antes, ya existía).
 // Direcciones: ?ver=recuperados|en-espera|no-volvieron|proximos · ?cliente=<nombre> (panel) · ?configurar=1 (panel) ·
 //   ?como=1 (modal «¿Cómo funciona?») · ?periodo=7d|30d|mes|mes-pasado (Resultados; sin nada = desde siempre) · ?orden=recuperado|contacto|sin-venir|monto&dir=asc (lista; por defecto lo más nuevo arriba).
-import { useVistaSucursal, tituloDeVista } from "@/components/v2/vistaSucursal";
+import { useVistaSucursal } from "@/components/v2/vistaSucursal";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
@@ -194,7 +194,10 @@ export default function RecuperacionV2() {
   const pct = datos?.config.cupon || 15;
   const on = !!datos?.config.activa;
   // Encender o apagar desde la franja (una sucursal, o todas las de la vista).
-  const objetivo = ids || (rid ? [rid] : []);
+  // Sucursales de la vista sin el módulo (dueño, dic 2026): se nombran una vez en la franja y no se encienden.
+  const sinMod = ids ? ids.map((id) => session?.restaurants.find((x) => x.id === id) as (Local & { name: string; campanasOn?: boolean }) | undefined).filter((x): x is Local & { name: string; campanasOn?: boolean } => !!x && x.campanasOn === false) : [];
+  const sinModTxt = sinMod.length ? <small>{sinMod.length === 1 ? sinMod[0].name : `${sinMod.slice(0, -1).map((x) => x.name).join(", ")} y ${sinMod[sinMod.length - 1].name}`} {sinMod.length === 1 ? "no tiene" : "no tienen"} Campañas y recuperación.</small> : null;
+  const objetivo = ids ? ids.filter((id) => !sinMod.some((x) => x.id === id)) : rid ? [rid] : [];
   const nAct = ids ? (datos?.activas || []).filter((x) => ids.includes(x)).length : on ? 1 : 0;
   const [cambiando, setCambiando] = useState(false);
   const prueba = diasPrueba((session?.restaurants.find((x) => x.id === rid) as Local | undefined)?.pruebas?.["recuperacion-de-clientes"]);
@@ -227,7 +230,7 @@ export default function RecuperacionV2() {
       <V2Styles /><CrmStyles /><style>{RESP_CSS}</style>
       <div className="cr-hd">
         <div className="cr-ttl"><h1>Recuperación</h1><button className="cr-como" onClick={() => setSp({ como: "1", cliente: null, configurar: null })}><CircleHelp />¿Cómo funciona?</button></div>
-        <p>Encuesta y cupón automáticos para los que dejaron de venir.{ids ? <> · <b>{tituloDeVista(vista)}</b> ({ids.length})</> : null}</p>
+        <p>Encuesta y cupón automáticos para los que dejaron de venir.</p>
         <AvisoTienda ids={ids || (rid ? [rid] : [])} />
       </div>
       {err && <div className="cr-err">{err} <button className="cr-lnk" onClick={load}>Reintentar</button></div>}
@@ -235,8 +238,9 @@ export default function RecuperacionV2() {
         <Franja on={on} accion={ids ? undefined : "Configurar"} onAccion={() => setSp({ configurar: "1", cliente: null })}
           extra={<button type="button" role="switch" aria-checked={on} aria-label={on ? "Apagar la recuperación automática" : "Activar la recuperación automática"} title={on ? "Apagar" : "Activar"}
             disabled={cambiando} className={`cr-sw${on ? " is-on" : ""}`} onClick={() => (on ? setApagar(true) : cambiar(true))} />}>
-          {on ? <><b>Recuperación automática activada{ids && nAct < ids.length ? ` en ${nAct} de ${ids.length} sucursales` : ""}.</b> <span className="cr-only-d">{prueba ? <>Prueba gratis: {prueba === 1 ? "queda 1 día" : `quedan ${prueba} días`}.</> : "Cada mañana revisa quién dejó de venir y le escribe por correo."}</span></>
-            : <><b>Recuperación automática apagada.</b> No se envía nada.</>}
+          {on && ids ? <><b>{nAct >= ids.length ? `Activa en las ${ids.length} sucursales` : `Activa en ${nAct} de ${ids.length} sucursales`}</b>{sinModTxt || <small className="cr-only-d">Cada mañana revisa quién dejó de venir y le escribe por correo.</small>}</>
+            : on ? <><b>Recuperación automática activada.</b> <span className="cr-only-d">{prueba ? <>Prueba gratis: {prueba === 1 ? "queda 1 día" : `quedan ${prueba} días`}.</> : "Cada mañana revisa quién dejó de venir y le escribe por correo."}</span></>
+            : <><b>Recuperación automática apagada.</b> No se envía nada.{sinModTxt}</>}
         </Franja>
         <RecuperacionResultados filas={datos.filas} multi={!!ids}
           periodo={PERIODOS_REC.some((p) => p[0] === sp.get("periodo")) ? sp.get("periodo")! : "todo"}
@@ -316,7 +320,8 @@ function AvisoTienda({ ids }: { ids: string[] }) {
   const locs = ids.map((id) => session.restaurants.find((r) => r.id === id)).filter(Boolean) as { id: string; name: string; branchName?: string | null; ecommerceEnabled?: boolean }[];
   if (!locs.length) return null;
   const sin = locs.filter((r) => !r.ecommerceEnabled);
-  if (!sin.length) return <p className="cr-tnd"><Store />Funciona con tu tienda online: el correo invita al cliente a tu tienda y el cupón se usa al pedir ahí.</p>;
+  // Con tienda en todas: no se repite aquí (dueño, dic 2026: «mucho texto»); la explicación está en «¿Cómo funciona?».
+  if (!sin.length) return null;
   const nom = (r: { name: string; branchName?: string | null }) => r.branchName || r.name;
   return (
     <div className="cr-tnd is-sin">
@@ -632,7 +637,7 @@ function ComoFunciona({ open, datos, onClose }: { open: boolean; datos: Datos; o
             <div className="cf-res-v"><b>{fmt(k.venta)}</b><small>venta recuperada</small></div>
           </div>
         </div>
-        <p className="cf-nota">Cada cliente recibe la encuesta y el cupón una sola vez. Nunca le escribimos a quien se dio de baja de los correos{c.maxCorreos ? `, y se envían como máximo ${c.maxCorreos.toLocaleString("es-CL")} correos al mes` : ""}.</p>
+        <p className="cf-nota">Funciona con tu tienda online: el correo invita al cliente a tu tienda y el cupón se usa al pedir ahí. Cada cliente recibe la encuesta y el cupón una sola vez. Nunca le escribimos a quien se dio de baja de los correos{c.maxCorreos ? `, y se envían como máximo ${c.maxCorreos.toLocaleString("es-CL")} correos al mes` : ""}.</p>
         </div>
         <div className="cf-pie">
           <button type="button" className="cf-ok" onClick={onClose}>Entendido</button>

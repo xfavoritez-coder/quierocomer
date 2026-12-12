@@ -6,7 +6,7 @@ import RecuperacionV2 from "@/components/v2/clientes/Recuperacion";
 import { ConModulo } from "@/components/v2/campanas/ConModulo";
 
 function Recuperacion() {
-  return <ConModulo><RecuperacionV2 /></ConModulo>;
+  return <ConModulo franja={false}><RecuperacionV2 /></ConModulo>;
 }
 
 export default pickUi(Inicio, Recuperacion);
