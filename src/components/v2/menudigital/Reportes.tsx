@@ -40,7 +40,6 @@ const segTxt = (s: number | null | undefined) => (s == null ? "—" : s < 60 ? `
 const msTxt = (ms: number | null | undefined) => (ms == null ? "—" : segTxt(Math.round(ms / 1000)));
 /** "YYYY-MM-DD HH:MM:SS" (hora de Chile) → «Lun 3 · 14:05». */
 const cuando = (t: string | null | undefined, conDia = true) => (t ? `${conDia ? diaSem(t.slice(0, 10)) + " · " : ""}${t.slice(11, 16)}` : "—");
-const DIETA: Record<string, string> = { OMNIVORE: "Come de todo", CARNIVORE: "Come de todo", VEGETARIAN: "Vegetariano", VEGAN: "Vegano", PESCETARIAN: "Pescetariano" };
 const IDIOMA: Record<string, string> = { es: "Español", en: "Inglés", pt: "Portugués", fr: "Francés", de: "Alemán", it: "Italiano", zh: "Chino" };
 const DISPOSITIVO: Record<string, string> = { mobile: "Celular", tablet: "Tablet", desktop: "Computador", unknown: "Otro" };
 
@@ -473,12 +472,6 @@ function VisitantesTab({ c }: { c: Ctx }) {
       </Caja>
       <Caja t="En qué idioma leen tu carta">
         <BarrasH fmtV={num} rows={d.idiomas.map((x) => ({ k: x.code, label: IDIOMA[x.code] || x.code.toUpperCase(), v: x.count }))} vacio="Sin datos de idioma" />
-      </Caja>
-    </div>
-    <div>
-      <Caja t="Qué comen">
-        <p className="q-rp-sub">{d.dietas.totalDietGuests ? `${num(d.dietas.totalDietGuests)} personas contaron su dieta` : "Lo cuentan al registrarse"}</p>
-        <BarrasH fmtV={num} rows={d.dietas.diets.map((x) => ({ k: x.key, label: DIETA[x.key] || x.label, v: x.count }))} vacio="Nadie contó su dieta en este período" />
       </Caja>
     </div>
   </>);
