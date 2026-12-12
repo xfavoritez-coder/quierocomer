@@ -4,15 +4,14 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePrecios } from "@/lib/precios/usePrecios";
-import { detalleModulo, IVA, MODULOS_CAT, PAGOS_UNICOS, PRODUCTOS_CAT, calcular, modulo, type ProductoId, type Seleccion } from "@/lib/precios/catalogo";
+import { dctoMulti, detalleModulo, IVA, minimoMulti, MODULOS_CAT, pagosUnicos, PRODUCTOS_CAT, TRAMOS_MULTI, calcular, modulo, type ProductoId, type Seleccion } from "@/lib/precios/catalogo";
 import { clp, paramsDeSeleccion } from "@/lib/ventas/cotizacion";
 
-const IC: Record<ProductoId | "cart", React.ReactNode> = {
+const IC: Record<ProductoId, React.ReactNode> = {
   pos: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z" /><path d="M9 8h6M9 12h6M9 16h3" /></svg>,
   tienda: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 8h12l-1 12H7z" /><path d="M9 8a3 3 0 0 1 6 0" /></svg>,
   carta: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="4" width="6" height="6" rx="1" /><rect x="14" y="4" width="6" height="6" rx="1" /><rect x="4" y="14" width="6" height="6" rx="1" /><path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2" /></svg>,
   loyalty: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="8" width="18" height="4" rx="1" /><path d="M5 12v8h14v-8M12 8v12M12 8S10 3 7.5 4.5 9 8 12 8zM12 8s2-5 4.5-3.5S15 8 12 8z" /></svg>,
-  cart: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="20" r="1.4" /><circle cx="18" cy="20" r="1.4" /><path d="M2.5 3.5h3l2.4 11.2a2 2 0 0 0 2 1.6h7.6a2 2 0 0 0 1.9-1.5L21 8H6.3" /></svg>,
 };
 
 
@@ -38,9 +37,20 @@ export default function Calculadora({ inicial }: { inicial: Seleccion }) {
   const limpiar = () => setSel({ planes: {}, modulos: [], anual: sel.anual });
 
   const count = c.lineas.length + c.mods.length + (c.yrB ? 1 : 0);
-  const antes = c.ahorro > 0 ? c.total + c.ahorro : 0;
-  const conIva = (sel.anual ? c.total * 12 + c.yr : c.total) * (1 + IVA);
-  const ivaMonto = (sel.anual ? c.total * 12 + c.yr : c.total) * IVA;
+  // Multisucursal (dueño, dic 2026): misma regla que el cobro (lib/billing/multisucursal.ts). Se gana con el pago
+  // mensual, cuando cada sucursal paga al menos el mínimo de /admin/planes; el % sale de los tramos de /admin/planes.
+  const [suc, setSuc] = useState(1);
+  const minimo = minimoMulti();
+  const califica = !sel.anual && suc >= 2 && c.mes >= minimo;
+  const pctM = califica ? dctoMulti(suc) : 0;
+  const mm = Math.round((c.mes * pctM) / 100); // descuento por sucursal
+  const porLocal = c.total - mm;
+  const totalMes = porLocal * suc; // lo que paga al mes por todas (en anual: equivalente al mes)
+  const antes = c.ahorro > 0 || mm > 0 ? (c.total + c.ahorro) * suc : 0;
+  const ahorroTot = antes ? antes - totalMes : 0;
+  const base = sel.anual ? totalMes * 12 + c.yr * suc : totalMes;
+  const conIva = base * (1 + IVA);
+  const ivaMonto = base * IVA;
   const conPagado = c.lineas.filter((l) => l.p > 0).length;
 
   return (
@@ -105,7 +115,7 @@ export default function Calculadora({ inicial }: { inicial: Seleccion }) {
                 );
               })}
             </div>
-            <div className="vc-once"><span>Pagos únicos o por uso:</span>{PAGOS_UNICOS.map(([n, v]) => <span key={n}><b>{n}</b> {v}</span>)}</div>
+            <div className="vc-once"><span>Pagos únicos o por uso:</span>{pagosUnicos().map(([n, v]) => <span key={n}><b>{n}</b> {v}</span>)}</div>
           </section>
         </div>
 
@@ -117,6 +127,14 @@ export default function Calculadora({ inicial }: { inicial: Seleccion }) {
               <div className="vc-per" role="group" aria-label="Forma de pago">
                 <button type="button" className={sel.anual ? "" : "on"} aria-pressed={!sel.anual} onClick={() => setAnual(false)}>Mensual</button>
                 <button type="button" className={sel.anual ? "on" : ""} aria-pressed={sel.anual} onClick={() => setAnual(true)}>Anual <em>−20%</em></button>
+              </div>
+              <div className="vc-suc">
+                <span><b>Sucursales</b><small>{TRAMOS_MULTI.map(([d, h, p]) => `${h == null ? `${d}+` : d === h ? d : `${d}-${h}`}: −${p}%`).join(" · ")}</small></span>
+                <span className="st">
+                  <button type="button" aria-label="Una sucursal menos" disabled={suc <= 1} onClick={() => setSuc((n) => Math.max(1, n - 1))}>−</button>
+                  <b>{suc}</b>
+                  <button type="button" aria-label="Una sucursal más" onClick={() => setSuc((n) => Math.min(50, n + 1))}>+</button>
+                </span>
               </div>
             </div>
             <div className="vc-lines">
@@ -131,19 +149,26 @@ export default function Calculadora({ inicial }: { inicial: Seleccion }) {
               {c.pct > 0 && <div className="vc-ln dc"><span>Descuento por {c.n} productos ({c.pct}%)</span><span>−{clp(c.desc)}</span></div>}
               {c.anu > 0 && <div className="vc-ln dc"><span>Pago anual · 20% de descuento</span><span>−{clp(c.anu * 12)}<small>al año</small></span></div>}
               {!c.pct && conPagado === 1 && <p className="vc-empty">Suma otro producto y obtiene 10% de descuento.</p>}
+              {suc > 1 && <>
+                <div className="vc-ln sub"><span>Por sucursal{sel.anual ? " (equivale al mes)" : ""}</span><span>{clp(c.total)}</span></div>
+                {pctM > 0 && <div className="vc-ln dc"><span>Descuento multisucursal · {suc} sucursales ({pctM}%)</span><span>−{clp(mm)}<small>c/u</small></span></div>}
+                <div className="vc-ln sub"><span>× {suc} sucursales</span><span>{clp(totalMes)}</span></div>
+                {sel.anual && <p className="vc-empty">El descuento multisucursal es para el pago mensual.</p>}
+                {!sel.anual && suc >= 2 && c.mes < minimo && <p className="vc-empty">Para el descuento multisucursal cada sucursal debe pagar al menos {clp(minimo)} al mes.</p>}
+              </>}
             </div>
             <div className="vc-tot">
               <div className="t1">
-                <span className="lb">{sel.anual ? "Equivale al mes" : "Paga al mes"}</span>
-                {antes > 0 && <span className="was"><s>{clp(antes)}</s><b>−{Math.round((c.ahorro / antes) * 100)}%</b></span>}
+                <span className="lb">{sel.anual ? "Equivale al mes" : "Paga al mes"}{suc > 1 ? ` · ${suc} sucursales` : ""}</span>
+                {antes > 0 && <span className="was"><s>{clp(antes)}</s><b>−{Math.round((ahorroTot / antes) * 100)}%</b></span>}
               </div>
-              <div className="t2"><span className="big">{clp(c.total)}</span><span className="neto">neto<br />+ IVA</span></div>
+              <div className="t2"><span className="big">{clp(totalMes)}</span><span className="neto">neto<br />+ IVA</span></div>
               <div className="cv">
                 <span className="cl"><b>{sel.anual ? "Total con IVA · pago anual" : "Total con IVA · al mes"}</b><small>Incluye {clp(ivaMonto)} de IVA (19%){sel.anual && c.yr ? " · con dominio" : ""}</small></span>
                 <span className="cm">{clp(conIva)}</span>
               </div>
-              {c.yr > 0 && !sel.anual && <div className="yr"><span>Dominio .cl · una vez al año, con IVA</span><b>{clp(c.yr * (1 + IVA))}</b></div>}
-              {c.ahorro > 0 && <div className="yr"><span>Ahorro frente a contratar todo por separado</span><b>{clp(c.ahorro)} al mes</b></div>}
+              {c.yr > 0 && !sel.anual && <div className="yr"><span>Dominio .cl · una vez al año, con IVA{suc > 1 ? ` · ${suc} sucursales` : ""}</span><b>{clp(c.yr * suc * (1 + IVA))}</b></div>}
+              {ahorroTot > 0 && <div className="yr"><span>Ahorro frente a contratar todo por separado</span><b>{clp(ahorroTot)} al mes</b></div>}
               <Link href={`/ventas/nuevo${qs ? `?${qs}` : ""}`} className="vc-go" aria-disabled={!count} onClick={(e) => { if (!count) e.preventDefault(); }}>
                 Seguir con este cliente
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
@@ -154,12 +179,6 @@ export default function Calculadora({ inicial }: { inicial: Seleccion }) {
         </aside>
       </div>
 
-      {/* Celular: barra fija con el total; lleva a la cuenta completa (#cuenta). */}
-      <a href="#cuenta" className="vc-mbar">
-        <span className="mi" aria-hidden="true">{IC.cart}<i>{count}</i></span>
-        <span className="mt"><b>{clp(c.total)} <small>/mes + IVA{sel.anual ? " · anual" : ""}</small></b><span>{clp(conIva)} con IVA{sel.anual ? " al año" : ""}</span></span>
-        <span className="go">Ver cuenta</span>
-      </a>
     </div>
   );
 }

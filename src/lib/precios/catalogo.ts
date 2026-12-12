@@ -97,11 +97,18 @@ export function aplicarMulti(t: TramoMulti[] | null | undefined) {
   versionPrecios++;
 }
 
-/** Pagos únicos o por uso (informativos). */
-export const PAGOS_UNICOS: [n: string, v: string][] = [
-  ["Implementación de la app propia", "$29.900 una vez"],
-  ["Instalación de redes", "$1.000 el metro"],
-];
+/** Pagos únicos o por uso (informativos). La implementación de la app sale del pago único de /admin/planes
+ *  (antes estaba escrita fija en $29.900 aunque en /admin/planes no hubiera pago único). */
+export function pagosUnicos(): [n: string, v: string][] {
+  const app = modulo("app");
+  return [
+    ...(app?.unico ? [["Implementación de la app propia", `$${app.unico.toLocaleString("es-CL")} una vez`] as [string, string]] : []),
+    ["Instalación de redes", "$1.000 el metro"],
+  ];
+}
+/** Neto mensual mínimo por sucursal para el descuento multisucursal (editable en /admin/planes; igual que el servidor). */
+let minimoMultiCat = 19900;
+export const minimoMulti = () => minimoMultiCat;
 
 export type Seleccion = { planes: Partial<Record<ProductoId, string | null>>; modulos: string[]; anual: boolean };
 export type Cuenta = {
@@ -234,9 +241,10 @@ export function mismaSeleccion(a: Seleccion, b: Seleccion) {
 type PrecioCfg = { id: string; price: number; modulos?: string[]; name?: string; features?: string[] };
 let versionPrecios = 0;
 export const versionDePrecios = () => versionPrecios;
-export function aplicarPrecios(cfg: { plans?: PrecioCfg[]; addons?: PrecioCfg[]; multisucursal?: TramoMulti[] } | null | undefined) {
+export function aplicarPrecios(cfg: { plans?: PrecioCfg[]; addons?: PrecioCfg[]; multisucursal?: TramoMulti[]; multisucursalMinimo?: number } | null | undefined) {
   if (!cfg) return;
   aplicarMulti(cfg.multisucursal);
+  if (typeof cfg.multisucursalMinimo === "number" && Number.isFinite(cfg.multisucursalMinimo) && cfg.multisucursalMinimo >= 0 && cfg.multisucursalMinimo !== minimoMultiCat) { minimoMultiCat = cfg.multisucursalMinimo; versionPrecios++; }
   const precioDe = (lista: PrecioCfg[] | undefined, id: string) => {
     const x = lista?.find((i) => i.id === id);
     return x && typeof x.price === "number" && Number.isFinite(x.price) && x.price >= 0 ? Math.round(x.price) : null;

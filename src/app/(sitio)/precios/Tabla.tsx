@@ -5,7 +5,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { clp } from "@/components/sitio/datos";
 import { usePrecios } from "@/lib/precios/usePrecios";
-import { detalleModulo, DCTO_ANUAL, MODULOS_CAT, PAGOS_UNICOS, PRODUCTOS_CAT, modulo, producto, type Producto } from "@/lib/precios/catalogo";
+import { detalleModulo, DCTO_ANUAL, MODULOS_CAT, pagosUnicos, PRODUCTOS_CAT, modulo, producto, type Producto } from "@/lib/precios/catalogo";
 
 const TABS = [
   ["punto-de-venta", "Punto de venta"],
@@ -63,7 +63,7 @@ function Modulos({ anual }: { anual: boolean }) {
           );
         })}
       </div>
-      <div className="pr-once"><span>Pagos únicos o por uso</span>{PAGOS_UNICOS.map(([n, v]) => <span key={n}><b>{n}</b> {v}</span>)}</div>
+      <div className="pr-once"><span>Pagos únicos o por uso</span>{pagosUnicos().map(([n, v]) => <span key={n}><b>{n}</b> {v}</span>)}</div>
     </>
   );
 }

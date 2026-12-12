@@ -30,7 +30,7 @@ export async function POST(req: NextRequest) {
   const panelId = req.cookies.get("panel_id")?.value;
   if (!panelId) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
 
-  let body: { restaurantId?: string; seleccion?: unknown; modo?: string };
+  let body: { restaurantId?: string; seleccion?: unknown; modo?: string; cotizar?: boolean };
   try { body = await req.json(); } catch { return NextResponse.json({ error: "Body inválido" }, { status: 400 }); }
   const restaurantId = body.restaurantId;
   if (!restaurantId) return NextResponse.json({ error: "Faltan parámetros" }, { status: 400 });
@@ -90,6 +90,10 @@ export async function POST(req: NextRequest) {
   let tipo: "anual" | "mes" | "prorrateo";
   let multi = { pct: 0, n: 1 };
   let chargeNet: number;
+  let quedanDias: number | null = null;
+  // «cotizar» (dueño, dic 2026: el modal de la app sumaba distinto): devuelve lo que se cobraría, sin cobrar ni guardar.
+  // Así lo que se ve antes de pagar es exactamente lo que cobra este mismo cálculo.
+  const cotizar = (b: Record<string, unknown>) => NextResponse.json({ ok: true, cotizacion: true, mensualNet: nuevoNet, actualNet, unicos: unicos.items, lineas: cuenta.lineas.map((l) => ({ n: l.n, p: l.p })), mods: cuenta.mods.map((m) => ({ n: m.n, p: m.p })), combo: cuenta.desc, promo: promoMonto, bono: cuenta.bono, ...b });
   if (sel.anual) {
     tipo = "anual"; chargeNet = cuenta.total * 12 + dominioCobro; // pagos únicos (el dominio va gratis)
   } else if (body.modo === "pagar") {
@@ -100,6 +104,7 @@ export async function POST(req: NextRequest) {
   } else {
     // Primera vez: 7 días gratis si nunca usó la prueba (igual que el flujo de siempre).
     if (actualNet === 0 && !r.trialReminderSentAt && r.subscriptionStatus !== "ACTIVE") {
+      if (body.cotizar) return cotizar({ action: "trial", chargeNet: 0, chargeGross: 0 });
       await guardar();
       const trialEnd = new Date(now.getTime() + 7 * DIA);
       await prisma.restaurant.update({ where: { id: restaurantId }, data: { subscriptionStatus: "TRIALING", trialEndsAt: trialEnd, currentPeriodEnd: trialEnd, trialReminderSentAt: now } });
@@ -107,9 +112,10 @@ export async function POST(req: NextRequest) {
     }
     const dif = nuevoNet - actualNet;
     // Bajar de plan sin pagar solo si el período sigue vigente; vencido, se paga el mes del plan nuevo.
-    if (dif <= 0 && !dominioCobro && vigente) { await guardar(); return NextResponse.json({ ok: true, action: "saved" }); }
+    if (dif <= 0 && !dominioCobro && vigente) { if (body.cotizar) return cotizar({ action: "saved", chargeNet: 0, chargeGross: 0 }); await guardar(); return NextResponse.json({ ok: true, action: "saved" }); }
     if (vigente && actualNet > 0 && r.subscriptionStatus !== "TRIALING") {
       const quedan = Math.max(1, Math.ceil((fin!.getTime() - now.getTime()) / DIA));
+      quedanDias = Math.min(30, quedan);
       tipo = "prorrateo"; chargeNet = Math.round((Math.max(0, dif) * Math.min(30, quedan)) / 30) + dominioCobro;
     } else {
       tipo = "mes"; chargeNet = nuevoNet + dominioCobro;
@@ -117,6 +123,7 @@ export async function POST(req: NextRequest) {
   }
 
   const chargeGross = Math.round(chargeNet * (1 + IVA));
+  if (body.cotizar) return cotizar({ action: chargeGross < 350 ? "saved" : "pay", tipo, chargeNet: chargeGross < 350 ? 0 : chargeNet, chargeGross: chargeGross < 350 ? 0 : chargeGross, quedan: quedanDias, multiPct: multi.pct, dif: nuevoNet - actualNet });
   if (chargeGross < 350) { await guardar(); return NextResponse.json({ ok: true, action: "saved" }); }
 
   const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://quierocomer.com";

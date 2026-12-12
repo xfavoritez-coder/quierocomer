@@ -6,7 +6,7 @@ import { useState } from "react";
 import { Lock, Monitor, ShoppingBag, QrCode, Gift, ShoppingCart, ArrowRight, Check, Sparkles, Tag } from "lucide-react";
 import { useQuery, type Elegir } from "@/components/v2/modulos/Vitrina";
 import Conoce, { precioModulo, tieneConoce } from "./Conoce";
-import { cobrosAlContratar, detalleModulo, MODULOS_CAT, PAGOS_UNICOS, PRODUCTOS_CAT, calcular, modulo, type ProductoId, type Promo, type Seleccion } from "@/lib/precios/catalogo";
+import { cobrosAlContratar, detalleModulo, MODULOS_CAT, pagosUnicos, PRODUCTOS_CAT, calcular, modulo, type ProductoId, type Promo, type Seleccion } from "@/lib/precios/catalogo";
 
 const $ = (n: number) => "$" + Math.round(n).toLocaleString("es-CL");
 const IVA = 0.19;
@@ -155,7 +155,7 @@ export default function VitrinaPlan({ sel, setSel, actual, pronto, dirty, ajuste
             })}
           </div>
           {conoce && tieneConoce(conoce) && <Conoce id={conoce} onClose={cerrarConoce} elegir={elegirDe(conoce)} />}
-          <div className="vp-once"><span>Pagos únicos o por uso:</span>{PAGOS_UNICOS.filter(([n]) => !/implementación/i.test(n)).map(([n, v]) => <span key={n}><b>{n}</b> {v}</span>)}</div>
+          <div className="vp-once"><span>Pagos únicos o por uso:</span>{pagosUnicos().filter(([n]) => !/implementación/i.test(n)).map(([n, v]) => <span key={n}><b>{n}</b> {v}</span>)}</div>
         </section>
       </div>
 

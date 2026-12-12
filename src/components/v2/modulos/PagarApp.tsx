@@ -9,15 +9,23 @@
 import { useEffect, useMemo, useState } from "react";
 import { Check, CreditCard, Lock, Palette, Rocket, Smartphone, X } from "lucide-react";
 import { fmt } from "@/components/v2/ui";
-import { calcular, cobrosAlContratar, modulo, seleccionDe, type Promo, type Seleccion } from "@/lib/precios/catalogo";
-import { calcularHoy } from "@/components/v2/suscripcion/VitrinaPlan";
+import { aplicarPrecios, calcular, modulo, seleccionDe, type Promo, type Seleccion } from "@/lib/precios/catalogo";
 import type { SubData } from "./catalogo";
 
 const IVA = 0.19;
 const ANTIGUO: Record<string, string> = { "pos-inicial": "basico", "pos-evolucion": "avanzado", "pos-expande": "premium", "apps-delivery": "apps" };
 export const MARCA_PAGO_APP = "qc_pago_app";
 
+/** Lo que cobraría /api/billing/plan/pagar (modo «cotizar»): el modal muestra exactamente eso, línea por línea. */
+type Cotizacion = {
+  action: "pay" | "trial" | "saved"; tipo?: "anual" | "mes" | "prorrateo"; chargeNet: number; chargeGross: number; mensualNet: number;
+  actualNet: number; quedan?: number | null; multiPct?: number; dif?: number; unicos: { id: string; n?: string; monto: number }[];
+  lineas: { n: string; p: number }[]; mods: { n: string; p: number }[]; combo: number; promo: number; bono: number;
+};
+
 export default function PagarApp({ rid, sub, onClose, onPedida }: { rid: string; sub: SubData; onClose: () => void; onPedida: () => void }) {
+  // Precios de /admin/planes (sin esto quedaban los del código: $29.900 de implementación aunque no estuviera configurada).
+  try { aplicarPrecios(sub.catalog as never); } catch { /* precios base */ }
   const promo = ((sub as unknown as { promo?: Promo | null }).promo) || null;
   const r = sub.restaurant as SubData["restaurant"] & { billingCustomPrice?: number | null };
   const actual: Seleccion = useMemo(() => seleccionDe(sub.subscriptions.filter((x) => !["CANCELED", "canceled"].includes(x.status)).map((x) => ({ itemId: ANTIGUO[x.itemId] || x.itemId }))), [sub]);
@@ -25,17 +33,43 @@ export default function PagarApp({ rid, sub, onClose, onPedida }: { rid: string;
   const sel: Seleccion = incluida ? actual : { ...actual, modulos: [...actual.modulos, "app"] };
   const c = calcular(sel, promo);
   const app = modulo("app");
-  const impl = cobrosAlContratar(sel, c.incluidos, (id) => actual.modulos.includes(id)).items.find((i) => i.id === "app")?.monto || 0;
   const fin = r.currentPeriodEnd ? new Date(r.currentPeriodEnd) : null;
   const vigente = r.subscriptionStatus === "ACTIVE" && !!fin && fin.getTime() > Date.now();
   const alDia = r.billingExempt || vigente;
   const quedan = fin ? Math.max(1, Math.ceil((fin.getTime() - Date.now()) / 864e5)) : null;
-  const hoy = calcularHoy(sel, actual, { actualNet: sub.billing.totalNet, quedan, activo: vigente, dirty: !incluida, promo });
+  void quedan; void c;
   const gratis = incluida && alDia; // ya la tiene en su plan y está al día: no paga nada
   const especial = r.billingExempt || r.billingCustomPrice != null;
-  const neto = Math.round(hoy.monto / (1 + IVA));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  // El monto lo calcula el servidor con la misma cuenta con que cobra (antes el modal sumaba por su lado y no cuadraba).
+  const [cot, setCot] = useState<Cotizacion | null>(null);
+  const [cotErr, setCotErr] = useState(false);
+  useEffect(() => {
+    if (gratis || especial) return;
+    let vivo = true;
+    fetch("/api/billing/plan/pagar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: rid, seleccion: sel, modo: incluida ? "pagar" : "cambio", cotizar: true }) })
+      .then(async (res) => { const d = await res.json().catch(() => null); if (!vivo) return; if (res.ok && d?.cotizacion) setCot(d); else { setCotErr(true); if (d?.error) setErr(d.error); } })
+      .catch(() => { if (vivo) setCotErr(true); });
+    return () => { vivo = false; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rid, gratis, especial, incluida]);
+  const impl = cot ? cot.unicos.filter((u) => u.id === "app").reduce((a, u) => a + u.monto, 0) : 0;
+  const otrosUnicos = cot ? cot.unicos.filter((u) => u.id !== "app").reduce((a, u) => a + u.monto, 0) : 0;
+  const mensualHoy = cot ? Math.max(0, cot.chargeNet - impl - otrosUnicos) : 0;
+  const total = cot?.chargeGross || 0;
+  const neto = cot?.chargeNet || 0;
+  // Qué cubre la mensualidad de hoy: todo lo que queda en su plan, con la app.
+  const cubre = cot ? [...cot.lineas.filter((l) => l.p > 0).map((l) => l.n), ...cot.mods.map((m) => m.n.replace(/ \(iPhone y Android\)/, ""))].join(" + ") : "";
+  const desglose: [string, string, number][] = !cot ? [] : [
+    ...(mensualHoy > 0 ? [[
+      cot.tipo === "prorrateo" ? `La app por los ${cot.quedan} días que quedan de tu mes` : "Tu mensualidad desde hoy",
+      cot.tipo === "prorrateo" ? `Diferencia de ${fmt(Math.max(0, cot.dif || 0))}/mes, proporcional` : `${cubre}${cot.multiPct ? ` · −${cot.multiPct}% multisucursal` : ""}`,
+      mensualHoy,
+    ] as [string, string, number]] : []),
+    ...(impl > 0 ? [["Implementación de la app", "Pago único", impl] as [string, string, number]] : []),
+    ...(otrosUnicos > 0 ? [["Otros pagos únicos", "Al contratar", otrosUnicos] as [string, string, number]] : []),
+  ];
 
   useEffect(() => {
     const h = (e: KeyboardEvent) => { if (e.key === "Escape" && !busy) onClose(); };
@@ -66,7 +100,7 @@ export default function PagarApp({ rid, sub, onClose, onPedida }: { rid: string;
   const lineas: [string, React.ReactNode, string?][] = [];
   if (!incluida) {
     lineas.push(["App propia con tu marca", <>{fmt(app?.p || 0)} <small>/mes</small></>, "iPhone y Android, en App Store y Google Play"]);
-    if (impl) lineas.push(["Implementación", <>{fmt(impl)} <small>una vez</small></>, "La armamos contigo, con tu logo y tus colores"]);
+    if (app?.unico) lineas.push(["Implementación", <>{fmt(app.unico)} <small>una vez</small></>, "La armamos contigo, con tu logo y tus colores"]);
   } else {
     lineas.push(["App propia con tu marca", <span className="pa-inc">Incluida en tu plan</span>, "iPhone y Android, en App Store y Google Play"]);
     if (app?.unico) lineas.push(["Implementación", <><s>{fmt(app.unico)}</s> <span className="pa-inc">Gratis</span></>, "Viene con tu plan"]);
@@ -93,12 +127,20 @@ export default function PagarApp({ rid, sub, onClose, onPedida }: { rid: string;
           {especial && !gratis ? <p className="pa-n">Tu cuenta tiene un precio acordado con QuieroComer. Escríbenos y la dejamos lista.</p> : gratis ? (
             <div className="pa-tot pa-free"><span><b>Hoy no pagas nada</b><small>Tu plan ya trae la app. Solo confírmanos y empezamos.</small></span><strong>$0</strong></div>
           ) : (
+            !cot ? (
+              <div className="pa-tot">{cotErr ? <small>No pudimos calcular el total. Cierra y vuelve a intentar.</small> : <div className="pa-sk" />}</div>
+            ) : cot.action === "trial" ? (
+              <div className="pa-tot pa-free"><span><b>Empiezas con 7 días gratis</b><small>Después se cobra tu mensualidad.</small></span><strong>$0</strong></div>
+            ) : (
             <div className="pa-tot">
-              <div className="pa-tl"><span>Neto</span><span>{fmt(neto)}</span></div>
-              <div className="pa-tl"><span>IVA (19%)</span><span>{fmt(hoy.monto - neto)}</span></div>
-              <div className="pa-tt"><span>Total a pagar hoy</span><strong>{fmt(hoy.monto)}</strong></div>
+              <p className="pa-h">Lo que pagas hoy</p>
+              {desglose.map(([a, s2, v]) => <div key={a} className="pa-tl pa-d"><span><b>{a}</b>{s2 && <small>{s2}</small>}</span><span>{fmt(v)}</span></div>)}
+              <div className="pa-tl pa-sep"><span>Neto</span><span>{fmt(neto)}</span></div>
+              <div className="pa-tl"><span>IVA (19%)</span><span>{fmt(total - neto)}</span></div>
+              <div className="pa-tt"><span>Total a pagar hoy</span><strong>{fmt(total)}</strong></div>
               {incluida && <small>Tu plan venció: pagas el mes de tu plan (la app viene incluida).</small>}
             </div>
+            )
           )}
 
           <ol className="pa-steps">
@@ -109,8 +151,8 @@ export default function PagarApp({ rid, sub, onClose, onPedida }: { rid: string;
 
           {err && <p className="pa-err">{err}</p>}
           {!(especial && !gratis) && (
-            <button type="button" className="pa-go" disabled={busy} onClick={gratis ? pedir : pagar}>
-              {gratis ? (busy ? "Enviando…" : "Quiero mi app") : busy ? "Te llevamos a pagar…" : <><Lock />Pagar {fmt(hoy.monto)}</>}
+            <button type="button" className="pa-go" disabled={busy || (!gratis && !cot)} onClick={gratis ? pedir : pagar}>
+              {gratis ? (busy ? "Enviando…" : "Quiero mi app") : busy ? "Te llevamos a pagar…" : !cot ? "Calculando…" : cot.action === "pay" ? <><Lock />Pagar {fmt(total)}</> : cot.action === "trial" ? "Empezar 7 días gratis" : "Confirmar"}
             </button>
           )}
           {!gratis && !especial && <p className="pa-f"><Lock />Pago con Webpay · tus datos de tarjeta nunca pasan por QuieroComer</p>}
@@ -141,6 +183,10 @@ const CSS = `
 .pa-inc{display:inline-block;font-size:12px;font-weight:700;color:#15803D;background:#ECFDF3;border-radius:999px;padding:3px 9px}
 .pa-tot{margin:12px 0 0;padding:14px 16px;border-radius:16px;background:#FAF8F4;box-shadow:inset 0 0 0 1px #F0ECE3}
 .pa-tl{display:flex;justify-content:space-between;font-size:13.5px;color:#78716C;padding:2px 0}
+.pa-h{margin:0 0 6px;font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#A8A29E}
+.pa-d{align-items:flex-start;gap:12px;padding:5px 0}.pa-d b{display:block;font-size:13.5px;font-weight:700;color:#44403C}.pa-d small{display:block;font-size:12px;color:#A8A29E;margin-top:1px;line-height:1.4}.pa-d>span:last-child{white-space:nowrap;font-weight:700;color:#44403C}
+.pa-sep{margin-top:6px;padding-top:8px;border-top:1px dashed #E7E1D6}
+.pa-sk{height:118px;border-radius:12px;background:linear-gradient(90deg,#F3EFE7 25%,#FBF9F5 50%,#F3EFE7 75%);background-size:200% 100%;animation:pask 1.2s linear infinite}@keyframes pask{to{background-position:-200% 0}}
 .pa-tt{display:flex;justify-content:space-between;align-items:baseline;margin-top:8px;padding-top:10px;border-top:1px solid #ECE7DD}
 .pa-tt span{font-weight:700;color:#292524}.pa-tt strong{font-size:28px;font-weight:800;letter-spacing:-.02em;color:#292524}
 .pa-tot>small{display:block;margin-top:6px;font-size:12.5px;color:#A8A29E;line-height:1.45}

@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useAdminSession } from "@/lib/admin/useAdminSession";
 import { toast } from "sonner";
 import type { PricingConfig, PricePlan, PriceLine, PricingHeadings } from "@/lib/pricing";
-import { INC_CODIGO, MODULOS_CAT, TRAMOS_MULTI } from "@/lib/precios/catalogo";
+import { CONFIG_ID, INC_CODIGO, MODULOS_CAT, TRAMOS_MULTI } from "@/lib/precios/catalogo";
+/** «29.900», «$29.900» o «29900» → 29900 (un campo numérico con punto daba 29,9 o vacío y no se guardaba). */
+const soloPesos = (v: string) => Math.max(0, Math.round(Number(String(v).replace(/[^0-9]/g, "")) || 0));
 
 const F = "var(--font-display)";
 const GOLD = "#F4A623";
@@ -212,7 +214,9 @@ export default function PlanesPage() {
       const m = MODULOS_CAT.find((x) => x.id === id);
       if (!m || escrito(m.n)) continue;
       out.push(m.n);
-      if (m.unico && !p.features.some((f) => /implementaci/i.test(f))) out.push(`Implementación de la app gratis (${fmt(m.unico)})`);
+      // Pago único según lo configurado aquí (no el del código).
+      const un = cfg.addons.find((a) => a.id === (CONFIG_ID[id] || id))?.unico || 0;
+      if (un && !p.features.some((f) => /implementaci/i.test(f))) out.push(`Implementación de la app gratis (${fmt(un)})`);
     }
     return out;
   };
@@ -336,8 +340,8 @@ export default function PlanesPage() {
             onChange={e => setPlan("addons", idx, "name", e.target.value)} placeholder="Nombre" />
           <div style={{ display: "flex", gap: 6, alignItems: "center", marginBottom: 10 }}>
             <span style={{ fontFamily: F, fontWeight: 900, color: GOLD }}>$</span>
-            <input style={{ ...inp, fontFamily: F, fontWeight: 800, color: GOLD }} type="number" min={0} step={100}
-              value={p.price} onChange={e => setPlan("addons", idx, "price", Math.max(0, Math.round(Number(e.target.value) || 0)))} />
+            <input style={{ ...inp, fontFamily: F, fontWeight: 800, color: GOLD }} type="text" inputMode="numeric"
+              value={p.price ? p.price.toLocaleString("es-CL") : ""} placeholder="0" onChange={e => setPlan("addons", idx, "price", soloPesos(e.target.value))} />
             <span style={{ fontFamily: F, fontSize: "0.72rem", color: "var(--adm-text3)" }}>{p.cobro === "anual" ? "/año" : "/mes"}</span>
           </div>
           {/* Cómo se cobra: mensual (suma al cobro de cada mes) o anual (una vez al año, nunca en el mes). */}
@@ -350,8 +354,8 @@ export default function PlanesPage() {
           {/* Etiqueta arriba y campo a lo ancho: en fila, la etiqueta dejaba el campo sin espacio. */}
           <div style={{ display: "flex", flexDirection: "column", gap: 4, marginBottom: 10 }}>
             <span style={{ fontFamily: F, fontSize: "0.72rem", color: "var(--adm-text2)", fontWeight: 600 }}>Pago único al contratar (opcional, $)</span>
-            <input style={{ ...inp, width: "100%", minWidth: 0, boxSizing: "border-box", fontFamily: F, fontWeight: 700, padding: "7px 10px" }} type="number" min={0} step={100} placeholder="0"
-              value={p.unico || ""} onChange={e => setPlan("addons", idx, "unico", Math.max(0, Math.round(Number(e.target.value) || 0)))} />
+            <input style={{ ...inp, width: "100%", minWidth: 0, boxSizing: "border-box", fontFamily: F, fontWeight: 700, padding: "7px 10px" }} type="text" inputMode="numeric" placeholder="Ej: 29.900"
+              value={p.unico ? p.unico.toLocaleString("es-CL") : ""} onChange={e => setPlan("addons", idx, "unico", soloPesos(e.target.value))} />
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 10 }}>
             {p.features.map((f, fi) => (
