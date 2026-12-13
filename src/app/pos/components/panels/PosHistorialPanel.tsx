@@ -252,7 +252,7 @@ function orderTypeKey(o: HistorialOrder): 'delivery' | 'dinein' | 'retiro' {
 }
 const TYPE_OPTIONS = [
   { id: 'delivery', label: 'Delivery' },
-  { id: 'dinein', label: 'Salón' },
+  { id: 'dinein', label: 'Mesa' },
   { id: 'retiro', label: 'Retiro' },
 ]
 
@@ -425,7 +425,7 @@ function HistorialCard({ order, isSelected, onSelect, showBranch, sector }: { or
   const qty = lines.reduce((s, l) => s + l.qty, 0)
   const isDelivery = order.isDelivery || order.saleType === 'delivery'
   const isDineIn = !isDelivery && (order.saleType === 'dine-in' || order.saleType === 'dinein')
-  const typeLabel = isDelivery ? 'Delivery' : isDineIn ? 'Salón' : 'Retiro'
+  const typeLabel = isDelivery ? 'Delivery' : isDineIn ? 'Mesa' : 'Retiro'
   const typeColor = isDelivery ? '#f59e0b' : isDineIn ? '#8b5cf6' : '#64748b'
   // Marca del pedido: con varias sucursales, o si el pedido viene de otra marca (cocina compartida).
   const marca = marcaOrigen(order) || (showBranch ? order._branchName || null : null)

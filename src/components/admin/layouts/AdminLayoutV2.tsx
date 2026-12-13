@@ -174,8 +174,9 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
     { label: "Ver punto de venta", href: `${base}/punto-de-venta` },
     // «Agotar productos» segundo, antes de caja (dueño, dic 2026): se usa a cada rato durante el servicio.
     ...(posVe("carta") ? [{ label: "Agotar productos", href: `${base}/punto-de-venta/agotar` }] : []),
-    ...(posVe("caja") ? [{ label: "Caja y turnos", href: `${base}/caja-y-turnos` }] : []),
+    // Luego Historial de pedidos y después Caja y turnos (dueño, dic 2026).
     ...(posVe("historial") ? [{ label: "Historial de pedidos", href: `${base}/punto-de-venta/historial` }] : []),
+    ...(posVe("caja") ? [{ label: "Caja y turnos", href: `${base}/caja-y-turnos` }] : []),
     ...(posVe("kds") ? [{ label: "Cocina (KDS)", href: `${base}/punto-de-venta/cocina` }] : []),
     // «Tiempos de entrega» salió del menú (ya están en la franja del POS); su dirección sigue funcionando.
     ...(posVe("config") ? [{ label: "Configuración", href: `${base}/punto-de-venta/configuracion` }] : []),
