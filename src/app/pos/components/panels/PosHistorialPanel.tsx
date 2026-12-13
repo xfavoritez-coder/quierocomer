@@ -219,6 +219,7 @@ interface HistorialOrder {
   totalAmount: number
   paidAmount: number
   deliveryFee: number
+  discountAmount?: number | null
   items: unknown
   createdAt: string
   opsReadyForDeliveryAt?: string | null
@@ -257,7 +258,7 @@ const TYPE_OPTIONS = [
 
 // ¿El pedido quedó cobrado? (mismo criterio que la tarjeta).
 function orderPaid(o: HistorialOrder): boolean {
-  return o.paidAmount >= o.totalAmount && o.totalAmount > 0
+  return o.paidAmount >= o.totalAmount && (o.totalAmount > 0 || (o.discountAmount || 0) > 0)
 }
 // Métodos de pago individuales del pedido (un cobro mixto "Webpay + Efectivo"
 // se separa en ambos, para que cada filtro lo encuentre).
@@ -418,7 +419,7 @@ function marcaOrigen(o: HistorialOrder): string | null {
 // ── Order card ────────────────────────────────────────────────────────
 function HistorialCard({ order, isSelected, onSelect, showBranch, sector }: { order: HistorialOrder; isSelected: boolean; onSelect: () => void; showBranch?: boolean; sector?: string | null }) {
   const canceled = order.posStatus === 'canceled'
-  const paid = order.paidAmount >= order.totalAmount && order.totalAmount > 0
+  const paid = order.paidAmount >= order.totalAmount && (order.totalAmount > 0 || (order.discountAmount || 0) > 0)
   const payMethod = paymentSummaryFromRaw(order.rawPayload)
   const lines = itemLines(order.items)
   const qty = lines.reduce((s, l) => s + l.qty, 0)

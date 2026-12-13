@@ -2121,6 +2121,7 @@ function FichaCliente({ client, restaurantId, allBranches, onClose }: {
     id: string; orderReference?: string | null; customerName: string; customerPhone: string
     addressLine: string; saleType: string; isDelivery: boolean
     totalAmount: number; paidAmount: number; deliveryFee: number; tipAmount: number
+    discountAmount?: number | null
     changeAmount: number; items: unknown; createdAt: string; posStatus: string
     vendorName?: string | null; rawPayload?: unknown; branchName?: string | null
     surveySentAt?: string | null; surveyEmailOpenedAt?: string | null
@@ -2405,7 +2406,7 @@ function FichaCliente({ client, restaurantId, allBranches, onClose }: {
                 )}
                 {orders.map(o => {
                   const canceled = o.posStatus === 'canceled'
-                  const paid = o.paidAmount >= o.totalAmount && o.totalAmount > 0
+                  const paid = o.paidAmount >= o.totalAmount && (o.totalAmount > 0 || (o.discountAmount || 0) > 0)
                   const isDelivery = o.isDelivery || o.saleType === 'delivery'
                   const isDineIn = !isDelivery && (o.saleType === 'dine-in' || o.saleType === 'dinein')
                   const qty = itemQty(o.items)

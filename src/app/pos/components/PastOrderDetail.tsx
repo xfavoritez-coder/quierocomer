@@ -208,7 +208,7 @@ export default function PastOrderDetail({
   mobileClose?: boolean
 }) {
   const canceled = order.posStatus === 'canceled'
-  const paid = order.paidAmount >= order.totalAmount && order.totalAmount > 0
+  const paid = order.paidAmount >= order.totalAmount && (order.totalAmount > 0 || (order.discountAmount || 0) > 0)
   const isDelivery = order.isDelivery || order.saleType === 'delivery'
   const isDineIn = !isDelivery && (order.saleType === 'dine-in' || order.saleType === 'dinein')
   const lines = itemLines(order.items)

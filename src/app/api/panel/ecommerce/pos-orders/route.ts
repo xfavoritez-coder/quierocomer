@@ -370,18 +370,24 @@ export async function PATCH(req: NextRequest) {
         })()];
 
     const partsClean = rawParts.filter((p) => p.amount > 0);
-    if (!partsClean.length || partsClean.some((p) => !allowedMethods.has(p.method))) {
+    // Cortesía / 100% de descuento: el neto a cobrar es $0, así que NO se exige un
+    // método de pago. Si vienen partes igual deben usar métodos válidos.
+    const isFree = netTotal <= 0;
+    if (partsClean.some((p) => !allowedMethods.has(p.method))) {
+      return NextResponse.json({ error: "Método inválido" }, { status: 400 });
+    }
+    if (!isFree && !partsClean.length) {
       return NextResponse.json({ error: "Método inválido" }, { status: 400 });
     }
     const applied = partsClean.reduce((s, p) => s + p.amount, 0);
-    if (applied < netTotal) {
+    if (!isFree && applied < netTotal) {
       return NextResponse.json({ error: "El pago no cubre el total" }, { status: 400 });
     }
     // Vuelto = total efectivo recibido por sobre lo aplicado (en las partes de efectivo).
     const change = partsClean.reduce((s, p) => s + (p.method === "efectivo" ? Math.max(0, p.received - p.amount) : 0), 0);
     const parts = partsClean.map((p) => ({ method: p.method, amount: p.amount, received: p.received, change: p.method === "efectivo" ? Math.max(0, p.received - p.amount) : 0 }));
     // Método "resumen": el único método si hay 1 parte, "mixto" si hay varias.
-    const method = parts.length === 1 ? parts[0].method : "mixto";
+    const method = parts.length === 0 ? "descuento" : parts.length === 1 ? parts[0].method : "mixto";
     const received = parts.reduce((s, p) => s + (p.method === "efectivo" ? p.received : 0), 0);
 
     const prevRaw = (order.rawPayload && typeof order.rawPayload === "object" && !Array.isArray(order.rawPayload))

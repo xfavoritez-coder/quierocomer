@@ -107,7 +107,7 @@ export async function GET(req: NextRequest) {
     addressLine: true, saleType: true, isDelivery: true, opsStage: true,
     opsReadyForDeliveryAt: true, opsDispatchedAt: true, opsDeliveredAt: true,
     totalAmount: true, paidAmount: true, tipAmount: true, changeAmount: true,
-    deliveryFee: true, items: true, createdAt: true, posStatus: true,
+    deliveryFee: true, discountAmount: true, items: true, createdAt: true, posStatus: true,
     vendorName: true, tableLabel: true, rawPayload: true,
   };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
