@@ -245,7 +245,6 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
       // Orden (dueño, dic 2026): Resumen, Bodega, Recetas, Por comprar (+ Familias), Compras, Proveedores; el resto después, como estaba.
       g("inventario", "Inventario", Package, ordenInventario([...items(by["bodega"])].flatMap((i) => i.href === `${base}/bodega` ? [{ label: "Resumen", href: `${base}/bodega/resumen` }, i, { label: "Recetas", href: `${base}/bodega/recetas` }] : i.href === `${base}/bodega/por-comprar` ? [i, { label: "Familias", href: `${base}/bodega/familias` }] : i.href === `${base}/bodega/conteo` ? [i, { label: "Mermas", href: `${base}/bodega/mermas` }] : [i]), base)),
       g("finanzas", "Finanzas", TrendingUp, items(by["administracion"])),
-      g("masmod", "Más módulos", Plus, masModulos ? [{ label: "Más módulos", href: `${base}/mas-modulos` }] : []),
     ]) },
     { sec: "Superadmin", groups: clean([
       g("super", "Superadmin", Shield, [...items(by["super-ecommerce"]), ...items(by["super-carta-qr"])]),

@@ -41,7 +41,6 @@ const PASOS: Paso[] = [
   { sel: `.v2-side [data-tour="clientes"]${ACTIVO}`, menu: true, t: "Clientes", d: <>Una ficha por cliente con todo lo que hace en tu local y tus canales. Ves quién vuelve y a quién recuperar.</> },
   // Dentro del punto de venta (/panel/punto-de-venta): solo si el local lo tiene activo.
   { sel: '[data-tour="pos-pestanas"]', pos: true, t: "Punto de venta", d: <>Todos tus pedidos en un solo tablero: retiro, delivery, tienda online, WhatsApp y apps.</> },
-  { sel: `.v2-side [data-tour="masmod"]${ACTIVO}`, menu: true, t: "Más módulos", d: <>¿Quieres sumar algo nuevo, como Tienda online, Loyalty o Inventario? Lo activas aquí cuando quieras, y también desde los que dicen <b>Activar</b> en el menú.</> },
 ];
 
 const visible = (el: Element | null): el is HTMLElement => !!el && (el as HTMLElement).getClientRects().length > 0;
