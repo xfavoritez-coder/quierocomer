@@ -207,19 +207,27 @@ export async function avisosDe(restaurantId: string): Promise<Aviso[]> {
       const persona = (x: (typeof rs)[number]) => (x.customerEmail || x.id).trim().toLowerCase();
       const vistos = new Set<string>();
       const unicos = rs.filter((x) => { const k = persona(x); if (vistos.has(k)) return false; vistos.add(k); return true; });
-      const delMes = unicos.filter((x) => x.convertedAt && ymdChile(x.convertedAt).slice(0, 7) === mes);
-      const pedidosMes = new Set(rs.filter((x) => x.convertedAt && ymdChile(x.convertedAt).slice(0, 7) === mes).map(pedidoDe).filter(Boolean));
-      const totalMes = [...pedidosMes].reduce((a, id) => a + (monto.get(id || "") || 0), 0);
+      // Un pedido por persona: el de su registro más reciente que lo tenga (encuesta o cupón). Antes se sumaban los
+      // pedidos de los dos registros y una persona podía contar dos veces en el total del mes.
+      const pedidoPersona = new Map<string, string>();
+      for (const x of rs) { const k = persona(x), o = pedidoDe(x); if (o && !pedidoPersona.has(k)) pedidoPersona.set(k, o); }
+      // Acumulado del mes HASTA cada recuperación (dueño, dic 2026: todos los avisos decían el total de hoy).
+      const acumulado = (x: (typeof rs)[number]) => {
+        const at = x.convertedAt!.getTime(), m = ymdChile(x.convertedAt!).slice(0, 7);
+        const hasta = unicos.filter((y) => y.convertedAt && y.convertedAt.getTime() <= at && ymdChile(y.convertedAt).slice(0, 7) === m);
+        return { n: hasta.length, total: hasta.reduce((t, y) => t + (monto.get(pedidoPersona.get(persona(y)) || "") || 0), 0), esteMes: m === mes };
+      };
       for (const x of unicos) {
         if (!x.convertedAt || x.convertedAt < desde) continue;
         // Los de la lista importada (CSV, sin pedidos en QuieroComer) traen 120 días de relleno: no son días reales.
         const ctx = (x.contextJson as { daysSince?: number; orders?: number } | null) || null;
         const importado = ctx?.orders === 0;
         const dias = importado ? null : Number(ctx?.daysSince) || null;
-        const pago = monto.get(pedidoDe(x) || "");
+        const pago = monto.get(pedidoPersona.get(persona(x)) || "");
+        const ac = acumulado(x);
         add({ id: `rec-${x.id}`, nivel: "info", icono: "💚", at: x.convertedAt,
           titulo: `Recuperaste a ${x.customerName?.split(" ").slice(0, 2).join(" ") || "un cliente"}`,
-          cuerpo: `${importado ? "Era de tu lista importada y compró" : `Volvió${dias ? ` después de ${dias} días sin pedir` : ""}`}${x.couponCode ? ` con el cupón ${x.couponCode}` : ""}${pago ? ` y pagó ${fmt(pago)}` : ""}. Este mes llevas ${uno(delMes.length, "cliente recuperado", "clientes recuperados")}${totalMes ? ` · ${fmt(totalMes)}` : ""}.`,
+          cuerpo: `${importado ? "Era de tu lista importada y compró" : `Volvió${dias ? ` después de ${dias} días sin pedir` : ""}`}${x.couponCode ? ` con el cupón ${x.couponCode}` : ""}${pago ? ` y pagó ${fmt(pago)}` : ""}. ${ac.esteMes ? "Este mes llevas" : "Ese mes llevabas"} ${uno(ac.n, "cliente recuperado", "clientes recuperados")}${ac.total ? ` · ${fmt(ac.total)}` : ""}.`,
           href: "/panel/campanas/recuperacion", cta: "Ver clientes" });
       }
     }),
