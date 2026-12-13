@@ -29,7 +29,8 @@ export async function registerCouponUse(order: {
     if (order.couponCode.toUpperCase().startsWith("VUELVE-")) {
       await prisma.recoveryEnrollment.updateMany({
         where: { couponCode: order.couponCode.toUpperCase(), automation: "recovery_incentive", convertedAt: null },
-        data: { status: "converted", convertedAt: new Date() },
+        // Con el pedido: así el aviso y la pantalla saben cuánto pagó.
+        data: { status: "converted", convertedAt: new Date(), convertedOrderId: order.id },
       });
     }
   } catch {

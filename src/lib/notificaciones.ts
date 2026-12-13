@@ -186,12 +186,21 @@ export async function avisosDe(restaurantId: string): Promise<Aviso[]> {
     // ── Clientes recuperados (volvieron con el cupón de recuperación).
     safe(prisma.recoveryEnrollment.findMany({ where: { restaurantId, automation: { in: ["abandonment_survey", "recovery_incentive"] }, status: { not: "failed" }, convertedAt: { gte: new Date(ahora.getTime() - 35 * D) } }, select: { id: true, customerName: true, customerEmail: true, convertedAt: true, convertedOrderId: true, couponCode: true, contextJson: true }, orderBy: { convertedAt: "desc" }, take: 200 }), []).then(async (rs) => {
       if (!rs.length) return;
-      const ids = rs.map((x) => x.convertedOrderId).filter((x): x is string => !!x);
+      // Pedido con que volvió (igual que la pantalla Recuperación): el uso del cupón VUELVE-* manda; si no, el que
+      // atribuyó el cron. Antes solo se miraba convertedOrderId, que el canje del cupón no guardaba: por eso algunos
+      // avisos no decían cuánto pagó ni el total del mes (dueño, dic 2026).
+      const cods = [...new Set(rs.map((x) => x.couponCode?.toUpperCase()).filter((x): x is string => !!x))];
+      const usos = cods.length ? await safe(prisma.ecommerceCouponUse.findMany({ where: { couponCode: { in: cods } }, select: { couponCode: true, orderId: true }, orderBy: { createdAt: "asc" } }), []) : [];
+      const usoPor = new Map<string, string>();
+      for (const u of usos) if (u.orderId && !usoPor.has(u.couponCode.toUpperCase())) usoPor.set(u.couponCode.toUpperCase(), u.orderId);
+      const pedidoDe = (x: (typeof rs)[number]) => (x.couponCode ? usoPor.get(x.couponCode.toUpperCase()) : null) || x.convertedOrderId?.replace(/^oo-/, "") || null;
+      const ids = [...new Set(rs.map(pedidoDe).filter((x): x is string => !!x))];
       const [ords, pos] = ids.length ? await Promise.all([
-        safe(prisma.onlineOrder.findMany({ where: { id: { in: ids } }, select: { id: true, total: true } }), []),
-        safe(prisma.posOrder.findMany({ where: { id: { in: ids } }, select: { id: true, totalAmount: true, tipAmount: true, paidAmount: true, rawPayload: true } }), []),
+        safe(prisma.onlineOrder.findMany({ where: { id: { in: ids } }, select: { id: true, total: true, deliveryFee: true } }), []),
+        safe(prisma.posOrder.findMany({ where: { id: { in: ids } }, select: { id: true, totalAmount: true, deliveryFee: true, tipAmount: true, paidAmount: true, rawPayload: true } }), []),
       ]) : [[], []];
-      const monto = new Map([...ords.map((o) => [o.id, o.total || 0] as const), ...pos.map((o) => [o.id, Math.max(0, (o.totalAmount || 0) - propinaRestable(o))] as const)]);
+      // Mismo monto que la pantalla Recuperación: sin despacho ni propina.
+      const monto = new Map([...ords.map((o) => [o.id, Math.max(0, (o.total || 0) - (o.deliveryFee || 0))] as const), ...pos.map((o) => [o.id, Math.max(0, (o.totalAmount || 0) - (o.deliveryFee || 0) - propinaRestable(o))] as const)]);
       const mes = ymdChile(ahora).slice(0, 7);
       // Una persona = un cliente recuperado (dueño, dic 2026: Hand Roll decía 15 y eran menos). Si volvió con la encuesta
       // y además con el cupón, hay dos registros: se cuenta y se avisa una sola vez, con el más reciente.
@@ -199,7 +208,7 @@ export async function avisosDe(restaurantId: string): Promise<Aviso[]> {
       const vistos = new Set<string>();
       const unicos = rs.filter((x) => { const k = persona(x); if (vistos.has(k)) return false; vistos.add(k); return true; });
       const delMes = unicos.filter((x) => x.convertedAt && ymdChile(x.convertedAt).slice(0, 7) === mes);
-      const pedidosMes = new Set(rs.filter((x) => x.convertedAt && ymdChile(x.convertedAt).slice(0, 7) === mes).map((x) => x.convertedOrderId).filter(Boolean));
+      const pedidosMes = new Set(rs.filter((x) => x.convertedAt && ymdChile(x.convertedAt).slice(0, 7) === mes).map(pedidoDe).filter(Boolean));
       const totalMes = [...pedidosMes].reduce((a, id) => a + (monto.get(id || "") || 0), 0);
       for (const x of unicos) {
         if (!x.convertedAt || x.convertedAt < desde) continue;
@@ -207,7 +216,7 @@ export async function avisosDe(restaurantId: string): Promise<Aviso[]> {
         const ctx = (x.contextJson as { daysSince?: number; orders?: number } | null) || null;
         const importado = ctx?.orders === 0;
         const dias = importado ? null : Number(ctx?.daysSince) || null;
-        const pago = monto.get(x.convertedOrderId || "");
+        const pago = monto.get(pedidoDe(x) || "");
         add({ id: `rec-${x.id}`, nivel: "info", icono: "💚", at: x.convertedAt,
           titulo: `Recuperaste a ${x.customerName?.split(" ").slice(0, 2).join(" ") || "un cliente"}`,
           cuerpo: `${importado ? "Era de tu lista importada y compró" : `Volvió${dias ? ` después de ${dias} días sin pedir` : ""}`}${x.couponCode ? ` con el cupón ${x.couponCode}` : ""}${pago ? ` y pagó ${fmt(pago)}` : ""}. Este mes llevas ${uno(delMes.length, "cliente recuperado", "clientes recuperados")}${totalMes ? ` · ${fmt(totalMes)}` : ""}.`,
