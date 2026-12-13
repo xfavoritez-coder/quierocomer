@@ -72,6 +72,7 @@ interface CustomerOrder {
   tipAmount: number
   changeAmount: number
   deliveryFee: number
+  discountAmount?: number | null
   items: unknown
   createdAt: string
   posStatus: string
@@ -129,7 +130,7 @@ function OrderTimeline({ order }: { order: CustomerOrder }) {
 // ── Detalle de un pedido anterior ─────────────────────────────────────
 function OrderDetail({ order, restaurantId, onBack }: { order: CustomerOrder; restaurantId: string; onBack: () => void }) {
   const canceled = order.posStatus === 'canceled'
-  const paid = order.paidAmount >= order.totalAmount && order.totalAmount > 0
+  const paid = order.paidAmount >= order.totalAmount && (order.totalAmount > 0 || (order.discountAmount || 0) > 0)
   const isDelivery = order.isDelivery || order.saleType === 'delivery'
   const isDineIn = !isDelivery && (order.saleType === 'dine-in' || order.saleType === 'dinein')
   const lines = itemLines(order.items)
@@ -337,7 +338,7 @@ export function CustomerOrdersContent({
         )}
         {orders.map(o => {
           const canceled = o.posStatus === 'canceled'
-          const paid = o.paidAmount >= o.totalAmount && o.totalAmount > 0
+          const paid = o.paidAmount >= o.totalAmount && (o.totalAmount > 0 || (o.discountAmount || 0) > 0)
           const isDelivery = o.isDelivery || o.saleType === 'delivery'
           const isDineIn = !isDelivery && (o.saleType === 'dine-in' || o.saleType === 'dinein')
           const lines = itemLines(o.items)

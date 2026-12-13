@@ -172,7 +172,10 @@ function prevAction(stage: string): { label: string; stage: string } | null {
   return null
 }
 
-const isPaid = (o: PosOrderLite) => o.totalAmount > 0 && o.paidAmount >= o.totalAmount
+// Pagado si lo abonado cubre el total. El guard evita tratar una mesa vacía
+// (total 0, sin descuento) como pagada; un pedido con cortesía / 100% de descuento
+// tiene total 0 pero discountAmount > 0, así que cuenta como pagado.
+const isPaid = (o: PosOrderLite) => o.paidAmount >= o.totalAmount && (o.totalAmount > 0 || (o.discountAmount || 0) > 0)
 
 // Extrae los nombres de las opciones/modificadores elegidos de un ítem, soportando
 // las dos formas en que se guardan (array de strings del espejo, o de objetos
@@ -3242,7 +3245,9 @@ export function CobroModal({ order, restaurantId, type, delifastEnabled, onClose
   // Se puede cobrar si las partes ya agregadas + la pendiente cubren el total.
   // Además se exige que el MONTO del método en curso esté ingresado (salvo que
   // las partes ya cubran todo y no quede nada por cobrar en el formulario).
-  const canPay = grandTotal > 0 && partsTotal + pendingApplied >= grandTotal && (remaining <= 0 || curAmountNum > 0)
+  // Se puede cobrar si lo cubierto alcanza el total. Caso cortesía / 100% de
+  // descuento: grandTotal es 0 → no hay nada que cobrar, se permite cerrar en $0.
+  const canPay = grandTotal === 0 || (grandTotal > 0 && partsTotal + pendingApplied >= grandTotal && (remaining <= 0 || curAmountNum > 0))
   // Mostrar "Agregar pago parcial" solo cuando el monto de este método es parcial.
   const canSplit = remaining > 0 && curAmountNum > 0 && curAmountNum < remaining
 
@@ -3258,7 +3263,8 @@ export function CobroModal({ order, restaurantId, type, delifastEnabled, onClose
     const finalParts = remaining > 0 && pendingApplied > 0
       ? [...parts, { method: curMethod, amount: pendingApplied, received: curMethod === 'efectivo' ? pendingReceived : pendingApplied }]
       : parts
-    if (!finalParts.length) return
+    // Cortesía / 100% de descuento: grandTotal 0, se cobra sin partes (el server lo acepta).
+    if (grandTotal > 0 && !finalParts.length) return
     setSending(true)
     try {
       const r = await fetch('/api/panel/ecommerce/pos-orders', {
