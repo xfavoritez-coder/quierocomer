@@ -35,10 +35,9 @@ export async function GET(req: NextRequest) {
     for (const a of av) items.push({ ...a, restaurantId: id, leido: v.has(a.id) });
   });
   // La lista va siempre (es liviana): así la campana se abre al instante con lo que trajo el conteo.
-  // Clientes recuperados de las últimas 48 h van primero (dueño, dic 2026): es la noticia de plata recuperada
-  // que más le importa al dueño (y la que se luce al mostrar la demo), por sobre insumos o encuestas.
-  const prio = (a: Aviso) => (a.id.startsWith("rec-") && Date.now() - new Date(a.at).getTime() < 48 * 3600e3 ? 1 : 0);
-  items.sort((a, b) => prio(b) - prio(a) || String(b.at).localeCompare(String(a.at)));
+  // Siempre en orden cronológico, para todos los locales (dueño, 12 dic 2026). En la demo las de «Recuperaste a …»
+  // salen porque la demo viva genera un cliente recuperado cada día (lib/demoVivo), no porque se pongan arriba.
+  items.sort((a, b) => String(b.at).localeCompare(String(a.at)));
   return NextResponse.json({ porLocal, items: items.slice(0, 60) });
 }
 
