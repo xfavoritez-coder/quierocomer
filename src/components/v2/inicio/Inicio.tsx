@@ -634,7 +634,18 @@ export default function InicioV2() {
       if (!d) return [VACIO, null, null] as const;
       return [(d.actual || VACIO) as Rep, d.comparar as Rep | null, d.total as Rep | null] as const;
     };
-    Promise.all((ids || [rid]).map(uno)).then((rs) => {
+    // «Todas»: una sola llamada con todas las sucursales (antes era una por sucursal y esperaba a la más lenta).
+    const todas = async () => {
+      const params = new URLSearchParams({ ids: ids!.join(","), from, to, cf, ct });
+      if (enCurso) params.set("min", String(mn));
+      const d = await j(`/api/panel/inicio/ventas?${params}`);
+      if (!d?.porId) return Promise.all(ids!.map(uno)); // respaldo: como antes, una por sucursal
+      return ids!.map((id) => {
+        const x = d.porId[id];
+        return x ? [(x.actual || VACIO) as Rep, x.comparar as Rep | null, x.total as Rep | null] as const : [VACIO, null, null] as const;
+      });
+    };
+    (ids ? todas() : Promise.all([rid].map(uno))).then((rs) => {
       if (!vivo) return;
       const antes = rs.map((x) => x[1]).filter((x): x is Rep => !!x);
       const tots = rs.map((x) => x[2]).filter((x): x is Rep => !!x);
