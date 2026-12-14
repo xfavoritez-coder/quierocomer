@@ -5,6 +5,7 @@ import { ensureOwnBodega } from "@/lib/bodega/provision";
 import { aplicarEfecto } from "@/lib/bodega/movimientos";
 import { quienEs } from "@/lib/bodega/quien";
 import { CATEGORIAS, UNIDADES } from "@/lib/bodega/labels";
+import { formatNombreInsumo } from "@/lib/bodega/nombreFormato";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -130,12 +131,14 @@ export async function POST(req: NextRequest) {
   if ("error" in pres) return NextResponse.json({ error: pres.error }, { status: 400 });
 
   const bodegaId = await ensureOwnBodega(restaurantId);
+  const fmtRow = await prisma.bodega.findUnique({ where: { id: bodegaId }, select: { nombreFormato: true } });
+  const nombreFmt = formatNombreInsumo(nombre, fmtRow?.nombreFormato);
   try {
     const insumo = await runInTx(async (tx) => {
       const creado = await tx.insumo.create({
         data: {
           bodegaId,
-          nombre,
+          nombre: nombreFmt,
           categoria: categoria as any,
           unidadBase: unidadBase as any,
           ultimoPrecio: precio,

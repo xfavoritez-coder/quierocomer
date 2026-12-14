@@ -2442,6 +2442,8 @@ model Bodega {
   retiroMotivos        String[]        @default([])
   /// Al crear un insumo, exige los campos no opcionales (nombre, precio, aprovechamiento y familia). 004.
   camposObligatorios   Boolean         @default(false)
+  /// Formato del nombre de los insumos al crear/editar: "free" (texto libre), "upper" (TODO MAYÚSCULAS), "capitalize" (Primera letra en mayúscula). 004.
+  nombreFormato        String          @default("free")
   compras              Compra[]
   familiaConfigs       FamiliaConfig[]
   insumos              Insumo[]

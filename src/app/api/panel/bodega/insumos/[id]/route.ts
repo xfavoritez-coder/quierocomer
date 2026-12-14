@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { teamMemberCanAccess, demoPuede } from "@/lib/ecommerce/panelAuth";
 import { CATEGORIAS, UNIDADES } from "@/lib/bodega/labels";
+import { formatNombreInsumo } from "@/lib/bodega/nombreFormato";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -47,7 +48,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const data: Record<string, any> = {};
   if (typeof body.nombre === "string") {
     if (!body.nombre.trim()) return NextResponse.json({ error: "El nombre es obligatorio" }, { status: 400 });
-    data.nombre = body.nombre.trim();
+    const fmtRow = await prisma.bodega.findUnique({ where: { id: auth.insumo.bodegaId }, select: { nombreFormato: true } });
+    data.nombre = formatNombreInsumo(body.nombre, fmtRow?.nombreFormato);
   }
   if (body.categoria !== undefined) {
     if (!CATEGORIAS.includes(String(body.categoria))) return NextResponse.json({ error: "Categoría inválida" }, { status: 400 });
