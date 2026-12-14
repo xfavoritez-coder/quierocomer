@@ -5,7 +5,7 @@ import CouponDiscountRow from './CouponDiscountRow'
 import DelifastTracking from './DelifastTracking'
 import UberDirectTracking, { isUberDirectCourier } from './UberDirectTracking'
 import PedidosYaTracking from './PedidosYaTracking'
-import CustomerOrdersDrawer from './CustomerOrdersDrawer'
+import { CustomerOrdersContent } from './CustomerOrdersDrawer'
 import { deliveryPlatformLabel } from '@/lib/pos'
 import { printBoletaForOrder, printComanda, type ComandaItem } from '@/lib/pos/bridge'
 import { fmtElapsed } from './OrderClock'
@@ -443,7 +443,7 @@ export default function PastOrderDetail({
   const elapsedMs = frozenElapsedMs(order)
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden', position: 'relative' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden', position: 'relative', ...(showCustomerHistory && order.customerPhone ? { minHeight: 'min(78dvh, 640px)' } : {}) }}>
       {mobileClose && (
         <button
           onClick={onClose}
@@ -458,13 +458,16 @@ export default function PastOrderDetail({
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
         </button>
       )}
+      {/* Historial del cliente dentro del mismo panel (con «Volver»), no un modal encima */}
       {showCustomerHistory && order.customerPhone && (
-        <CustomerOrdersDrawer
-          restaurantId={restaurantId}
-          customerName={order.customerName}
-          customerPhone={order.customerPhone}
-          onClose={() => setShowCustomerHistory(false)}
-        />
+        <div style={{ position: 'absolute', inset: 0, zIndex: 25, background: 'var(--surface)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+          <CustomerOrdersContent
+            restaurantId={restaurantId}
+            customerName={order.customerName}
+            customerPhone={order.customerPhone}
+            onClose={() => setShowCustomerHistory(false)}
+          />
+        </div>
       )}
       {editCustomer && (
         <div className="pos-modal-overlay" onClick={() => setEditCustomer(false)}>

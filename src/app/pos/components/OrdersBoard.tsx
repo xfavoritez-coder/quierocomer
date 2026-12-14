@@ -18,7 +18,7 @@ import UberDirectTracking, { isUberDirectCourier, UberDirectStatusPill } from '.
 import PedidosYaTracking, { PedidosYaStatusPill } from './PedidosYaTracking'
 import { playDelifastWarning } from '../lib/orderSound'
 import { supabase } from '@/lib/supabase'
-import CustomerOrdersDrawer, { CustomerOrdersContent } from './CustomerOrdersDrawer'
+import { CustomerOrdersContent } from './CustomerOrdersDrawer'
 import { fetchCompartido } from '@/lib/pos/fetchCompartido'
 
 type OrderType = 'retiro' | 'delivery' | 'todos'
@@ -1327,26 +1327,27 @@ export function OrderDetailPanel({
     setSavingCustomer(false)
   }
 
+  // Historial del cliente: se muestra DENTRO del mismo panel/hoja (capa que
+  // tapa el detalle, con «Volver»), nunca como un modal encima de otro.
+  // En la hoja de celular (sin inlineHistory) el panel mide lo que mide su
+  // contenido, por eso mientras el historial está abierto se le da un alto
+  // mínimo y position:relative para que la capa lo llene completo.
+  const historyOpen = showCustomerHistory && !!order.customerPhone
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
-      {showCustomerHistory && order.customerPhone && (
-        inlineHistory ? (
-          <div style={{ position: 'absolute', inset: 0, zIndex: 5, background: 'var(--surface)', display: 'flex', flexDirection: 'column', overflow: 'hidden', borderRadius: 20 }}>
-            <CustomerOrdersContent
-              restaurantId={restaurantId}
-              customerName={order.customerName}
-              customerPhone={order.customerPhone}
-              onClose={() => setShowCustomerHistory(false)}
-            />
-          </div>
-        ) : (
-          <CustomerOrdersDrawer
+    <div style={{
+      display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden',
+      ...(!inlineHistory ? { position: 'relative' as const } : {}),
+      ...(!inlineHistory && historyOpen ? { minHeight: 'min(78dvh, 640px)' } : {}),
+    }}>
+      {historyOpen && (
+        <div style={{ position: 'absolute', inset: 0, zIndex: 5, background: 'var(--surface)', display: 'flex', flexDirection: 'column', overflow: 'hidden', borderRadius: inlineHistory ? 20 : 0 }}>
+          <CustomerOrdersContent
             restaurantId={restaurantId}
             customerName={order.customerName}
-            customerPhone={order.customerPhone}
+            customerPhone={order.customerPhone!}
             onClose={() => setShowCustomerHistory(false)}
           />
-        )
+        </div>
       )}
       {editCustomer && (
         <div className="pos-modal-overlay" onClick={() => setEditCustomer(false)}>
