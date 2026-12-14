@@ -15,7 +15,7 @@ export async function notifyNewPosOrder(order: { restaurantId: string; id: strin
       await sendPanelPush({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, {
         title: "🧾 Nuevo pedido (POS)",
         body,
-        url: "/panel/ecommerce/centro-pedidos",
+        url: "/panel/ecommerce/pedidos",
         tag: "pos-order-" + order.id,
       });
     } catch (e: any) {

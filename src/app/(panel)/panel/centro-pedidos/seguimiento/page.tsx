@@ -401,7 +401,7 @@ export default function SeguimientoPage() {
         .rt-rem { font-family: ${FB}; font-size: .7rem; font-weight: 800; }
         .rt-addr { font-family: ${FB}; font-size: .64rem; color: var(--adm-text3); max-width: 112px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       `}</style>
-      <Link href="/panel/centro-pedidos" style={{ display: "inline-flex", alignItems: "center", gap: 6, fontFamily: FB, fontSize: "0.82rem", color: "var(--adm-text3)", textDecoration: "none", marginBottom: 16 }}>
+      <Link href="/panel" style={{ display: "inline-flex", alignItems: "center", gap: 6, fontFamily: FB, fontSize: "0.82rem", color: "var(--adm-text3)", textDecoration: "none", marginBottom: 16 }}>
         <ArrowLeft size={15} /> Centro de pedidos
       </Link>
 

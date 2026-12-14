@@ -6,5 +6,5 @@ import { redirect } from "next/navigation";
  * Esta ruta vieja redirige para no romper enlaces guardados por el staff.
  */
 export default function CentroPedidosMoved() {
-  redirect("/panel/centro-pedidos");
+  redirect("/panel/ecommerce/pedidos");
 }
