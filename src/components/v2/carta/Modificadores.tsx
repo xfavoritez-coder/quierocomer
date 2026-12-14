@@ -270,14 +270,14 @@ function Editor({ m, rid, toteat, cats, prods, onClose, onListo, onAbrir }: { m:
       </div>
 
       <div className="q-sec"><h4>Opciones</h4>
-        <div className={`mo-oh${toteat ? " cod" : ""}`}><span /><span>Nombre</span>{toteat && <span>Código Toteat</span>}<span>Precio extra</span><span>Estado</span><span /></div>
+        <div className="mo-oh cod"><span /><span>Nombre</span><span>Código</span><span>Precio extra</span><span>Estado</span><span /></div>
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDrag}>
           <SortableContext items={g.opts.map((o) => o.key)} strategy={verticalListSortingStrategy}>
             {g.opts.map((o) => <Arrastrable key={o.key} id={o.key}>{(asa) => (
-              <div className={`mo-or${toteat ? " cod" : ""}`}>
+              <div className="mo-or cod">
                 <span className="mc-asa" {...asa} aria-label="Arrastrar para ordenar"><GripVertical /></span>
                 <input className="mo-in" value={o.name} placeholder="Ej: Tofu" onChange={(e) => setO(o.key, { name: e.target.value })} />
-                {toteat && <input className="mo-cod" value={o.toteat || ""} placeholder="—" title="Código del producto en Toteat" aria-label={`Código Toteat de ${o.name || "la opción"}`} onChange={(e) => setO(o.key, { toteat: e.target.value.trim() || null })} />}
+                <input className="mo-cod" value={o.toteat || ""} placeholder="—" title="Código del producto en el POS externo (Toteat)" aria-label={`Código del POS de ${o.name || "la opción"}`} onChange={(e) => setO(o.key, { toteat: e.target.value.trim() || null })} />
                 <span className="mo-pr"><i>+$</i><input inputMode="numeric" value={o.precio ? Number(precioN(o.precio)).toLocaleString("es-CL") : ""} placeholder="0" onChange={(e) => setO(o.key, { precio: e.target.value.replace(/[^\d-]/g, "") })} /></span>
                 <button type="button" aria-pressed={!o.hay} title={o.hay ? "Toca para marcarla agotada" : "Toca para volver a ofrecerla"} className={`mo-est${o.hay ? "" : " ago"}`} onClick={() => setO(o.key, { hay: !o.hay })}><i />{o.hay ? "Disponible" : "Agotada"}</button>
                 <button type="button" className="mo-x" aria-label={`Quitar ${o.name}`} onClick={() => setG({ opts: g.opts.filter((y) => y.key !== o.key) })}><X /></button>
@@ -286,6 +286,7 @@ function Editor({ m, rid, toteat, cats, prods, onClose, onListo, onAbrir }: { m:
         </DndContext>
         <div className="mc-row" style={{ marginTop: 10 }}><Btn onClick={() => setG({ opts: [...g.opts, { key: k(), name: "", precio: "", hay: true, toteat: null }] })}><Plus />Agregar opción</Btn></div>
         <small className="q-hint">Si se acaba una opción, toca «Disponible» para dejarla «Agotada»: no se borra y la vuelves a activar cuando llegue.</small>
+        <small className="q-hint">«Código» es el del producto en tu POS externo (Toteat). Así el pedido llega con el detalle de cada opción. Déjalo vacío si no usas POS externo.</small>
       </div>
 
       <div className="q-sec"><h4>Así lo ve el cliente</h4>
@@ -312,7 +313,7 @@ function Editor({ m, rid, toteat, cats, prods, onClose, onListo, onAbrir }: { m:
 
       {toteat && <div className="q-sec"><h4>Toteat</h4>
         {!sinCodigo.length ? <div className="mc-ok">✓ Todas las opciones con precio tienen su código de Toteat.</div>
-          : <div className="mc-aviso">{sinCodigo.slice(0, 3).map((o) => `«${o.name.trim()}» (${mas(precioN(o.precio))})`).join(", ")}{sinCodigo.length > 3 ? ` y ${sinCodigo.length - 3} más` : ""} {sinCodigo.length === 1 ? "no tiene" : "no tienen"} código de Toteat. Llega a Toteat sin el detalle. Escríbelo en la columna «Código Toteat» de cada opción, arriba.</div>}
+          : <div className="mc-aviso">{sinCodigo.slice(0, 3).map((o) => `«${o.name.trim()}» (${mas(precioN(o.precio))})`).join(", ")}{sinCodigo.length > 3 ? ` y ${sinCodigo.length - 3} más` : ""} {sinCodigo.length === 1 ? "no tiene" : "no tienen"} código de Toteat. Llega a Toteat sin el detalle. Escríbelo en la columna «Código» de cada opción, arriba.</div>}
       </div>}
 
       {m && <div className="q-sec mc-row"><Btn onClick={duplicar}>Duplicar</Btn><Btn kind="danger" onClick={() => setBorrar(true)}>Eliminar modificador</Btn></div>}
