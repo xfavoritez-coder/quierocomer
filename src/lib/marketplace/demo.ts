@@ -1,0 +1,220 @@
+// ═══════════════════════════════════════════════════════════
+//  Marketplace (demo en quierocomer.com/demo): datos reales.
+//  - «Pide online»: locales con Tienda online (ecommerceEnabled). Su carta,
+//    precios, agotados y abierto/cerrado salen de getEcommerceStorefront, lo
+//    MISMO que usa la tienda (incluye cierres programados y tope de plan).
+//  - «Solo carta»: locales con carta en QuieroComer pero sin Tienda online
+//    (mismo criterio que el feed: con ficha de Google o destacados).
+//  Todo se arma una vez y queda cacheado 60 s, así la página no le pega a la
+//  BD en cada visita. Solo lectura: no modifica nada.
+// ═══════════════════════════════════════════════════════════
+import { unstable_cache } from "next/cache";
+import { prisma } from "@/lib/prisma";
+import { getEcommerceStorefront } from "@/lib/ecommerce/storefront-data";
+
+export type MkFee =
+  | { mode: "zones"; min: number; zonas: { n: string; fee: number }[] }
+  | { mode: "distance"; o: { lat: number; lng: number }; b: number; k: number; m: number; inc: { lat: number; lng: number }[] }
+  | null;
+
+export interface MkLocal {
+  id: string;
+  slug: string;
+  n: string; // nombre
+  logo: string | null;
+  cover: string | null;
+  lat: number | null;
+  lng: number | null;
+  com: string | null; // comuna
+  dir: string | null; // dirección
+  r: number | null; // nota de Google
+  cli: boolean; // tiene Tienda online (se le puede pedir aquí)
+  veg: boolean; // local 100% vegano
+  open: boolean;
+  estado: string | null; // texto cuando está cerrado («Abre a las 18:00», motivo del cierre…)
+  del: boolean; // despacho disponible ahora
+  pick: boolean; // retiro disponible ahora
+  tDel: string | null; // tiempo de despacho («30-45»)
+  tPick: string | null;
+  minDel: number;
+  minPick: number;
+  fee: MkFee;
+  carta: string; // link a la carta (QR) del local
+  cats: string[]; // categorías de su carta (en orden)
+}
+
+export interface MkPlato {
+  id: string;
+  l: string; // id del local
+  n: string;
+  ds: string;
+  p: number; // precio vigente
+  op: number | null; // precio tachado (oferta)
+  im: string;
+  dt: "VEGAN" | "VEGETARIAN" | "OMNIVORE";
+  cat: string; // nombre de la categoría
+  so: boolean; // agotado
+  hero: boolean; // destacado por el local
+  oq: 0 | 1 | 2; // modificadores: 0 sin opciones, 1 opcionales, 2 obligatorias (se cargan al abrir el plato)
+  tc: string | null; // toteat_code (lo necesita el carrito de la tienda)
+  pr: string | null; // promo_id
+  hh: boolean; // precio de happy hour
+}
+
+export interface MkData {
+  locales: MkLocal[];
+  platos: MkPlato[];
+  generado: string;
+}
+
+const MAX_PLATOS_TIENDA = 120;
+const MAX_PLATOS_CARTA = 5;
+const MAX_LOCALES_CARTA = 140;
+
+const okImg = (u: string | null | undefined): u is string => !!u && /^https:\/\//.test(u) && u.length < 400;
+// Platos con fotos de muestra del sitio (public/lp): son de prueba, no la carta real del local.
+const esEjemplo = (u: string | null | undefined) => !!u && /quierocomer\.com\/lp\//.test(u);
+// Logo del local: primero el favicon de la tienda, si no el logo, si no null (el cliente muestra la inicial).
+const logoDe = (cfg: unknown, logoUrl: string | null | undefined): string | null => {
+  const f = (cfg as { faviconUrl?: unknown } | null)?.faviconUrl;
+  const fav = typeof f === "string" ? f.trim() : "";
+  if (okImg(fav)) return fav;
+  const lg = (logoUrl || "").trim();
+  return okImg(lg) ? lg : null;
+};
+const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const corto = (s: string | null | undefined, n = 120) => {
+  const t = (s || "").replace(/\s+/g, " ").trim();
+  return t.length > n ? t.slice(0, n - 1).trimEnd() + "…" : t;
+};
+
+function textoCerrado(os: { opensAt: string | null; closure: { reason?: string | null } | null; closedByClosure: boolean }): string {
+  if (os.closedByClosure && os.closure?.reason) return corto(os.closure.reason, 60);
+  if (os.opensAt) return `Abre hoy a las ${os.opensAt}`;
+  return "Cerrado ahora";
+}
+
+async function enLotes<T, R>(items: T[], n: number, fn: (x: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = [];
+  for (let i = 0; i < items.length; i += n) out.push(...(await Promise.all(items.slice(i, i + n).map(fn))));
+  return out;
+}
+
+async function construir(): Promise<MkData> {
+  // ── Locales con Tienda online ──────────────────────────────
+  const tiendas = await prisma.restaurant.findMany({
+    where: { isActive: true, isDemo: false, isInternal: false, ecommerceEnabled: true },
+    select: { slug: true, ecommerceStoreConfig: true, googleRating: true, dietType: true },
+  });
+  const visibles = tiendas.filter((t) => !(t.ecommerceStoreConfig as { hiddenBranch?: boolean } | null)?.hiddenBranch);
+
+  const locales: MkLocal[] = [];
+  const platos: MkPlato[] = [];
+
+  const cargadas = await enLotes(visibles, 6, async (t) => {
+    try { return { t, d: await getEcommerceStorefront(t.slug) }; } catch { return { t, d: null }; }
+  });
+  for (const { t, d } of cargadas) {
+    if (!d) continue;
+    const tn = d.tenant;
+    const catName = new Map(d.categories.map((c) => [c.id, c.name]));
+    const prods = d.products.filter((p) => okImg(p.image_url) && !esEjemplo(p.image_url) && p.price > 0);
+    if (prods.length < 3) continue; // tiendas vacías o de prueba sin carta
+    const dc = tn.deliveryConfig;
+    let fee: MkFee = null;
+    if (dc.mode === "distance" && dc.origin) fee = { mode: "distance", o: dc.origin, b: dc.basePrice, k: dc.pricePerKm, m: dc.roundingMult, inc: dc.polygonIncluded };
+    else if (tn.deliveryZones.length) fee = { mode: "zones", min: Math.min(...tn.deliveryZones.map((z) => z.fee)), zonas: tn.deliveryZones.map((z) => ({ n: z.name, fee: z.fee })) };
+    const os = tn.openStatus;
+    locales.push({
+      id: tn.id,
+      slug: tn.slug,
+      n: (tn.branchName && !norm(tn.name).includes(norm(tn.branchName)) ? `${tn.name.trim()} ${tn.branchName.trim()}` : tn.name).trim(),
+      logo: logoDe({ faviconUrl: tn.faviconUrl }, tn.logoUrl),
+      cover: tn.bannerUrl || prods[0]?.image_url || null,
+      lat: dc.origin?.lat ?? tn.lat,
+      lng: dc.origin?.lng ?? tn.lng,
+      com: tn.commune,
+      dir: tn.address,
+      r: t.googleRating ?? null,
+      cli: true,
+      veg: t.dietType === "VEGAN",
+      open: os.open,
+      estado: os.open ? null : textoCerrado(os),
+      del: tn.deliveryEnabled,
+      pick: tn.pickupEnabled,
+      tDel: tn.waitTimeDelivery || tn.waitTime || null,
+      tPick: tn.waitTimePickup || tn.waitTime || null,
+      minDel: tn.minOrderDelivery || 0,
+      minPick: tn.minOrderPickup || 0,
+      fee,
+      carta: `/qr/${tn.slug}?carta=1`,
+      cats: d.categories.map((c) => c.name),
+    });
+    for (const p of prods.slice(0, MAX_PLATOS_TIENDA)) {
+      platos.push({
+        id: p.id,
+        l: tn.id,
+        n: p.name,
+        ds: corto(p.description),
+        p: p.price,
+        op: p.original_price && p.original_price > p.price ? p.original_price : null,
+        im: p.image_url as string,
+        dt: p.diet || "OMNIVORE",
+        cat: catName.get(p.category_id) || "",
+        so: p.is_sold_out,
+        hero: p.is_hero,
+        oq: !p.option_groups?.length ? 0 : p.option_groups.some((g) => g.is_required || g.min_select > 0) ? 2 : 1,
+        tc: p.toteat_code ?? null,
+        pr: p.promo_id ?? null,
+        hh: p.is_happy_hour === true,
+      });
+    }
+  }
+
+  // ── Locales «Solo carta» (sin Tienda online) ───────────────
+  const cartas = await prisma.restaurant.findMany({
+    where: {
+      isActive: true, isDemo: false, isInternal: false, ecommerceEnabled: false,
+      lat: { not: null }, lng: { not: null },
+      OR: [{ googleMapsUrl: { not: null }, googleRating: { not: null } }, { isShowcase: true }],
+    },
+    select: {
+      id: true, slug: true, name: true, logoUrl: true, lat: true, lng: true, commune: true, address: true,
+      googleRating: true, dietType: true, ecommerceStoreConfig: true,
+      dishes: {
+        where: { isActive: true, deletedAt: null, hiddenFromFeed: false, appOnly: false, price: { gt: 0 }, photos: { isEmpty: false }, category: { isActive: true, dishType: { not: "drink" } } },
+        select: { id: true, name: true, description: true, price: true, discountPrice: true, photos: true, dishDiet: true, category: { select: { name: true } } },
+        orderBy: { position: "asc" },
+        take: MAX_PLATOS_CARTA,
+      },
+    },
+    orderBy: { googleRatingCount: "desc" },
+    take: MAX_LOCALES_CARTA * 2,
+  });
+  let nCartas = 0;
+  for (const r of cartas) {
+    if (nCartas >= MAX_LOCALES_CARTA) break;
+    if ((r.ecommerceStoreConfig as { hiddenBranch?: boolean } | null)?.hiddenBranch) continue;
+    const ds = r.dishes.filter((x) => okImg(x.photos[0]) && !esEjemplo(x.photos[0]));
+    if (ds.length < 2) continue;
+    nCartas++;
+    locales.push({
+      id: r.id, slug: r.slug, n: r.name.trim(), logo: logoDe(r.ecommerceStoreConfig, r.logoUrl), cover: ds[0].photos[0], lat: r.lat, lng: r.lng, com: r.commune, dir: r.address,
+      r: r.googleRating ?? null, cli: false, veg: r.dietType === "VEGAN", open: true, estado: null,
+      del: false, pick: false, tDel: null, tPick: null, minDel: 0, minPick: 0, fee: null,
+      carta: `/qr/${r.slug}?carta=1`, cats: [...new Set(ds.map((x) => x.category.name))],
+    });
+    for (const x of ds) {
+      const oferta = x.discountPrice && x.discountPrice > 0 && x.discountPrice < x.price ? x.discountPrice : null;
+      platos.push({
+        id: x.id, l: r.id, n: x.name, ds: corto(x.description), p: oferta ?? x.price, op: oferta ? x.price : null, im: x.photos[0],
+        dt: x.dishDiet, cat: x.category.name, so: false, hero: false, oq: 0, tc: null, pr: null, hh: false,
+      });
+    }
+  }
+
+  return { locales, platos, generado: new Date().toISOString() };
+}
+
+/** Datos del marketplace, cacheados 60 s (abierto/cerrado se refresca cada minuto). */
+export const cargarMarketplace = unstable_cache(construir, ["mk-demo-v1"], { revalidate: 60, tags: ["mk-demo"] });
