@@ -520,3 +520,24 @@
 .mk .ft .qc b{color:inherit}
 .mk .ft .qc img{filter:grayscale(1) brightness(.654) contrast(3.27)}
 .mk .fl{border-top:1px solid var(--b);margin-top:28px}
+
+/* ══ Ronda 3: header proporcionado y footer más liviano ══ */
+/* Header: la ubicación a la altura de los botones (menú 40, cuenta 40) y logo un poco más grande */
+.mk .loc{height:40px}
+.mk .lmi{width:30px;height:30px}
+.mk .lmi svg{width:15px;height:15px}
+.mk .qc img{width:34px;height:34px}
+.mk .top .av{width:40px;height:40px}
+@media (min-width:980px){
+  .mk .loc{height:42px}
+  .mk .loc .lm{height:32px}
+  .mk .lt .la{font-size:14.5px}
+}
+/* Footer: marca en gris suave y semitransparente, links más livianos */
+.mk .ft .qc{color:var(--t3);opacity:.8}
+.mk .ft .qc img{filter:grayscale(1);opacity:.5}
+.mk .ft .qc span{font-size:17px}
+.mk .ft .fc h6{color:var(--t3);opacity:.85}
+.mk .ft .fc a,.mk .ft .fc button{color:var(--t2);font-weight:500}
+.mk .ft .fc a:hover,.mk .ft .fc button:hover{color:var(--sat)}
+.mk .ft .fl{color:var(--t3)}

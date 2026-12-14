@@ -388,7 +388,8 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     let s = norm(q);
     let max = f.max, veg = f.veg, vgt = f.vgt;
     const m = s.match(/(bajo|hasta|menos de|max|maximo)\s*\$?\s*([\d.]+)/);
-    if (m) { max = +m[2].replace(/\./g, ""); s = s.replace(m[0], " "); }
+    // «menos de» y «bajo» son estrictos (menos de $9.000 no incluye $9.000); «hasta» incluye el valor.
+    if (m) { const n = +m[2].replace(/\./g, ""); max = m[1] === "menos de" || m[1] === "bajo" ? n - 1 : n; s = s.replace(m[0], " "); }
     if (/\bvegan[oa]s?\b/.test(s)) { veg = true; s = s.replace(/\bvegan[oa]s?\b/, " "); }
     if (/\bvegetarian[oa]s?\b/.test(s)) { vgt = true; s = s.replace(/\bvegetarian[oa]s?\b/, " "); }
     let of = false;
@@ -701,7 +702,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
       const sinMas = new Set(masPedido.map((d) => d.id));
       paraTi = unoPorLocal(cand.filter((d) => !sinMas.has(d.id) && (loc(d.l).km ?? 99) < 15).sort((a, b) => puntos(b) - puntos(a)));
     }
-    const baratos = unoPorLocal(byOrder(data.platos.filter((d) => d.p <= 9000 && d.p >= 1500 && cerca(d) && !/bebida|jugo|agua|gaseosa|cerveza|vino/.test(norm(d.cat + " " + d.n)))));
+    const baratos = unoPorLocal(byOrder(data.platos.filter((d) => d.p < 9000 && d.p >= 1500 && cerca(d) && !/bebida|jugo|agua|gaseosa|cerveza|vino/.test(norm(d.cat + " " + d.n)))));
     const dulces = unoPorLocal(byOrder(data.platos.filter((d) => cerca(d) && ANTOJOS[9][2].test(norm(d.n + " " + d.cat)))));
     const ofertas = unoPorLocal(byOrder(data.platos.filter((d) => d.op && loc(d.l).cli && cerca(d))));
     return { volver: volver.slice(0, 12), masPedido, juntos, paraTi, personal, baratos, dulces, ofertas };
@@ -1148,7 +1149,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
             </div>
 
             {ofertas.length >= 2 ? seccion("mk-ofertas", "Ofertas de hoy", "Rebajas de los mismos locales", ofertas, () => go("ofertas")) : null}
-            {secciones.baratos.length >= 3 ? seccion("mk-baratos", "Rico y barato", "Platos hasta $9.000", secciones.baratos, () => go("hasta $9.000")) : null}
+            {secciones.baratos.length >= 3 ? seccion("mk-baratos", "Platos por menos de $9.000", "Ricos y baratos, cerca de ti", secciones.baratos, () => go("menos de $9.000")) : null}
             {secciones.dulces.length >= 3 ? seccion("mk-dulce", "Para el antojo dulce", "Postres, tortas y helados", secciones.dulces, () => go("postre")) : null}
 
             <div className="own">
