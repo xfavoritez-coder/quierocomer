@@ -1024,14 +1024,14 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
           {antojos.length ? <button onClick={() => irA("mk-antojos")}><Ic n="grid" />Categorías</button> : null}
           {mode !== "local" ? <button onClick={() => { setMenu(false); setF((x) => ({ ...x, onl: true })); go(""); }}><Ic n="bag" />Pide online</button> : null}
           {conCarrito ? <button onClick={() => { setMenu(false); setModal({ k: "cart" }); }}><Ic n="bag" />Mis pedidos <span className="dn">{cartIds.length}</span></button> : null}
-          <h6>Para restaurantes</h6>
-          <a className="btn dcta" href="/registro">Publicar mi local gratis <Ic n="right" s={16} c="#fff" w={2.6} /></a>
-          <a href="/tienda-online"><Ic n="store" />Tienda online</a>
-          <a href="/carta-digital-qr"><Ic n="book" />Carta digital QR</a>
-          <a href="/precios"><Ic n="tag" />Precios</a>
           <h6>Tu cuenta</h6>
           <a href="/entrar"><Ic n="user" />Entrar</a>
           <a href="/contacto"><Ic n="help" />Ayuda y contacto</a>
+          <h6>Para restaurantes</h6>
+          <a href="/tienda-online"><Ic n="store" />Tienda online</a>
+          <a href="/carta-digital-qr"><Ic n="book" />Carta digital QR</a>
+          <a href="/precios"><Ic n="tag" />Precios</a>
+          <a className="btn dcta" href="/registro">Publicar mi local gratis <Ic n="right" s={16} c="#fff" w={2.6} /></a>
         </div>
       </nav>
     </div>

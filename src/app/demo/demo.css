@@ -366,7 +366,7 @@
 .mk .dbody>button:not(.loc):hover,.mk .dbody>a:not(.btn):hover{background:var(--bg)}
 .mk .dbody>button:not(.loc)>svg,.mk .dbody>a:not(.btn)>svg{color:var(--t2)}
 .mk .dn{margin-left:auto;min-width:22px;height:22px;border-radius:11px;background:var(--sa);color:var(--sat);border:1px solid var(--sab);font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 6px}
-.mk .dcta{width:100%;height:46px;margin:2px 0 6px;font-size:14.5px}
+.mk .dcta{width:100%;height:46px;margin:10px 0 6px;font-size:14.5px}
 @keyframes mkdin{from{transform:translateX(-100%)}to{transform:none}}
 @keyframes mkfade{from{opacity:0}to{opacity:1}}
 
