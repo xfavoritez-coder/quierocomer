@@ -1,3 +1,4 @@
+import { clientesQC } from "@/lib/ventas/crm-clientes";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSellerFromRequest } from "@/lib/ventas/session";
@@ -16,8 +17,10 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   const seller = await getSellerFromRequest(req);
   if (!seller) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   const { id } = await params;
-  const lead = await prisma.lead.findUnique({ where: { id }, select: { id: true, crmStatus: true, captureSource: true, sellerId: true } });
+  const lead = await prisma.lead.findUnique({ where: { id }, select: { id: true, crmStatus: true, captureSource: true, sellerId: true, email: true, whatsapp: true, generatedSlug: true, convertedToOwnerId: true } });
   if (!lead || lead.captureSource === "example") return NextResponse.json({ error: "No encontrado" }, { status: 404 });
+  // Nunca se borra del CRM un local que ya tiene cuenta en QuieroComer (cliente, en prueba o con cuenta) (dueño, dic 2026).
+  if (lead.crmStatus === "cliente_qc" || (await clientesQC([lead])).has(id)) return NextResponse.json({ error: "Este local ya tiene cuenta en QuieroComer: no se puede borrar del CRM" }, { status: 403 });
   if (seller.role !== "ADMIN" && lead.sellerId !== seller.id) return NextResponse.json({ error: "Solo un administrador puede borrar este cliente" }, { status: 403 });
   if (lead.crmStatus === "eliminado") return NextResponse.json({ ok: true });
   const ts = new Date().toISOString();

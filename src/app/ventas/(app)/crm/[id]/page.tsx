@@ -97,7 +97,7 @@ export default async function CrmLeadPage({ params, searchParams }: { params: Pr
       <div className="crm-grid">
         <div style={{ display: "grid", gap: 16, minWidth: 0 }}>
           <CrmAcciones id={lead.id} nombre={lead.localName} estado={estadoVisible(lead.crmStatus)} seguimiento={lead.crmFollowUpAt?.toISOString() ?? null}
-            puedeBorrar={seller.role === "ADMIN" || (!!lead.sellerId && lead.sellerId === seller.id)} />
+            puedeBorrar={!qc && lead.crmStatus !== "cliente_qc" && (seller.role === "ADMIN" || (!!lead.sellerId && lead.sellerId === seller.id))} />
 
           <div className="crm-card">
             <h2>Notas y mensajes</h2>
