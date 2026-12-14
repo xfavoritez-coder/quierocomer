@@ -9,7 +9,6 @@ import ToteatMappingPanel from "@/components/admin/ToteatMappingPanel";
 import MenuGroupsManager from "@/components/admin/MenuGroupsManager";
 import HappyHoursTab from "@/components/admin/HappyHoursTab";
 import AdminPromos from "@/components/admin/pages/promocionesPage";
-import PlanPageGate from "@/components/admin/PlanPageGate";
 import SkeletonLoading from "@/components/admin/SkeletonLoading";
 import { norm } from "@/lib/normalize";
 import { Star, Eye, EyeOff, MoreVertical, Plus, Search, Globe, RefreshCw, UtensilsCrossed, FileUp, ShoppingCart, Smartphone } from "lucide-react";
@@ -2238,11 +2237,8 @@ export default function AdminMenus() {
       )}
 
       {/* ── Ofertas tab (movido desde Carta QR → Ofertas) ── */}
-      {menuTab === "ofertas" && selectedRestaurantId && (
-        <PlanPageGate feature="promotions">
-          <AdminPromos />
-        </PlanPageGate>
-      )}
+      {/* Ofertas no es un módulo: todo local que ve su carta puede crear y pausar ofertas (dueño, dic 2026). */}
+      {menuTab === "ofertas" && selectedRestaurantId && <AdminPromos />}
 
       {/* ── Tabla de precios tab ── */}
       {menuTab === "precios" && selectedRestaurantId && (() => {

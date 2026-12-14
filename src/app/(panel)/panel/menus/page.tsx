@@ -12,12 +12,12 @@ import OfertasV2 from "@/components/v2/carta/Ofertas";
 import MultiCartaV2 from "@/components/v2/carta/MultiCarta";
 import CategoriasV2 from "@/components/v2/carta/Categorias";
 import TablaPreciosV2 from "@/components/v2/carta/TablaPrecios";
-import PlanPageGate from "@/components/admin/PlanPageGate";
 function MiCartaOTab() {
   const tab = useSearchParams()?.get("tab");
   if (tab === "horarios") return <HorariosV2 />;
   if (tab === "modificadores") return <ModificadoresV2 />;
-  if (tab === "ofertas") return <PlanPageGate feature="promotions"><OfertasV2 /></PlanPageGate>;
+  // Ofertas no es un módulo: todo local que ve su carta puede crear y pausar ofertas (dueño, dic 2026).
+  if (tab === "ofertas") return <OfertasV2 />;
   if (tab === "multimenu") return <MultiCartaV2 />;
   if (tab === "categorias") return <CategoriasV2 />;
   if (tab === "precios") return <TablaPreciosV2 />;

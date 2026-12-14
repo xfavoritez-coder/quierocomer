@@ -33,7 +33,7 @@ const FILAS: { k: string; t: string; gratis: string | boolean; intel: string | b
   { k: "qr", t: "Carta QR digital", gratis: true, intel: true },
   { k: "edita", t: "Edita platos, fotos y precios", gratis: true, intel: true },
   { k: "disenos", t: "Diseños de carta", gratis: "1", intel: "Todos" },
-  { k: "anuncios", t: "Destacados, ofertas y anuncios", gratis: false, intel: true },
+  { k: "anuncios", t: "Destacados y anuncios", gratis: false, intel: true },
   { k: "idiomas", t: "Multilenguaje (inglés y portugués)", gratis: false, intel: true },
   { k: "garzon", t: "Llamar al garzón", gratis: false, intel: true },
   { k: "stats", t: "Valoraciones y estadísticas", gratis: false, intel: true },
