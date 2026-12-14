@@ -241,7 +241,7 @@ type KhTab = "ventas" | "pedidos" | "ticket" | "descuentos";
 function KpiHero({ eb, tabs, curvas, desc, pj }: {
   eb: string;
   /** Proyección de ventas: la frase (al lado del gráfico en computador, bajo la comparación en celular) y la lista por sucursal. */
-  pj?: { linea: React.ReactNode; lista: React.ReactNode | null } | null;
+  pj?: { linea: React.ReactNode; lista: React.ReactNode | null; cel: React.ReactNode } | null;
   tabs: Record<KhTab, { label: string; corto: string; value: string; d: React.ReactNode; mini: React.ReactNode; color: string }>;
   curvas: Partial<Record<KhTab, Curva>>;
   desc: React.ReactNode;
@@ -259,9 +259,8 @@ function KpiHero({ eb, tabs, curvas, desc, pj }: {
       </div>
       <div className="q-kh-iz">
         <span className="q-kh-eb">{eb}</span>
-        <b className="q-kh-n">{t.value}</b>
-        <div className="q-kh-d">{t.d}</div>
-        {vp ? <div className="q-pj-m">{vp.linea}</div> : null}
+        {vp ? <div className="q-pj-nd"><div><b className="q-kh-n">{t.value}</b><div className="q-kh-d">{t.d}</div></div>{vp.cel}</div>
+          : <><b className="q-kh-n">{t.value}</b><div className="q-kh-d">{t.d}</div></>}
         {tab === "descuentos" ? <div className="q-kh-ds">{desc}</div> : null}
         <div className="q-kh-mi">
           {orden.filter((k) => k !== tab).map((k) => (
@@ -905,7 +904,17 @@ export default function InicioV2() {
         })}</ul>
       </details>
     ) : null;
-    return { linea, lista };
+    // Celular (dueño, dic 2026, opción C): tarjetita arriba a la derecha, al lado del número, con cuánto llevas.
+    const llevas = pj.filas.reduce((n, f) => n + f.ventas, 0) + (porSuc ? porSuc.filter((x) => !pj.filas.some((f) => f.id === x.id)).reduce((n, x) => n + x.ventas, 0) : 0);
+    const meta = periodo === "hoy" && pj.referencia ? pj.normal : pj.total;
+    const av = meta > 0 ? Math.min(100, Math.round((llevas / meta) * 100)) : 0;
+    const cel = <div className="q-pj-c" title={sub}>
+      <small><TrendingUp size={12} strokeWidth={2.4} aria-hidden />{periodo === "hoy" ? (pj.referencia ? `Un ${dN} normal` : "Cierras hoy en") : `Fin de ${periodo === "semana" ? "semana" : "mes"}`}</small>
+      <b>~{corto(meta)}</b>
+      <span className="q-pj-bar"><i style={{ width: `${av}%` }} /></span>
+      <em>Llevas el {av}%</em>
+    </div>;
+    return { linea, lista, cel };
   })() : null;
   const sinVentasHoy = periodo === "hoy" && !hoy.ordersCount;
   const canales = [...(hoy.channels || []).filter((c) => c.sales > 0).reduce((m, c) => { const k = CANAL[c.name] || c.name; m.set(k, (m.get(k) || 0) + c.sales); return m; }, new Map<string, number>())]
@@ -1290,11 +1299,17 @@ export function Styles() {
     .q-pj-hoy{position:absolute;width:9px;height:9px;border-radius:50%;background:#fff;border:2.5px solid #E2A53B;transform:translate(-50%,-50%);pointer-events:none}
     .q-pj-fin{position:absolute;right:8px;transform:translateY(-130%);font-size:11.5px;font-weight:800;color:#A86E00;background:#FFF4D6;border:1px solid #F7DD9A;border-radius:999px;padding:2px 8px;white-space:nowrap;pointer-events:none}
     @media(min-width:901px){
-      .q-pj-m{display:none}
+      .q .q-pj-c{display:none}.q .q-pj-nd{display:block}
       .q-pj-col{align-self:stretch;display:flex;flex-direction:column;justify-content:space-between}
       .q-pj-d{padding:18px 22px 6px 0}.q-pj-d .q-pj-a{margin-top:0;max-width:none}
       .q-pj-de{flex:1;min-height:190px;display:flex}.q-pj-de>.q-kh-cw{flex:1;display:flex}.q-pj-de .q-kh-cv{height:auto;flex:1;min-height:190px}
     }
+    .q-pj-nd{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.q-pj-nd>div:first-child{min-width:0}
+    .q-pj-c{flex:none;width:116px;margin-top:6px;padding:9px 10px;border-radius:14px;background:#fff;border:1px solid #EEEAE3;box-shadow:0 4px 14px rgba(120,90,30,.07)}
+    .q-pj-c small{display:flex;align-items:center;gap:4px;font-size:10.5px;font-weight:700;color:#A86E00;white-space:nowrap;overflow:hidden}
+    .q .q-pj-c b{display:block;font-size:19px;font-weight:800;color:#44403C;letter-spacing:-.02em;margin:3px 0 6px;white-space:nowrap}
+    .q-pj-c em{display:block;font-style:normal;font-size:10.5px;font-weight:700;color:#A86E00;margin-top:4px;white-space:nowrap}
+    @media(max-width:900px){.q .q-pj-nd .q-kh-n{font-size:clamp(28px,9vw,36px)}}
     @media(max-width:900px){.q-pj-d{display:none}.q-pj-l li{grid-template-columns:minmax(0,96px) minmax(0,1fr) auto 34px;gap:8px}}
     @media(max-width:900px){
       .q-kh{grid-template-columns:minmax(0,1fr);padding:18px 16px 0;margin:14px 0 12px}
