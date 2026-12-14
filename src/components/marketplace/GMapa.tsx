@@ -10,7 +10,9 @@
 import { useEffect, useRef, useState } from "react";
 import { loadGoogleMaps } from "@/lib/ecommerce/useGoogleMaps";
 
-export type GPin = { id: string; lat: number; lng: number; logo: string; ini: string; label: string; kind: "on" | "off" | "dot" };
+// logo: logo o favicon del local. foto: si no tiene logo, la foto de su portada o de un plato
+// (nunca una letra). Si ninguna carga, queda el ícono de cubiertos.
+export type GPin = { id: string; lat: number; lng: number; logo: string; foto: string; label: string; kind: "on" | "off" | "dot" };
 type Pad = { top: number; right: number; bottom: number; left: number };
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -30,6 +32,7 @@ const ESTILO = [
   { featureType: "road", elementType: "labels.text.fill", stylers: [{ color: "#8A847E" }] },
 ];
 
+const CUB = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3v6a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2V3M7 3v18M20 15V3a4 4 0 0 0-4 4v6a2 2 0 0 0 2 2h2zm0 0v6"/></svg>';
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string);
 
 export default function GMapa({
@@ -116,7 +119,7 @@ export default function GMapa({
     for (const p of pins) {
       vivos.add(p.id);
       const on = sel === p.id;
-      const sig = [p.kind, p.label, p.logo, p.ini, on ? 1 : 0, p.lat, p.lng].join("|");
+      const sig = [p.kind, p.label, p.logo, p.foto, on ? 1 : 0, p.lat, p.lng].join("|");
       let it = s.els.get(p.id);
       if (it && it.sig === sig) continue;
       if (!it) {
@@ -132,10 +135,16 @@ export default function GMapa({
       el.className = `gpin ${p.kind}${on ? " sel" : ""}${p.label ? "" : " sl"}`;
       el.dataset.lat = String(p.lat);
       el.dataset.lng = String(p.lng);
-      el.setAttribute("aria-label", p.label || p.ini);
-      el.innerHTML = `<span class="gl">${p.logo ? `<img src="${esc(p.logo)}" alt="">` : ""}<i${p.logo ? ' style="display:none"' : ""}>${esc(p.ini)}</i></span>${p.label ? `<b>${esc(p.label)}</b>` : ""}`;
+      el.setAttribute("aria-label", p.label || "Local");
+      const src = p.logo || p.foto;
+      el.innerHTML = `<span class="gl${p.logo ? "" : p.foto ? " gf" : " ic"}">${src ? `<img src="${esc(src)}" alt="">` : ""}<i${src ? ' style="display:none"' : ""}>${CUB}</i></span>${p.label ? `<b>${esc(p.label)}</b>` : ""}`;
       const im = el.querySelector("img");
-      if (im) im.onerror = () => { const i = el.querySelector("i") as HTMLElement | null; im.remove(); if (i) i.style.display = ""; };
+      // Si el logo no carga, la foto; si tampoco, los cubiertos.
+      if (im) im.onerror = () => {
+        const gl = el.firstElementChild as HTMLElement | null;
+        if (p.logo && p.foto && im.getAttribute("src") !== p.foto) { gl?.classList.add("gf"); im.src = p.foto; return; }
+        const i = el.querySelector("i") as HTMLElement | null; im.remove(); gl?.classList.remove("gf"); gl?.classList.add("ic"); if (i) i.style.display = "";
+      };
       it.sig = sig;
     }
     for (const [id, it] of s.els) if (!vivos.has(id)) { it.el.remove(); s.els.delete(id); }

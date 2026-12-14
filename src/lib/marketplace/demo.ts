@@ -68,6 +68,10 @@ export interface MkData {
   // Key de navegador de Google Maps (la misma que el superadmin configura en las tiendas y que
   // ya viaja pública en cada tienda online). Nunca la key del servidor.
   mapsKey: string | null;
+  // Pedidos reales de la tienda online (últimos 30 días, sin cancelados). Solo ids de platos y
+  // conteos, nunca datos de clientes.
+  pop: Record<string, number>; // plato → en cuántos pedidos aparece (2 o más)
+  jun: Record<string, string[]>; // plato → platos que se piden en los mismos pedidos (2 o más veces)
 }
 
 const MAX_PLATOS_TIENDA = 120;
@@ -102,6 +106,33 @@ async function enLotes<T, R>(items: T[], n: number, fn: (x: T) => Promise<R>): P
   for (let i = 0; i < items.length; i += n) out.push(...(await Promise.all(items.slice(i, i + n).map(fn))));
   return out;
 }
+
+// «Lo más pedido» y «quienes pidieron esto también pidieron», con pedidos reales.
+// Va en su propio caché de 15 minutos: no le pega a la BD cada vez que se refresca abierto/cerrado.
+const pedidosReales = unstable_cache(async (ids: string[]): Promise<{ pop: Record<string, number>; jun: Record<string, string[]> }> => {
+  const pop: Record<string, number> = {}, jun: Record<string, string[]> = {};
+  if (!ids.length) return { pop, jun };
+  const ords = await prisma.onlineOrder.findMany({
+    where: { restaurantId: { in: ids }, source: "ecommerce", status: { not: "CANCELLED" }, createdAt: { gte: new Date(Date.now() - 30 * 864e5) } },
+    select: { items: true }, orderBy: { createdAt: "desc" }, take: 4000,
+  });
+  const n = new Map<string, number>(), par = new Map<string, Map<string, number>>();
+  for (const o of ords) {
+    const set = [...new Set((Array.isArray(o.items) ? (o.items as { product_id?: unknown }[]) : []).map((i) => i?.product_id).filter((x): x is string => typeof x === "string" && !!x))];
+    for (const id of set) n.set(id, (n.get(id) || 0) + 1);
+    if (set.length < 2 || set.length > 12) continue;
+    for (const a of set) {
+      let m = par.get(a); if (!m) { m = new Map(); par.set(a, m); }
+      for (const b of set) if (b !== a) m.set(b, (m.get(b) || 0) + 1);
+    }
+  }
+  for (const [id, c] of n) if (c >= 2) pop[id] = c;
+  for (const [a, m] of par) {
+    const top = [...m.entries()].filter(([, c]) => c >= 2).sort((x, y) => y[1] - x[1]).slice(0, 6).map(([b]) => b);
+    if (top.length) jun[a] = top;
+  }
+  return { pop, jun };
+}, ["mk-demo-pedidos-v1"], { revalidate: 900 });
 
 async function construir(): Promise<MkData> {
   // ── Locales con Tienda online ──────────────────────────────
@@ -219,8 +250,14 @@ async function construir(): Promise<MkData> {
   }
 
   const mapsKey = [...keys.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
-  return { locales, platos, generado: new Date().toISOString(), mapsKey };
+  // Solo platos que están en la página (los demás no sirven y harían más pesada la página).
+  const hay = new Set(platos.map((d) => d.id));
+  const pr = await pedidosReales(locales.filter((l) => l.cli).map((l) => l.id).sort()).catch(() => ({ pop: {}, jun: {} } as { pop: Record<string, number>; jun: Record<string, string[]> }));
+  const pop: Record<string, number> = {}, jun: Record<string, string[]> = {};
+  for (const [id, c] of Object.entries(pr.pop)) if (hay.has(id)) pop[id] = c;
+  for (const [id, xs] of Object.entries(pr.jun)) { if (!hay.has(id)) continue; const ok = xs.filter((x) => hay.has(x)).slice(0, 4); if (ok.length) jun[id] = ok; }
+  return { locales, platos, generado: new Date().toISOString(), mapsKey, pop, jun };
 }
 
 /** Datos del marketplace, cacheados 60 s (abierto/cerrado se refresca cada minuto). */
-export const cargarMarketplace = unstable_cache(construir, ["mk-demo-v2"], { revalidate: 60, tags: ["mk-demo"] });
+export const cargarMarketplace = unstable_cache(construir, ["mk-demo-v3"], { revalidate: 60, tags: ["mk-demo"] });
