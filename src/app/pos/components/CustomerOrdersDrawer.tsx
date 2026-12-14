@@ -427,7 +427,7 @@ export default function CustomerOrdersDrawer({
       <div
         onClick={e => e.stopPropagation()}
         style={{
-          width: '100%', maxWidth: 520, maxHeight: '85dvh',
+          width: '100%', maxWidth: 520, maxHeight: '85dvh', fontFamily: 'var(--sans)', color: 'var(--ink)',
           background: 'var(--surface)', borderRadius: 20,
           display: 'flex', flexDirection: 'column', overflow: 'hidden',
           boxShadow: '0 -4px 32px rgba(0,0,0,.18)',
