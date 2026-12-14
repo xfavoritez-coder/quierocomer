@@ -200,12 +200,14 @@ export async function PUT(req: NextRequest) {
       revalidateEcommerceCache({ id: group.template.restaurantId });
       revalidateQrCache(); // los modificadores se muestran en la Carta QR (tags qr-restaurant)
 
+      const nuevoCodigo = typeof body.toteatProductId === "string" ? body.toteatProductId.trim() : "";
       const option = await prisma.modifierTemplateOption.create({
         data: {
           groupId: body.addOptionToGroup,
           name: body.name || "Nueva opción",
           priceAdjustment: body.priceAdjustment ?? 0,
           position: (group.options[0]?.position ?? -1) + 1,
+          ...(nuevoCodigo ? { toteatProductId: nuevoCodigo, toteatMappedAt: new Date() } : {}),
         },
       });
       import("@/lib/ai/translateContent").then(m => m.translateModifierGroup(body.addOptionToGroup)).catch(() => {});
@@ -229,6 +231,12 @@ export async function PUT(req: NextRequest) {
       if (body.description !== undefined) data.description = body.description;
       if (body.imageUrl !== undefined) data.imageUrl = body.imageUrl;
       if (body.isHidden !== undefined) data.isHidden = body.isHidden;
+      // Código del producto en el POS externo (Toteat). Se escribe inline en cada opción.
+      if (body.toteatProductId !== undefined) {
+        const code = typeof body.toteatProductId === "string" ? body.toteatProductId.trim() : "";
+        data.toteatProductId = code || null;
+        data.toteatMappedAt = code ? new Date() : null;
+      }
 
       const updated = await prisma.modifierTemplateOption.update({ where: { id: body.optionId }, data });
       return NextResponse.json(updated);
