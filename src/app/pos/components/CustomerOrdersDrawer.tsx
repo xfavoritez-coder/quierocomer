@@ -128,7 +128,7 @@ function OrderTimeline({ order }: { order: CustomerOrder }) {
 }
 
 // ── Detalle de un pedido anterior ─────────────────────────────────────
-function OrderDetail({ order, restaurantId, onBack }: { order: CustomerOrder; restaurantId: string; onBack: () => void }) {
+function OrderDetail({ order, restaurantId, onBack, onCloseAll }: { order: CustomerOrder; restaurantId: string; onBack: () => void; onCloseAll?: () => void }) {
   const canceled = order.posStatus === 'canceled'
   const paid = order.paidAmount >= order.totalAmount && (order.totalAmount > 0 || (order.discountAmount || 0) > 0)
   const isDelivery = order.isDelivery || order.saleType === 'delivery'
@@ -175,6 +175,12 @@ function OrderDetail({ order, restaurantId, onBack }: { order: CustomerOrder; re
           : !paid
             ? <span style={chip('#f59e0b')}>Sin cobro</span>
             : null}
+        {onCloseAll && (
+          <button onClick={onCloseAll} aria-label="Cerrar" title="Cerrar"
+            style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, width: 32, height: 32, borderRadius: 8, background: 'var(--sunk)', border: '1px solid var(--line)', cursor: 'pointer', color: 'var(--ink-2)' }}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
+        )}
       </div>
 
       {/* Body */}
@@ -286,12 +292,14 @@ function OrderDetail({ order, restaurantId, onBack }: { order: CustomerOrder; re
 
 // ── Contenido interno (reutilizable inline o en portal) ──────────────
 export function CustomerOrdersContent({
-  restaurantId, customerName, customerPhone, onClose,
+  restaurantId, customerName, customerPhone, onClose, onCloseAll,
 }: {
   restaurantId: string
   customerName: string
   customerPhone: string
   onClose: () => void
+  /** Cierra todo el modal/hoja del pedido (la X se mantiene al navegar). */
+  onCloseAll?: () => void
 }) {
   const [orders, setOrders] = useState<CustomerOrder[]>([])
   const [loading, setLoading] = useState(true)
@@ -307,7 +315,7 @@ export function CustomerOrdersContent({
   }, [restaurantId, customerPhone])
 
   if (selected) {
-    return <OrderDetail order={selected} restaurantId={restaurantId} onBack={() => setSelected(null)} />
+    return <OrderDetail order={selected} restaurantId={restaurantId} onBack={() => setSelected(null)} onCloseAll={onCloseAll} />
   }
 
   return (
@@ -326,6 +334,12 @@ export function CustomerOrdersContent({
             {loading ? 'Cargando…' : `${orders.length} pedido${orders.length !== 1 ? 's' : ''} · ${customerPhone}`}
           </div>
         </div>
+        {onCloseAll && (
+          <button onClick={onCloseAll} aria-label="Cerrar" title="Cerrar"
+            style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, width: 32, height: 32, borderRadius: 8, background: 'var(--sunk)', border: '1px solid var(--line)', cursor: 'pointer', color: 'var(--ink-2)' }}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
+        )}
       </div>
 
       {/* Lista */}

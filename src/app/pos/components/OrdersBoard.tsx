@@ -1346,6 +1346,7 @@ export function OrderDetailPanel({
             customerName={order.customerName}
             customerPhone={order.customerPhone!}
             onClose={() => setShowCustomerHistory(false)}
+            onCloseAll={hideHeader ? undefined : onClose}
           />
         </div>
       )}

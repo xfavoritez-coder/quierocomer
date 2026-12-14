@@ -466,6 +466,7 @@ export default function PastOrderDetail({
             customerName={order.customerName}
             customerPhone={order.customerPhone}
             onClose={() => setShowCustomerHistory(false)}
+            onCloseAll={mobileClose || !backLabel ? onClose : undefined}
           />
         </div>
       )}
