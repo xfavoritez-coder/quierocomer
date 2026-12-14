@@ -160,7 +160,7 @@ function Editor({ m, rid, toteat, cats, prods, onClose, onListo, onAbrir }: { m:
       const cg = t.groups[i]; if (!cg) return;
       if (x.showFinal) extra.push(reqJson("PUT", { groupId: cg.id, showOptionFinalPrice: true }));
       if (x.repetir) extra.push(reqJson("PUT", { groupId: cg.id, allowRepeat: true }));
-      x.opts.forEach((o, j) => { const co = cg.options[j]; if (co && !o.hay) extra.push(reqJson("PUT", { optionId: co.id, isHidden: true })); });
+      x.opts.forEach((o, j) => { const co = cg.options[j]; if (!co) return; if (!o.hay) extra.push(reqJson("PUT", { optionId: co.id, isHidden: true })); if (o.toteat) extra.push(reqJson("PUT", { optionId: co.id, toteatProductId: o.toteat })); });
     });
     if (conPlatos) platos.forEach((p) => extra.push(reqJson("PUT", { templateId: t.id, assignDishId: p.id })));
     await Promise.all(extra);
@@ -193,14 +193,16 @@ function Editor({ m, rid, toteat, cats, prods, onClose, onListo, onAbrir }: { m:
       const orden: string[] = [];
       for (const o of x.opts) {
         const precio = precioN(o.precio);
+        const codeNow = o.toteat || null;
         if (!o.id) {
-          const no: Opt = await reqJson("PUT", { addOptionToGroup: gid, name: o.name.trim(), priceAdjustment: precio });
+          const no: Opt = await reqJson("PUT", { addOptionToGroup: gid, name: o.name.trim(), priceAdjustment: precio, toteatProductId: codeNow });
           o.id = no.id; // si algo falla después, al reintentar no se vuelve a crear (no se duplica)
           if (!o.hay) cambios.push(reqJson("PUT", { optionId: no.id, isHidden: true }));
           orden.push(no.id);
         } else {
           const oo = og?.options.find((y) => y.id === o.id);
-          if (oo && (oo.name !== o.name.trim() || oo.priceAdjustment !== precio || !!oo.isHidden !== !o.hay)) cambios.push(reqJson("PUT", { optionId: o.id, name: o.name.trim(), priceAdjustment: precio, isHidden: !o.hay }));
+          const codePrev = oo?.toteatProductId || null;
+          if (oo && (oo.name !== o.name.trim() || oo.priceAdjustment !== precio || !!oo.isHidden !== !o.hay || codePrev !== codeNow)) cambios.push(reqJson("PUT", { optionId: o.id, name: o.name.trim(), priceAdjustment: precio, isHidden: !o.hay, toteatProductId: codeNow }));
           orden.push(o.id);
         }
       }
@@ -268,13 +270,14 @@ function Editor({ m, rid, toteat, cats, prods, onClose, onListo, onAbrir }: { m:
       </div>
 
       <div className="q-sec"><h4>Opciones</h4>
-        <div className="mo-oh"><span /><span>Nombre</span><span>Precio extra</span><span>Estado</span><span /></div>
+        <div className={`mo-oh${toteat ? " cod" : ""}`}><span /><span>Nombre</span>{toteat && <span>Código Toteat</span>}<span>Precio extra</span><span>Estado</span><span /></div>
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDrag}>
           <SortableContext items={g.opts.map((o) => o.key)} strategy={verticalListSortingStrategy}>
             {g.opts.map((o) => <Arrastrable key={o.key} id={o.key}>{(asa) => (
-              <div className="mo-or">
+              <div className={`mo-or${toteat ? " cod" : ""}`}>
                 <span className="mc-asa" {...asa} aria-label="Arrastrar para ordenar"><GripVertical /></span>
                 <input className="mo-in" value={o.name} placeholder="Ej: Tofu" onChange={(e) => setO(o.key, { name: e.target.value })} />
+                {toteat && <input className="mo-cod" value={o.toteat || ""} placeholder="—" title="Código del producto en Toteat" aria-label={`Código Toteat de ${o.name || "la opción"}`} onChange={(e) => setO(o.key, { toteat: e.target.value.trim() || null })} />}
                 <span className="mo-pr"><i>+$</i><input inputMode="numeric" value={o.precio ? Number(precioN(o.precio)).toLocaleString("es-CL") : ""} placeholder="0" onChange={(e) => setO(o.key, { precio: e.target.value.replace(/[^\d-]/g, "") })} /></span>
                 <button type="button" aria-pressed={!o.hay} title={o.hay ? "Toca para marcarla agotada" : "Toca para volver a ofrecerla"} className={`mo-est${o.hay ? "" : " ago"}`} onClick={() => setO(o.key, { hay: !o.hay })}><i />{o.hay ? "Disponible" : "Agotada"}</button>
                 <button type="button" className="mo-x" aria-label={`Quitar ${o.name}`} onClick={() => setG({ opts: g.opts.filter((y) => y.key !== o.key) })}><X /></button>
@@ -309,7 +312,7 @@ function Editor({ m, rid, toteat, cats, prods, onClose, onListo, onAbrir }: { m:
 
       {toteat && <div className="q-sec"><h4>Toteat</h4>
         {!sinCodigo.length ? <div className="mc-ok">✓ Todas las opciones con precio tienen su código de Toteat.</div>
-          : <div className="mc-aviso">{sinCodigo.slice(0, 3).map((o) => `«${o.name.trim()}» (${mas(precioN(o.precio))})`).join(", ")}{sinCodigo.length > 3 ? ` y ${sinCodigo.length - 3} más` : ""} {sinCodigo.length === 1 ? "no tiene" : "no tienen"} código de Toteat. Llega a Toteat sin el detalle. <a href="/panel/menus?tab=toteat">Asignar código →</a></div>}
+          : <div className="mc-aviso">{sinCodigo.slice(0, 3).map((o) => `«${o.name.trim()}» (${mas(precioN(o.precio))})`).join(", ")}{sinCodigo.length > 3 ? ` y ${sinCodigo.length - 3} más` : ""} {sinCodigo.length === 1 ? "no tiene" : "no tienen"} código de Toteat. Llega a Toteat sin el detalle. Escríbelo en la columna «Código Toteat» de cada opción, arriba.</div>}
       </div>}
 
       {m && <div className="q-sec mc-row"><Btn onClick={duplicar}>Duplicar</Btn><Btn kind="danger" onClick={() => setBorrar(true)}>Eliminar modificador</Btn></div>}
@@ -410,6 +413,10 @@ function Estilos() {
     .q .mo-qs button{padding:6px 12px;border-radius:999px;border:1px solid var(--pline);font-size:13px;font-weight:600;color:var(--ink2);background:#fff}
     .q .mo-qs button.is-on{background:#F1EFEA;border-color:#D6D3CD;color:var(--ink)}
     .mo-oh,.mo-or{display:grid;grid-template-columns:18px 1fr 112px 104px 22px;gap:8px;align-items:center}
+    .mo-oh.cod,.mo-or.cod{grid-template-columns:18px 1fr 96px 108px 104px 22px}
+    .q .mo-cod{width:100%;font:600 13px var(--mono);padding:10px 8px;border:1px solid var(--pline);border-radius:10px;background:#fff;color:var(--ink);outline:none;min-width:0;text-align:center}
+    .q .mo-cod:focus{border-color:var(--amber);box-shadow:0 0 0 4px var(--amber-tint2)}
+    .q .mo-cod::placeholder{color:#C9C5BD;font-weight:400}
     .mo-est{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 10px;border-radius:999px;border:0;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;background:#ECFDF3;color:#15803D;box-shadow:inset 0 0 0 1px #BBF7D0;white-space:nowrap}
     .mo-est i{width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
     .mo-est.ago{background:#FEF2F2;color:#B91C1C;box-shadow:inset 0 0 0 1px #FECACA}
@@ -442,6 +449,7 @@ function Estilos() {
       .mo-hd>div:first-child{display:contents}.mo-hd h1{grid-column:1;grid-row:1;margin:0}
       .mo-hd .q-lead{grid-column:1/-1;grid-row:2}.mo-hd .mc-hd-a{grid-column:2;grid-row:1}
       .mo-card{padding:14px 40px 14px 14px}.mo-grid{gap:10px}
-      .mo-grid{grid-template-columns:1fr}.mo-oh,.mo-or{grid-template-columns:16px 1fr 84px 96px 20px;gap:6px}}
+      .mo-grid{grid-template-columns:1fr}.mo-oh,.mo-or{grid-template-columns:16px 1fr 84px 96px 20px;gap:6px}
+      .mo-oh.cod,.mo-or.cod{grid-template-columns:14px 1fr 62px 72px 84px 18px;gap:5px}}
   `}</style>;
 }
