@@ -5,8 +5,9 @@ import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Box, PageHead, Switch, Toast, V2Styles } from "@/components/v2/ui";
 
 import CargaQC from "@/components/v2/CargaQC";
-type Cfg = { ingresoManualEnabled: boolean; mostrarPreciosConIva: boolean; conteoCiego: boolean; recordatorioConteo: string | null; avisoMinimo: boolean; mostrarUnidadEnNombre: boolean; mostrarPresentacionEnNombre: boolean; mostrarVistaGaleria: boolean; ingresoConIva: boolean; camposObligatorios: boolean; retiroMotivos: string[]; locales: string[]; descuentoVentaAuto: boolean; descuentoDisponible?: boolean };
+type Cfg = { ingresoManualEnabled: boolean; mostrarPreciosConIva: boolean; conteoCiego: boolean; recordatorioConteo: string | null; avisoMinimo: boolean; mostrarUnidadEnNombre: boolean; mostrarPresentacionEnNombre: boolean; mostrarVistaGaleria: boolean; ingresoConIva: boolean; camposObligatorios: boolean; nombreFormato: string; retiroMotivos: string[]; locales: string[]; descuentoVentaAuto: boolean; descuentoDisponible?: boolean };
 const REC: [string, string][] = [["lunes", "Cada lunes"], ["diario", "Cada día"], ["quincena", "Cada 15 días"], ["fin_mes", "A fin de mes"], ["", "Nunca"]];
+const FMT: [string, string][] = [["free", "Texto libre (tal cual lo escribes)"], ["upper", "TODO EN MAYÚSCULAS"], ["capitalize", "Primera letra en mayúscula"]];
 
 export default function ConfiguracionV2() {
   const session = useSessionContext();
@@ -61,6 +62,10 @@ export default function ConfiguracionV2() {
           <Switch on={cfg.mostrarPresentacionEnNombre} onChange={(v) => save({ mostrarPresentacionEnNombre: v })} label="Mostrar la presentación en el nombre del producto" hint="En Stock, junto al nombre aparece su contenido por unidad: «Azúcar mini (5 g)», «Té Lipton (100 un)». Solo en los insumos que tienen presentación definida." />
           <Switch on={cfg.mostrarVistaGaleria} onChange={(v) => save({ mostrarVistaGaleria: v })} label="Ver los productos en cuadrícula (galería)" hint="En Stock, los insumos se muestran como tarjetas en una cuadrícula que aprovecha todo el ancho de la pantalla, en vez de una lista. Ideal para computador." />
           <Switch on={cfg.camposObligatorios} onChange={(v) => save({ camposObligatorios: v })} label="Campos no opcionales obligatorios al crear un producto" hint="Al crear un insumo, exige completar todos los campos que no están marcados como «opcional»: nombre, precio, aprovechamiento y familia. Los marcados como opcional (mínimo, presentación, foto) siguen siendo opcionales." />
+          <div className="q-bcr"><b>Formato del nombre del producto</b>
+            <select value={cfg.nombreFormato || "free"} onChange={(e) => save({ nombreFormato: e.target.value })}>{FMT.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+          </div>
+          <p className="q-bcp">Al crear o editar un insumo, su nombre se guarda con este formato. No cambia los nombres que ya existen hasta que los vuelvas a editar.</p>
         </Box>
         <Box title="Stock"><Switch on={cfg.ingresoManualEnabled} onChange={(v) => save({ ingresoManualEnabled: v })} label="Permitir ingreso manual" hint="Si lo apagas, el botón «+ Ingreso» del insumo se oculta y el stock solo entra con Compras. Los retiros y mermas siguen disponibles." /></Box>
         <div id="retiro-motivos"><Box title="Motivos de retiro manual">
