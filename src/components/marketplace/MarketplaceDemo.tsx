@@ -13,9 +13,15 @@ import type { MkData, MkLocal, MkPlato } from "@/lib/marketplace/demo";
 import type { StorefrontData, StoreProduct, StoreOptionGroup } from "@/lib/ecommerce/storefront-data";
 import type { CartItem, CartItemOption } from "@/lib/ecommerce/cart-store";
 import { computeDistanceFee, type DeliveryConfig } from "@/lib/ecommerce/delivery";
+import { loadGoogleMaps } from "@/lib/ecommerce/useGoogleMaps";
+import GMapa, { type GPin } from "./GMapa";
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type GAny = any;
 
 type Mode = "despacho" | "retiro" | "local";
-type Tab = "platos" | "locales" | "mapa";
+type Tab = "platos" | "locales";
+type Vista = "inicio" | "res" | "mapa";
 type Place = { n: string; lat: number; lng: number };
 type Modal =
   | { k: "where" }
@@ -31,10 +37,16 @@ const P: Record<string, string> = {
   back: '<path d="m15 6-6 6 6 6"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
   bag: '<path d="M5 8h14l-1 13H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>', bike: '<circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="M6 17h4l3-7h3l2 7M10 10h3"/>',
   walk: '<circle cx="13" cy="4.5" r="2"/><path d="m9 21 2-6 3 3v3M8 11l3-3 3 2 2 3M11 8l-1 6"/>', heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
-  nav: '<path d="m3 11 18-8-8 18-2-8z"/>', menu: '<path d="M4 7h16M4 12h16M4 17h10"/>', check: '<path d="m5 12 5 5 9-10"/>',
+  nav: '<path d="m3 11 18-8-8 18-2-8z"/>', menu: '<path d="M4 7h16M4 12h16M4 17h16"/>', check: '<path d="m5 12 5 5 9-10"/>',
   map: '<path d="m9 4-6 3v13l6-3 6 3 6-3V4l-6 3z"/><path d="M9 4v13M15 7v13"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   book: '<path d="M12 6.5C10.5 5 8 4.5 4 4.5v14c4 0 6.5.5 8 2 1.5-1.5 4-2 8-2v-14c-4 0-6.5.5-8 2z"/><path d="M12 6.5v14"/>',
   loc: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/>',
+  tag: '<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
+  home: '<path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/>',
+  grid: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>',
+  store: '<path d="M4 9h16l-1.5-5h-13z"/><path d="M5 9v11h14V9"/><path d="M10 20v-5h4v5"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6"/><path d="M12 17h.01"/>',
+  gps: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
   ext: '<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
 };
 function Ic({ n, s = 18, c = "currentColor", w = 2 }: { n: string; s?: number; c?: string; w?: number }) {
@@ -153,7 +165,7 @@ function OptsModal({ prod, localName, onAdd }: { prod: StoreProduct; localName: 
 export default function MarketplaceDemo({ data }: { data: MkData }) {
   const [mode, setMode] = useState<Mode>("despacho");
   const [place, setPlace] = useState<Place>(COMUNAS[0]);
-  const [view, setView] = useState<"inicio" | "res">("inicio");
+  const [view, setView] = useState<Vista>("inicio");
   const [q, setQ] = useState("");
   const [qIn, setQIn] = useState("");
   const [tab, setTab] = useState<Tab>("platos");
@@ -175,6 +187,16 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     const f = () => setNarrow(mq.matches); f();
     mq.addEventListener("change", f); return () => mq.removeEventListener("change", f);
   }, []);
+  const [menu, setMenu] = useState(false); // menú hamburguesa
+  const [gFail, setGFail] = useState(!data.mapsKey); // Google Maps no disponible → mapa dibujado
+  const [mapVis, setMapVis] = useState(false); // el mapa de inicio ya entró en pantalla (carga diferida)
+  const [reFit, setReFit] = useState(0);
+  const prevRef = useRef<HTMLDivElement | null>(null);
+  const acRef = useRef<HTMLInputElement | null>(null);
+  const carRef = useRef<HTMLDivElement | null>(null);
+  const carT = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const carAuto = useRef(0); // hasta cuándo el scroll del carrusel es automático (no lo hizo el usuario)
+  const volverA = useRef<"inicio" | "res">("inicio");
   const tiendas = useRef<Record<string, StorefrontData | null>>({});
   const [, forceTick] = useState(0);
   const listo = useRef(false);
@@ -216,14 +238,30 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     return () => { window.removeEventListener("focus", revisar); document.removeEventListener("visibilitychange", revisar); };
   }, [sent, L]);
 
-  // Body sin scroll con modal abierto.
+  // Body sin scroll con modal, menú o mapa completo abiertos.
+  const lock = !!modal || menu || view === "mapa";
   useEffect(() => {
-    if (!modal) return;
+    if (!lock) return;
     const o = document.body.style.overflow; document.body.style.overflow = "hidden";
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setModal(null); };
+    return () => { document.body.style.overflow = o; };
+  }, [lock]);
+  useEffect(() => {
+    if (!modal && !menu) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { setModal(null); setMenu(false); } };
     window.addEventListener("keydown", esc);
-    return () => { document.body.style.overflow = o; window.removeEventListener("keydown", esc); };
-  }, [modal]);
+    return () => window.removeEventListener("keydown", esc);
+  }, [modal, menu]);
+  // Botón «atrás» del celular: vuelve a la vista anterior (resultados, mapa) en vez de salir del sitio.
+  useEffect(() => {
+    const f = (e: PopStateEvent) => {
+      const v = (e.state as { mkv?: string } | null)?.mkv;
+      setModal(null); setMenu(false);
+      if (v === "res" || v === "mapa") setView(v);
+      else { setView("inicio"); setQ(""); setQIn(""); }
+    };
+    window.addEventListener("popstate", f);
+    return () => window.removeEventListener("popstate", f);
+  }, []);
 
   // ── Reglas de negocio ──
   const loc = (id: string) => L.get(id)!;
@@ -310,6 +348,8 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     if (m) { max = +m[2].replace(/\./g, ""); s = s.replace(m[0], " "); }
     if (/\bvegan[oa]s?\b/.test(s)) { veg = true; s = s.replace(/\bvegan[oa]s?\b/, " "); }
     if (/\bvegetarian[oa]s?\b/.test(s)) { vgt = true; s = s.replace(/\bvegetarian[oa]s?\b/, " "); }
+    let of = false;
+    if (/\bofertas?\b/.test(s)) { of = true; s = s.replace(/\bofertas?\b/, " "); }
     const sin: string[] = []; s = s.replace(/\bsin\s+(\w+)/g, (_a, w: string) => { sin.push(w); return " "; });
     const words = s.split(/\s+/).filter((w) => w && !STOP.has(w));
     const st = (w: string) => w.replace(/(es|s)$/, "");
@@ -318,6 +358,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
       if (max && d.p > max) return false;
       if (veg && d.dt !== "VEGAN") return false;
       if (vgt && d.dt === "OMNIVORE") return false;
+      if (of && !d.op) return false;
       if (f.abierto && mode !== "local" && l.cli && !l.open) return false;
       if (f.onl && mode !== "local" && !l.cli) return false;
       const h0 = norm(d.n + " " + d.cat + " " + d.ds), h = h0 + " " + norm(l.n + " " + (l.com || ""));
@@ -335,19 +376,48 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q, f, mode, data.platos, L, KW]);
 
-  const go = (query: string, t: Tab = "platos") => {
-    setQ(query); setQIn(query); setTab(t); setNVer(48); setF((x) => ({ ...x, max: 0, veg: false, vgt: false }));
-    setView("res"); window.scrollTo(0, 0);
-    const w = norm(query).trim(); if (w) { const h = leer<string[]>("qc-demo-hist", []); guardar("qc-demo-hist", [w, ...h.filter((x) => x !== w)].slice(0, 6)); }
+  // Cambia de vista dejando una entrada en el historial (el «atrás» del celular vuelve aquí).
+  const abrirVista = (v: "res" | "mapa") => {
+    if (view === v) return;
+    if (v === "mapa") volverA.current = view === "res" ? "res" : "inicio";
+    try { window.history.pushState({ mkv: v }, ""); } catch { /* sin historial */ }
+    setView(v);
+    if (v === "res") window.scrollTo(0, 0);
   };
-  const home = () => { setView("inicio"); setQ(""); setQIn(""); window.scrollTo(0, 0); };
+  const go = (query: string, t: Tab | "mapa" = "platos") => {
+    setQ(query); setQIn(query); setNVer(48); setF((x) => ({ ...x, max: 0, veg: false, vgt: false }));
+    const w = norm(query).trim(); if (w) { const h = leer<string[]>("qc-demo-hist", []); guardar("qc-demo-hist", [w, ...h.filter((x) => x !== w)].slice(0, 6)); }
+    if (t === "mapa") { abrirVista("mapa"); return; }
+    setTab(t); abrirVista("res"); window.scrollTo(0, 0);
+  };
+  const enHist = () => { try { return !!(window.history.state as { mkv?: string } | null)?.mkv; } catch { return false; } };
+  const home = () => {
+    setQ(""); setQIn(""); setMenu(false);
+    if (view !== "inicio" && enHist()) window.history.back(); else setView("inicio");
+    window.scrollTo(0, 0);
+  };
+  const cerrarMapa = () => {
+    if (enHist()) window.history.back();
+    else if (volverA.current === "res") setView("res"); else home();
+  };
+  const abrirWhere = () => { setMenu(false); setTmpMode(mode); setTmpPlace(place); setGeoErr(null); setModal({ k: "where" }); };
 
   // ── Piezas de UI ──
   const short = place.n;
   const mn = MODES.find((m) => m[0] === mode)!;
+  const modoTxt = mode === "despacho" ? "Despacho a" : mode === "retiro" ? "Retiro cerca de" : "Ir a comer cerca de";
+  // Celular: ícono del modo + «Despacho a / Providencia». Computador: pin + lugar + chip del modo.
   const locBtn = (c = "") => (
-    <button className={`loc ${c}`} onClick={() => { setTmpMode(mode); setTmpPlace(place); setGeoErr(null); setModal({ k: "where" }); }} aria-label="Cambiar dirección o forma de recibir">
-      <PinF /><span className="la">{short}</span><Ic n="chev" s={15} c="#A8A29E" w={2.4} /><span className="lsp" /><span className="lm"><Ic n={mn[2]} s={15} c="#FEAC01" w={2.3} />{mn[1]}</span>
+    <button className={`loc ${c}`} onClick={abrirWhere} aria-label={`${modoTxt} ${short}. Cambiar`}>
+      <span className="lpin"><PinF /></span>
+      <span className="lmi"><Ic n={mn[2]} s={17} c="#A86E00" w={2.3} /></span>
+      <span className="lt"><small>{modoTxt}</small><span className="la">{short}</span></span>
+      <Ic n="chev" s={15} c="#A8A29E" w={2.4} /><span className="lsp" /><span className="lm"><Ic n={mn[2]} s={15} c="#FEAC01" w={2.3} />{mn[1]}</span>
+    </button>
+  );
+  const locChip = (c = "") => (
+    <button className={`chip lch ${c}`} onClick={abrirWhere} aria-label={`${modoTxt} ${short}. Cambiar`}>
+      <Ic n={mn[2]} s={14} c="#A86E00" w={2.3} /><b>{short}</b><Ic n="chev" s={13} c="#A8A29E" w={2.4} />
     </button>
   );
   const logo = (l: MkLocal, s = 40, cls = "logo") =>
@@ -359,8 +429,8 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     ) : <span className={cls + " lgi"} style={{ width: s, height: s }}>{l.n.trim().slice(0, 1).toUpperCase()}</span>;
   const vegB = (d: MkPlato) => (d.dt === "VEGAN" ? <span className="veg"><Leaf />Vegano</span> : d.dt === "VEGETARIAN" ? <span className="veg"><Leaf />Vegetariano</span> : null);
   const okb = () => <span className="okb"><Ic n="bag" s={12} c="#A86E00" w={2.4} />Pide online</span>;
-  const scb = () => <span className="scb"><Ic n="book" s={12} c="#78716C" w={2.2} />Solo carta</span>;
-  const stB = (id: string) => (mode === "local" ? null : loc(id).cli ? okb() : scb());
+  const stB = (id: string) => (mode !== "local" && loc(id).cli ? okb() : null);
+  const pct = (d: MkPlato) => (d.op && d.op > d.p ? Math.round((1 - d.p / d.op) * 100) : 0);
   const meta = (id: string) => {
     const l = loc(id);
     const est = estadoTxt(l);
@@ -384,13 +454,13 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     const l = loc(d.l);
     let act: React.ReactNode = null;
     if (canOrder(d.l)) act = d.so ? <span className="scb">Agotado</span> : qty(d) && d.oq === 0 ? stepper(d, "qt") : <div className="add" onClick={(e) => { e.stopPropagation(); inc(d); }}><Ic n="plus" s={18} c="#fff" w={2.8} /></div>;
-    else if (!l.cli && mode !== "local") act = scb();
     else if (l.cli && mode !== "local") act = <span className="scb">{l.open ? "No disponible" : "Cerrado"}</span>;
+    const pc = pct(d);
     return (
-      <div key={d.id} className={`dc${!l.cli && mode !== "local" ? " solo" : ""}`} onClick={() => openLocal(d.l)}>
-        <div className="ph"><img src={img(d.im)} alt="" loading="lazy" />{act}{vegB(d)}</div>
+      <div key={d.id} className="dc" onClick={() => openLocal(d.l)}>
+        <div className={`ph${pc >= 5 ? " hd" : ""}`}><img src={img(d.im)} alt="" loading="lazy" />{pc >= 5 ? <span className="dsc">-{pc}%</span> : null}{act}{vegB(d)}</div>
         <h4>{d.n}</h4>
-        <div className="pr">{$$(d.p)}{d.op ? <s className="op">{$$(d.op)}</s> : null}</div>
+        <div className={`pr${d.op ? " of" : ""}`}>{$$(d.p)}{d.op ? <s className="op">{$$(d.op)}</s> : null}</div>
         <div className="lc ell">{l.n}{l.km != null ? ` · ${kmTxt(l.km)}` : ""}</div>
       </div>
     );
@@ -402,33 +472,31 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   );
   const ritem = (d: MkPlato) => {
     const l = loc(d.l);
-    const so = !l.cli && mode !== "local";
     let bt: React.ReactNode, extra: React.ReactNode = null;
     if (canOrder(d.l)) bt = d.so ? <span className="scb">Agotado</span> : qty(d) && d.oq === 0 ? stepper(d) : <button className="btn" onClick={() => inc(d)}><Ic n="plus" s={15} c="#fff" w={2.8} /> Agregar</button>;
     else if (mode === "local") bt = <a className="gh" href={mapsUrl(l)} target="_blank" rel="noopener noreferrer"><Ic n="nav" s={14} /> Cómo llegar</a>;
     else if (l.cli) { bt = <button className="gh" onClick={() => openLocal(l.id)}>Ver local</button>; extra = <div className="nc">{estadoTxt(l)}</div>; }
-    else { bt = quieroBtn(l.id); extra = <div className="nc">Aún no recibe pedidos online</div>; }
+    else bt = <button className="gh" onClick={() => openLocal(l.id)}><Ic n="book" s={14} /> Ver carta</button>;
+    const pc = pct(d);
     return (
-      <div key={d.id} className={`ri${so ? " solo" : ""}`}>
-        <div className="ph" onClick={() => openLocal(d.l)}><img src={img(d.im)} alt="" loading="lazy" />{so ? scb() : null}{vegB(d)}</div>
+      <div key={d.id} className="ri">
+        <div className={`ph${pc >= 5 ? " hd" : ""}`} onClick={() => openLocal(d.l)}><img src={img(d.im)} alt="" loading="lazy" />{pc >= 5 ? <span className="dsc">-{pc}%</span> : null}{vegB(d)}</div>
         <div className="i">
           <h4>{d.n}</h4>
           {d.ds ? <div className="ds">{d.ds}</div> : null}
           <div className="lcl" onClick={() => openLocal(d.l)}>{logo(l, 20)}<span className="ell">{l.n} {l.km != null ? <span className="mut" style={{ fontWeight: 500 }}>· {kmTxt(l.km)}</span> : null}</span></div>
           {extra}
-          <div className="bt"><div><div className="pr">{$$(d.p)}{d.op ? <s className="op">{$$(d.op)}</s> : null}</div></div>{bt}</div>
+          <div className="bt"><div><div className={`pr${d.op ? " of" : ""}`}>{$$(d.p)}{d.op ? <s className="op">{$$(d.op)}</s> : null}</div></div>{bt}</div>
         </div>
       </div>
     );
   };
   const mapsUrl = (l: MkLocal) => l.lat != null && l.lng != null ? `https://www.google.com/maps/search/?api=1&query=${l.lat},${l.lng}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(l.n + " " + (l.dir || l.com || "Santiago"))}`;
-  const divOk = (n: string) => <div className="divi dok" key="dok"><span className="di"><Ic n="bag" s={17} c="#A86E00" w={2.2} /></span><div><b>Pide online <span>· {n}</span></b><p>Pides aquí y el pedido llega directo al local, sin intermediarios.</p></div></div>;
-  const divSc = (n: string) => <div className="divi sc" key="dsc"><span className="di"><Ic n="book" s={17} c="#78716C" w={2.2} /></span><div><b>Solo carta <span>· {n}</span></b><p>Estos locales aún no reciben pedidos online. Puedes ver su carta y precios, o ir al local.</p></div></div>;
-  function split<T>(items: T[], isCli: (x: T) => boolean, render: (x: T) => React.ReactNode, unit: string) {
+  // Primero los que reciben pedidos; después, con un separador suave, el resto (para ir al local).
+  function split<T>(items: T[], isCli: (x: T) => boolean, render: (x: T) => React.ReactNode) {
     if (mode === "local") return items.map(render);
     const a = items.filter(isCli), b = items.filter((x) => !isCli(x));
-    const u = (n: number) => `${n} ${unit}${n === 1 ? "" : unit.endsWith("l") ? "es" : "s"}`;
-    return [a.length && b.length ? divOk(u(a.length)) : null, ...a.map(render), b.length ? divSc(u(b.length)) : null, ...b.map(render)];
+    return [...a.map(render), a.length && b.length ? <div className="divi2" key="dv"><span>Más lugares para ir al local</span></div> : null, ...b.map(render)];
   }
 
   // ── Mapa (posiciones reales proyectadas) ──
@@ -469,9 +537,9 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
           const off = l.cli && mode !== "local" && !canOrder(l.id);
           const on = !prev && sel === l.id;
           return (
-            <div key={l.id} className={`pin${on ? " sel" : ""}${mini && !on ? " mini" : ""}${solo || off ? " solo" : mode !== "local" ? " po" : ""}`} style={{ left: `${pp[i].x}%`, top: `${pp[i].y}%` }}
+            <div key={l.id} className={`pin${on ? " sel" : ""}${mini && !on ? " mini" : ""}${solo || off ? " solo" : mode !== "local" ? " po" : ""}${solo && !on ? " sl" : ""}`} style={{ left: `${pp[i].x}%`, top: `${pp[i].y}%` }}
               onClick={(e) => { e.stopPropagation(); setSel(l.id); if (prev) go("", "mapa"); }}>
-              {logo(l, 24)}{mini && !on ? null : on ? (solo || off ? l.n.split(" ").slice(0, 2).join(" ") : `${l.n.split(" ")[0]} · ${$$(minP(l.id))}`) : solo ? "Solo carta" : off ? "Cerrado" : $$(minP(l.id))}
+              {logo(l, 24)}{mini && !on ? null : on ? (solo || off ? l.n.split(" ").slice(0, 2).join(" ") : `${l.n.split(" ")[0]} · ${$$(minP(l.id))}`) : solo ? null : off ? "Cerrado" : $$(minP(l.id))}
             </div>
           );
         })}
@@ -514,10 +582,8 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     return out;
   };
   const byOrder = (ds: MkPlato[]) => [...ds].sort((a, b) => (canOrder(a.l) ? 0 : loc(a.l).cli ? 1 : 2) - (canOrder(b.l) ? 0 : loc(b.l).cli ? 1 : 2) || (loc(a.l).km ?? 99) - (loc(b.l).km ?? 99));
-  const ofertas = unoPorLocal(byOrder(data.platos.filter((d) => d.op && loc(d.l).cli)));
-  const destacados = unoPorLocal(byOrder(data.platos.filter((d) => d.hero && loc(d.l).cli)));
-  const baratos = unoPorLocal(byOrder(data.platos.filter((d) => d.p <= 9000 && d.p >= 1500 && !/bebida|jugo|agua|gaseosa/.test(norm(d.cat + " " + d.n)))));
-  const dulces = unoPorLocal(byOrder(data.platos.filter((d) => ANTOJOS[9][2].test(norm(d.n + " " + d.cat)))));
+  const cerca = (d: MkPlato) => (loc(d.l).km ?? 0) < 40;
+  const ofertas = unoPorLocal(byOrder(data.platos.filter((d) => d.op && loc(d.l).cli && cerca(d))));
   const [hist, setHist] = useState<string[]>([]);
   useEffect(() => { setHist(leer<string[]>("qc-demo-hist", [])); }, [view]);
   const paraTi = useMemo(() => {
@@ -527,11 +593,12 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
       const ant = ANTOJOS.find(([, k]) => norm(k).replace(/s$/, "") === w.replace(/s$/, ""));
       res.push(...data.platos.filter((d) => (ant ? ant[2].test(norm(d.n + " " + d.cat)) : norm(d.n + " " + d.cat).includes(w))));
     }
-    return unoPorLocal(byOrder(res));
+    return unoPorLocal(byOrder(res.filter(cerca)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hist, data.platos, mode, place]);
 
   const nCli = prevIds.filter((id) => loc(id).cli).length;
+  const prevFit = useMemo(() => [...near.cli.filter((l) => (l.km ?? 99) < 5).slice(0, 3), ...near.sc.slice(0, 6)].map((l) => l.id), [near]);
   const rail = (ds: MkPlato[]) => <div className="rail g">{ds.map((d) => dcard(d))}</div>;
 
   // ── Carrito ──
@@ -601,7 +668,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
                 <a className="gh" href={l.carta} target="_blank" rel="noopener noreferrer"><Ic n="book" s={15} /> Carta completa</a>
                 {!l.cli ? quieroBtn(id) : null}
               </div>
-              {!l.cli ? <div className="want"><p><b>Este local aún no recibe pedidos online.</b> Solo tenemos su carta: puedes verla o ir al local.</p></div> : null}
+              {!l.cli && mode !== "local" ? <div className="want"><p><b>Para ir al local.</b> Mira su carta y cómo llegar.</p></div> : null}
             </>
           ) : null}
           <div style={{ marginTop: 12 }}>
@@ -635,7 +702,10 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
         ))}
       </div>
       <div style={{ fontWeight: 800, marginTop: 18 }}>{tmpMode === "despacho" ? "¿Dónde estás?" : "¿Desde dónde buscas?"}</div>
-      <div className="mnote" style={{ marginTop: 2 }}>La dirección exacta del despacho la pones al pagar, en la tienda del local.</div>
+      {data.mapsKey ? (
+        <div className="fsr"><Ic n="search" s={18} c="#A8A29E" /><input ref={acRef} placeholder="Escribe tu dirección" aria-label="Escribe tu dirección" autoComplete="off" /></div>
+      ) : null}
+      {tmpPlace.n !== "Mi ubicación" && !COMUNAS.some((c) => c.n === tmpPlace.n) ? <div className="okline"><PinF /> {tmpPlace.n}</div> : null}
       <button className={`opt${tmpPlace.n === "Mi ubicación" ? " on" : ""}`} style={{ marginTop: 10 }} onClick={() => {
         setGeoErr(null);
         if (!navigator.geolocation) { setGeoErr("Tu navegador no comparte ubicación."); return; }
@@ -647,14 +717,104 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
       <div className="chips" style={{ flexWrap: "wrap", marginTop: 10 }}>
         {COMUNAS.map((c) => <button key={c.n} className={`chip${tmpPlace.n === c.n ? " on" : ""}`} onClick={() => setTmpPlace(c)}>{c.n}</button>)}
       </div>
-      <button className="btn" style={{ width: "100%", height: 48, marginTop: 18, fontSize: 15 }} onClick={() => { setMode(tmpMode); setPlace(tmpPlace); setModal(null); }}>Listo</button>
+      <div className="mnote" style={{ marginTop: 10 }}>La dirección exacta del despacho la confirmas al pagar, en la tienda del local.</div>
+      <button className="btn" style={{ width: "100%", height: 48, marginTop: 14, fontSize: 15 }} onClick={() => { setMode(tmpMode); setPlace(tmpPlace); setModal(null); }}>Listo</button>
     </div>
   );
+
+  // ── Mapa real (Google) ──
+  const minPor = useMemo(() => {
+    const m = new Map<string, number>(), n = new Map<string, number>();
+    for (const d of q ? res.list : data.platos) { const v = m.get(d.l); if (v == null || d.p < v) m.set(d.l, d.p); n.set(d.l, (n.get(d.l) || 0) + 1); }
+    return { m, n };
+  }, [q, res.list, data.platos]);
+  const pinsDe = (pids: string[], full: boolean): GPin[] => {
+    const out: GPin[] = [];
+    for (const id of pids) {
+      const l = loc(id);
+      if (l.lat == null || l.lng == null) continue;
+      const on = l.cli && mode !== "local", ok = canOrder(id), s = full && sel === id, pr = minPor.m.get(id);
+      const label = s ? `${l.n.split(" ").slice(0, 2).join(" ")}${ok && pr ? " · " + $$(pr) : ""}` : on ? (ok ? (pr ? $$(pr) : "") : l.open ? "" : "Cerrado") : "";
+      out.push({ id, lat: l.lat, lng: l.lng, logo: l.logo ? img(l.logo, 96) : "", ini: l.n.trim().slice(0, 1).toUpperCase(), label, kind: on ? (ok ? "on" : "off") : "dot" });
+    }
+    return out;
+  };
+  // El mapa de inicio se carga recién cuando aparece en pantalla (no pesa al abrir la página).
+  useEffect(() => {
+    if (mapVis || gFail || view !== "inicio") return;
+    const el = prevRef.current;
+    if (!el) return;
+    // Espera a que el navegador esté libre (fotos y página primero) y recién ahí trae Google Maps.
+    let t: ReturnType<typeof setTimeout> | null = null;
+    const libre = () => {
+      const w = window as unknown as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number };
+      if (w.requestIdleCallback) w.requestIdleCallback(() => setMapVis(true), { timeout: 2000 }); else t = setTimeout(() => setMapVis(true), 800);
+    };
+    if (typeof IntersectionObserver === "undefined") { libre(); return; }
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); libre(); } }, { rootMargin: "200px" });
+    io.observe(el);
+    return () => { io.disconnect(); if (t) clearTimeout(t); };
+  }, [mapVis, gFail, view]);
+  // Dirección real con el autocompletado de Google (mismo que usa el checkout de las tiendas).
+  const isWhere = modal?.k === "where";
+  useEffect(() => {
+    if (!isWhere || !data.mapsKey) return;
+    let alive = true;
+    let ac: GAny = null;
+    loadGoogleMaps(data.mapsKey).then(() => {
+      const g = (window as unknown as { google?: GAny }).google;
+      if (!alive || !acRef.current || !g?.maps?.places) return;
+      ac = new g.maps.places.Autocomplete(acRef.current, { componentRestrictions: { country: ["cl"] }, types: ["address"], fields: ["formatted_address", "address_components", "geometry", "name"] });
+      ac.addListener("place_changed", () => {
+        const pl = ac.getPlace();
+        const lc = pl?.geometry?.location;
+        if (!lc) return;
+        const comp = (t: string) => (pl.address_components || []).find((c: { types: string[] }) => c.types.includes(t))?.short_name || "";
+        const n = [comp("route"), comp("street_number")].filter(Boolean).join(" ") || String(pl.formatted_address || pl.name || "").split(",")[0] || "Mi dirección";
+        setTmpPlace({ n, lat: lc.lat(), lng: lc.lng() });
+      });
+    }).catch(() => { /* sin Google: quedan la ubicación y las comunas */ });
+    return () => { alive = false; if (ac) (window as unknown as { google?: GAny }).google?.maps?.event?.clearInstanceListeners(ac); };
+  }, [isWhere, data.mapsKey]);
+  // Al tocar un pin, la tarjeta de ese local aparece en la lista/carrusel.
+  useEffect(() => {
+    if (view !== "mapa" || !sel) return;
+    const el = carRef.current?.querySelector<HTMLElement>(`[data-id="${sel}"]`);
+    carAuto.current = Date.now() + 900;
+    el?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+  }, [sel, view]);
+  // Nueva búsqueda o filtro en el mapa: la lista parte desde el principio y sin local elegido.
+  useEffect(() => {
+    if (view !== "mapa") return;
+    setSel(null);
+    carAuto.current = Date.now() + 900;
+    carRef.current?.scrollTo({ left: 0, top: 0 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q, mode, f.onl, f.abierto, place]);
+  // Al deslizar el carrusel (celular), el local del medio queda elegido y el mapa lo sigue.
+  const onCarScroll = () => {
+    if (!narrow || Date.now() < carAuto.current) return;
+    if (carT.current) clearTimeout(carT.current);
+    carT.current = setTimeout(() => {
+      const el = carRef.current;
+      if (!el) return;
+      const mid = el.scrollLeft + el.clientWidth / 2;
+      let best: string | null = null, bd = 1e9;
+      for (const c of Array.from(el.querySelectorAll<HTMLElement>(".mcd"))) { const d = Math.abs(c.offsetLeft + c.offsetWidth / 2 - mid); if (d < bd) { bd = d; best = c.dataset.id || null; } }
+      if (best) setSel((x) => (x === best ? x : best));
+    }, 160);
+  };
 
   // ── Render ──
   const cartBtn = cartIds.length && mode !== "local" ? <button className="btn cartbtn" onClick={() => setModal({ k: "cart" })}><Ic n="bag" s={16} c="#fff" w={2.4} /> {cartIds.length} pedido{cartIds.length > 1 ? "s" : ""} · {$$(total)}</button> : null;
   const ids = [...new Set(res.list.map((d) => d.l))];
-  const mapIds = (q ? ids : [...near.cli.map((l) => l.id), ...near.sc.slice(0, 30).map((l) => l.id)]).filter((id) => (loc(id).km ?? 999) < 40).slice(0, 45);
+  const mapIds = (q ? ids : [...near.cli.map((l) => l.id), ...near.sc.slice(0, 60).map((l) => l.id)]).filter((id) => {
+    const l = loc(id);
+    if ((l.km ?? 999) > 40) return false;
+    if (!q && mode !== "local" && f.onl && !l.cli) return false;
+    if (!q && mode !== "local" && f.abierto && l.cli && !l.open) return false;
+    return true;
+  }).slice(0, 90);
   const fchips: [keyof typeof f | "m5" | "m10" | "m15", React.ReactNode, boolean][] = [
     ["onl", <><Ic n="bag" s={14} w={2.2} /> Pide online</>, f.onl], ["abierto", "Abierto ahora", f.abierto], ["veg", <><Leaf /> Vegano</>, res.veg], ["vgt", <><Leaf /> Vegetariano</>, res.vgt],
     ["m5", "Hasta $5.000", res.max === 5000], ["m10", "Hasta $10.000", res.max === 10000], ["m15", "Hasta $15.000", res.max === 15000],
@@ -664,37 +824,152 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     return { ...x, [k]: !x[k as keyof typeof x] };
   });
 
+  const irA = (id: string) => {
+    setMenu(false);
+    if (view !== "inicio") home();
+    setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" }), 90);
+  };
+  const conCarrito = cartIds.length > 0 && mode !== "local";
+  const mcard = (k: string) => {
+    const l = loc(k); const ok = canOrder(k); const pr = minPor.m.get(k); const n = q ? minPor.n.get(k) || 0 : 0;
+    return (
+      <div key={k} data-id={k} className={`mcd${sel === k ? " on" : ""}`} onClick={() => setSel(k)}>
+        {logo(l, 46)}
+        <div className="mi2">
+          <b className="ell">{l.n}</b>
+          {meta(k)}
+          <div className="mq ell">{q && n ? `${n} ${n === 1 ? "plato" : "platos"} con «${q}»` : l.cats.slice(0, 3).join(" · ")}{pr ? <> · desde <b>{$$(pr)}</b></> : null}</div>
+        </div>
+        <button className={ok ? "btn" : "gh"} onClick={(e) => { e.stopPropagation(); openLocal(k); }}>{ok ? "Pedir" : "Ver carta"}</button>
+      </div>
+    );
+  };
+  const mapChips = (
+    <>
+      {locChip("fm-lc")}
+      {mode !== "local" ? <button className={`chip${f.onl ? " on" : ""}`} onClick={() => toggleF("onl")}><Ic n="bag" s={14} w={2.2} /> Pide online{f.onl ? <Ic n="x" s={12} c="#A86E00" w={2.8} /> : null}</button> : null}
+      {mode !== "local" ? <button className={`chip${f.abierto ? " on" : ""}`} onClick={() => toggleF("abierto")}>Abierto ahora{f.abierto ? <Ic n="x" s={12} c="#A86E00" w={2.8} /> : null}</button> : null}
+      {antojos.slice(0, 5).map((a) => <button key={a.k} className={`chip${norm(q) === a.k ? " on" : ""}`} onClick={() => go(norm(q) === a.k ? "" : a.k, "mapa")}>{a.n}</button>)}
+    </>
+  );
+  const mapaVista = () => (
+    <div className="fmap">
+      <div className="fm-map">
+        {!gFail && data.mapsKey ? (
+          <GMapa
+            apiKey={data.mapsKey} center={place} pins={pinsDe(mapIds, true)} sel={sel}
+            onSel={(id) => setSel(id)} onMapClick={() => setSel(null)} zoomCtl={!narrow}
+            fitKey={`${place.lat},${place.lng}|${q}|${mode}|${f.onl}|${f.abierto}|${reFit}`} fitIds={q ? mapIds.slice(0, 12) : undefined}
+            pad={narrow ? { top: 124, right: 24, bottom: 130, left: 24 } : { top: 84, right: 48, bottom: 40, left: 48 }}
+            onFail={() => setGFail(true)}
+          />
+        ) : <div className="map">{mapBox(mapIds.slice(0, 45), "full")}</div>}
+      </div>
+      <div className="fm-top">
+        <div className="fm-row">
+          <button className="fm-b" onClick={cerrarMapa} aria-label="Volver"><Ic n="back" s={22} /></button>
+          <form className="fm-s" onSubmit={(e) => { e.preventDefault(); go(qIn.trim(), "mapa"); }}>
+            <Ic n="search" s={18} c="#A8A29E" />
+            <input value={qIn} onChange={(e) => setQIn(e.target.value)} enterKeyHint="search" placeholder="Busca un plato en el mapa" aria-label="Buscar en el mapa" />
+            {q ? <button type="button" aria-label="Borrar búsqueda" onClick={() => go("", "mapa")}><Ic n="x" s={16} c="#78716C" /></button> : null}
+          </form>
+          {conCarrito ? <button className="fm-b fm-cart" onClick={() => setModal({ k: "cart" })} aria-label="Ver mis pedidos"><Ic n="bag" s={19} /><span>{cartIds.length}</span></button> : null}
+        </div>
+        <div className="chips">{mapChips}</div>
+      </div>
+      <div className="fm-locw">{locBtn()}</div>
+      <button className="fm-b fm-me" onClick={() => { setSel(null); setReFit((x) => x + 1); }} aria-label="Volver a mi ubicación"><Ic n="gps" s={20} c="#57534E" /></button>
+      <div className="fm-list" ref={carRef} onScroll={onCarScroll}>
+        <div className="fm-h">{mapIds.length} {mapIds.length === 1 ? "local" : "locales"}{q ? ` con «${q}»` : ` cerca de ${short}`}</div>
+        {mapIds.map((k) => mcard(k))}
+        {!mapIds.length ? <div className="mcd fm-empty"><div className="mi2"><b>No hay locales con «{q}» cerca.</b><div className="mq">Prueba con otro plato o mueve tu ubicación.</div></div></div> : null}
+      </div>
+    </div>
+  );
+  const drawer = () => (
+    <div className="drw" onClick={() => setMenu(false)}>
+      <nav className="dpn" aria-label="Menú" onClick={(e) => e.stopPropagation()}>
+        <div className="dh">
+          <a className="qc" href="/demo" onClick={(e) => { e.preventDefault(); home(); }}><img src="/logo.png" alt="" /><span>Quiero<b>Comer</b></span></a>
+          <button className="dx" onClick={() => setMenu(false)} aria-label="Cerrar menú"><Ic n="x" s={20} /></button>
+        </div>
+        <div className="dbody">
+          {locBtn("dloc")}
+          <h6>Descubre</h6>
+          <button onClick={home}><Ic n="home" />Inicio</button>
+          <button onClick={() => { setMenu(false); go("", "mapa"); }}><Ic n="map" />Mapa de locales</button>
+          {ofertas.length >= 2 ? <button onClick={() => irA("mk-ofertas")}><Ic n="tag" />Ofertas de hoy</button> : null}
+          {antojos.length ? <button onClick={() => irA("mk-antojos")}><Ic n="grid" />Categorías</button> : null}
+          {mode !== "local" ? <button onClick={() => { setMenu(false); setF((x) => ({ ...x, onl: true })); go(""); }}><Ic n="bag" />Pide online</button> : null}
+          {conCarrito ? <button onClick={() => { setMenu(false); setModal({ k: "cart" }); }}><Ic n="bag" />Mis pedidos <span className="dn">{cartIds.length}</span></button> : null}
+          <h6>Para restaurantes</h6>
+          <a className="btn dcta" href="/registro">Publicar mi local gratis <Ic n="right" s={16} c="#fff" w={2.6} /></a>
+          <a href="/tienda-online"><Ic n="store" />Tienda online</a>
+          <a href="/carta-digital-qr"><Ic n="book" />Carta digital QR</a>
+          <a href="/precios"><Ic n="tag" />Precios</a>
+          <h6>Tu cuenta</h6>
+          <a href="/entrar"><Ic n="user" />Entrar</a>
+          <a href="/contacto"><Ic n="help" />Ayuda y contacto</a>
+        </div>
+      </nav>
+    </div>
+  );
+  const footer = () => (
+    <footer className={`ft${conCarrito ? " cb" : ""}`}>
+      <div className="w">
+        <div className="ftg">
+          <div className="fb">
+            <a className="qc" href="/demo" onClick={(e) => { e.preventDefault(); home(); }}><img src="/logo.png" alt="" /><span>Quiero<b>Comer</b></span></a>
+            <p>Descubre qué y dónde comer. Platos, precios y horarios reales de cada local, y pides directo, sin intermediarios.</p>
+          </div>
+          <div className="fc"><h6>Descubre</h6>
+            <button onClick={() => go("")}>Buscar platos</button>
+            <button onClick={() => go("", "mapa")}>Mapa de locales</button>
+            {ofertas.length >= 2 ? <button onClick={() => irA("mk-ofertas")}>Ofertas de hoy</button> : null}
+            {antojos.length ? <button onClick={() => irA("mk-antojos")}>Categorías</button> : null}
+          </div>
+          <div className="fc"><h6>Para locales</h6>
+            <a href="/registro">Publicar gratis</a>
+            <a href="/tienda-online">Tienda online</a>
+            <a href="/carta-digital-qr">Carta digital QR</a>
+            <a href="/precios">Precios</a>
+          </div>
+          <div className="fc"><h6>QuieroComer</h6>
+            <a href="/entrar">Entrar</a>
+            <a href="/contacto">Contacto</a>
+            <a href="/soporte">Ayuda</a>
+          </div>
+        </div>
+        <div className="fbig" aria-hidden="true">QuieroComer</div>
+        <div className="fl"><span>© {data.generado.slice(0, 4)} QuieroComer · Hecho en Chile</span><span>El costo de despacho final se confirma al pagar en la tienda de cada local.</span></div>
+      </div>
+    </footer>
+  );
+
   return (
     <div className="mk">
-      <header className="top">
-        <div className="w">
-          {view === "inicio" ? (
-            <>
-              <a className="qc" href="/demo" onClick={(e) => { e.preventDefault(); home(); }}><img src="/logo.png" alt="" /><span>Quiero<b>Comer</b></span></a>
-              {locBtn("onlyd")}
-              <div className="sp onlym" style={{ flex: 1 }} />
-              {cartBtn}
-              <a className="av" href="/entrar" aria-label="Entrar"><Ic n="user" s={18} c="#78716C" /></a>
-            </>
-          ) : (
-            <>
-              <button onClick={home} aria-label="Volver"><Ic n="back" s={22} /></button>
-              <a className="qc cartbtn" style={{ background: "none", color: "inherit", padding: 0 }} href="/demo" onClick={(e) => { e.preventDefault(); home(); }}><img src="/logo.png" alt="" /><span>Quiero<b>Comer</b></span></a>
+      {view !== "mapa" ? (
+        <header className="top">
+          <div className="w">
+            {view === "res" ? <button className="hb onlym" onClick={home} aria-label="Volver"><Ic n="back" s={22} /></button> : null}
+            <button className={`hb${view === "res" ? " onlyd" : ""}`} onClick={() => setMenu(true)} aria-label="Abrir menú"><Ic n="menu" s={22} /></button>
+            <a className={`qc${view === "res" ? " onlyd" : ""}`} href="/demo" onClick={(e) => { e.preventDefault(); home(); }} aria-label="QuieroComer, inicio"><img src="/logo.png" alt="" /><span>Quiero<b>Comer</b></span></a>
+            {view === "res" ? (
               <form className="sbox" onSubmit={(e) => { e.preventDefault(); go(qIn, tab); }}>
                 <Ic n="search" s={18} c="#A8A29E" />
                 <input value={qIn} onChange={(e) => setQIn(e.target.value)} enterKeyHint="search" placeholder="Plato, ingrediente o local" aria-label="Buscar" />
               </form>
-              {locBtn("onlyd rs")}
-              {cartBtn}
-            </>
-          )}
-        </div>
-      </header>
+            ) : null}
+            {locBtn(view === "res" ? "onlyd rs" : "hl")}
+            {cartBtn}
+            <a className={`av${view === "res" ? " onlyd" : ""}`} href="/entrar" aria-label="Entrar"><Ic n="user" s={18} c="#78716C" /></a>
+          </div>
+        </header>
+      ) : null}
 
       {view === "inicio" ? (
         <main>
           <div className="w">
-            <div className="mloc onlym">{locBtn()}</div>
             <div className="hero"><h1>Descubre qué y<br />dónde <b>comer</b></h1><p>Pides directo al local, sin intermediarios.</p></div>
             <div className="hsearch">
               <form className="big" onSubmit={(e) => { e.preventDefault(); go(qIn); }}>
@@ -704,50 +979,56 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
               </form>
             </div>
             <div className="hctl"><div className="chips c">
-              <button className="chip" onClick={() => { setF((x) => ({ ...x, onl: true })); go(""); }}><Ic n="bag" s={14} w={2.2} /> Pide online</button>
+              {mode !== "local" ? <button className="chip" onClick={() => { setF((x) => ({ ...x, onl: true })); go(""); }}><Ic n="bag" s={14} w={2.2} /> Pide online</button> : null}
+              {ofertas.length ? <button className="chip" onClick={() => go("ofertas")}><Ic n="tag" s={14} w={2.2} /> Ofertas</button> : null}
               <button className="chip" onClick={() => go("hasta $5.000")}>Hasta $5.000</button>
               <button className="chip" onClick={() => go("vegano")}><Leaf /> Vegano</button>
               <button className="chip" onClick={() => go("vegetariano")}><Leaf /> Vegetariano</button>
-              {antojos.slice(0, 3).map((a) => <button key={a.k} className="chip" onClick={() => go(a.k)}>{a.n}</button>)}
             </div></div>
 
             {antojos.length ? (
-              <div className="sec"><div className="sh"><h2>¿Qué se te antoja?</h2></div>
+              <div className="sec" id="mk-antojos"><div className="sh"><h2>¿Qué se te antoja?</h2></div>
                 <div className="cats">{antojos.map((a) => (
                   <button key={a.k} className="cat" onClick={() => go(a.k)}><img src={img(a.im, 384)} alt="" loading="lazy" /><span>{a.n}<small>{a.c} {a.c === 1 ? "plato" : "platos"}</small></span></button>
                 ))}</div>
               </div>
             ) : null}
 
+            {paraTi.length >= 2 ? <div className="sec"><div className="sh"><h2>Para ti<small>Según lo que has buscado</small></h2></div>{rail(paraTi)}</div> : null}
+
             <div className="sec"><div className="sh"><h2>Cerca de ti<small>{mode === "local" ? "Para ir ahora, ordenados por distancia" : mode === "retiro" ? "Para retirar camino a casa" : "Ordenados por distancia"}</small></h2><a onClick={() => go("", "mapa")}>Ver mapa</a></div>
-              <div className="map hmap" role="button" aria-label="Abrir el mapa completo" onClick={() => go("", "mapa")}>
+              <div className="map hmap" ref={prevRef} role="button" aria-label="Abrir el mapa completo" onClick={() => go("", "mapa")}>
                 {mapBox(prevIds, "prev")}
+                {mapVis && !gFail && data.mapsKey ? (
+                  <GMapa apiKey={data.mapsKey} center={place} pins={pinsDe(prevIds, false)} interactive={false}
+                    fitKey={`${place.lat},${place.lng}|${mode}`} fitIds={prevFit} pad={{ top: 78, right: 36, bottom: 86, left: 36 }}
+                    onSel={(id) => { setSel(id); go("", "mapa"); }} onMapClick={() => go("", "mapa")} onFail={() => setGFail(true)} />
+                ) : null}
                 <div className="mtop"><span className="mi"><Ic n="map" s={18} /></span><div style={{ minWidth: 0 }}><b>{prevIds.length} locales cerca de {short}</b>
-                  {mode === "local" ? <span>Toca un local para ver su carta y cómo llegar</span> : <span className="lg"><i />{nCli} {nCli === 1 ? "recibe" : "reciben"} pedidos online <i className="s" />{prevIds.length - nCli} solo carta</span>}
+                  {mode === "local" ? <span>Toca un local para ver su carta y cómo llegar</span> : <span className="lg"><i />{nCli} con pedido online</span>}
                 </div></div>
                 <button className="btn mgo" onClick={(e) => { e.stopPropagation(); go("", "mapa"); }}><Ic n="map" s={17} c="#fff" w={2.2} /> Ver mapa completo</button>
               </div>
             </div>
 
-            {paraTi.length >= 2 ? <div className="sec"><div className="sh"><h2>Para ti<small>Según lo que has buscado</small></h2></div>{rail(paraTi)}</div> : null}
-            {ofertas.length >= 2 ? <div className="sec"><div className="sh"><h2>Ofertas de hoy<small>Precios rebajados por los mismos locales</small></h2></div>{rail(ofertas)}</div> : null}
-            {destacados.length >= 2 ? <div className="sec"><div className="sh"><h2>Lo que recomiendan los locales</h2></div>{rail(destacados)}</div> : null}
-            {baratos.length ? <div className="sec"><div className="sh"><h2>Rico y barato<small>Platos hasta $9.000</small></h2><a onClick={() => go("hasta $9.000")}>Ver todo</a></div>{rail(baratos)}</div> : null}
-            {dulces.length >= 2 ? <div className="sec"><div className="sh"><h2>Para el antojo dulce</h2><a onClick={() => go("postre")}>Ver todo</a></div>{rail(dulces)}</div> : null}
+            {ofertas.length >= 2 ? (
+              <section className="ofz" id="mk-ofertas">
+                <div className="sh"><h2><span className="ofi"><Ic n="tag" s={17} c="#fff" w={2.4} /></span><span>Ofertas de hoy<small>Rebajas de los mismos locales</small></span></h2><a onClick={() => go("ofertas")}>Ver todas</a></div>
+                {rail(ofertas)}
+              </section>
+            ) : null}
 
             <div className="own">
-              <div><h3>¿Tienes un local?</h3><p>Sube tu carta y recibe pedidos sin comisión.</p><a className="btn" href="/entrar">Sumar mi local gratis <Ic n="right" s={17} c="#fff" w={2.6} /></a></div>
-              <div className="oph">{[baratos[0], destacados[0] || baratos[1], dulces[0] || baratos[2]].filter(Boolean).map((d) => <img key={d!.id} src={img(d!.im, 256)} alt="" loading="lazy" />)}</div>
+              <div><h3>¿Tienes un local?</h3><p>Sube tu carta y recibe pedidos sin comisión.</p><a className="btn" href="/registro">Publicar gratis <Ic n="right" s={17} c="#fff" w={2.6} /></a></div>
+              <div className="oph">{antojos.slice(0, 3).map((a) => <img key={a.k} src={img(a.im, 256)} alt="" loading="lazy" />)}</div>
             </div>
-            <div className="foot">Platos, precios y horarios reales de cada local en QuieroComer. El costo de despacho final y la dirección exacta se confirman al pagar en la tienda del local.</div>
           </div>
         </main>
-      ) : (
+      ) : view === "res" ? (
         <main>
           <div className="w">
             <div className="rbar">
-              <div className="onlym">{locBtn()}</div>
-              <div className="chips">{fchips.map(([k, n, on]) => <button key={k} className={`chip${on ? " on" : ""}`} onClick={() => { if ((k === "veg" || k === "vgt") && on && !f[k]) { go(q.replace(/\bvegan[oa]s?\b|\bvegetarian[oa]s?\b/gi, "").trim(), tab); return; } toggleF(k); }}>{n}{on ? <Ic n="x" s={12} c="#A86E00" w={2.8} /> : null}</button>)}</div>
+              <div className="chips">{locChip("onlym")}{fchips.map(([k, n, on]) => <button key={k} className={`chip${on ? " on" : ""}`} onClick={() => { if ((k === "veg" || k === "vgt") && on && !f[k]) { go(q.replace(/\bvegan[oa]s?\b|\bvegetarian[oa]s?\b/gi, "").trim(), tab); return; } toggleF(k); }}>{n}{on ? <Ic n="x" s={12} c="#A86E00" w={2.8} /> : null}</button>)}</div>
             </div>
             <div className="rlay">
               <aside className="side">
@@ -763,16 +1044,19 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
                 <h5>Locales</h5><div className="mnote" style={{ margin: 0 }}>{ids.length} locales · {ids.filter((k) => loc(k).cli).length} reciben pedidos online</div>
               </aside>
               <section>
-                <div className="tabs">{([["platos", `Platos (${res.list.length})`], ["locales", `Por local (${ids.length})`], ["mapa", "Mapa"]] as [Tab, string][]).map(([k, n]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{n}</button>)}</div>
-                <div className="cnt">{tab === "mapa" && !q ? <>Locales cerca de {short} <span>· {mapIds.length} locales</span></> : <>{q ? `«${q}»` : "Todos los platos"} <span>· {res.list.length} platos en {ids.length} locales</span></>}</div>
-                {!res.list.length && tab !== "mapa" ? (
+                <div className="tabs">
+                  {([["platos", `Platos (${res.list.length})`], ["locales", `Por local (${ids.length})`]] as [Tab, string][]).map(([k, n]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{n}</button>)}
+                  <button onClick={() => abrirVista("mapa")}><Ic n="map" s={15} /> Mapa</button>
+                </div>
+                <div className="cnt">{q ? `«${q}»` : "Todos los platos"} <span>· {res.list.length} platos en {ids.length} locales</span></div>
+                {!res.list.length ? (
                   <div className="empty">No encontramos platos con esa búsqueda.<br /><button className="lnk" style={{ marginTop: 8 }} onClick={() => { setF({ max: 0, veg: false, vgt: false, abierto: false, onl: false }); go(""); }}>Ver todos los platos</button></div>
                 ) : tab === "platos" ? (
                   <>
-                    <div className="list">{split(res.list.slice(0, nVer), (d) => loc(d.l).cli, (d) => ritem(d), "plato")}</div>
+                    <div className="list">{split(res.list.slice(0, nVer), (d) => loc(d.l).cli, (d) => ritem(d))}</div>
                     {res.list.length > nVer ? <button className="gh" style={{ width: "100%", marginTop: 14 }} onClick={() => setNVer((n) => n + 48)}>Ver más platos ({res.list.length - nVer})</button> : null}
                   </>
-                ) : tab === "locales" ? (
+                ) : (
                   split(ids.slice(0, 40), (k) => loc(k).cli, (k) => {
                     const l = loc(k); const ds = res.list.filter((d) => d.l === k).slice(0, 12);
                     return (
@@ -780,41 +1064,30 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
                         <div className="grh" onClick={() => openLocal(k)}>{logo(l, 44)}<div style={{ minWidth: 0 }}><div className="nm"><h3 className="ell">{l.n}</h3>{stB(k)}{l.veg ? <span className="veg"><Leaf />Vegano</span> : null}</div>{meta(k)}</div></div>
                         <div className="rail">{ds.map((d) => dcard(d))}</div>
                         {!l.cli && mode !== "local" ? (
-                          <div className="want"><p><b>{l.n} aún no recibe pedidos online.</b> Puedes ver su carta o ir al local.</p><div className="acts"><a className="gh" href={l.carta} target="_blank" rel="noopener noreferrer"><Ic n="book" s={15} /> Ver carta</a>{quieroBtn(k)}</div></div>
+                          <div className="acts"><a className="gh" href={mapsUrl(l)} target="_blank" rel="noopener noreferrer"><Ic n="nav" s={15} /> Cómo llegar</a><button className="gh" onClick={() => openLocal(k)}><Ic n="book" s={15} /> Ver carta</button></div>
                         ) : <a className="lnk" onClick={() => openLocal(k)} style={{ display: "inline-flex", alignItems: "center", gap: 4, marginTop: 8 }}>Ver toda la carta <Ic n="right" s={14} c="#A86E00" w={2.6} /></a>}
                       </div>
                     );
-                  }, "local")
-                ) : (
-                  <div className="mview">
-                    <div className="map rmap">{mapBox(mapIds, "full")}</div>
-                    <div className="mlist">{split(mapIds, (k) => loc(k).cli, (k) => {
-                      const l = loc(k);
-                      return (
-                        <div key={k} className={`mrow${sel === k ? " on" : ""}`} onClick={() => setSel(k)}>
-                          {logo(l, 40)}
-                          <div style={{ minWidth: 0 }}><div className="nm"><h3 className="ell">{l.n}</h3>{stB(k)}{l.veg ? <span className="veg"><Leaf />Vegano</span> : null}</div>{meta(k)}</div>
-                          <button className="gh" onClick={(e) => { e.stopPropagation(); openLocal(k); }}>{canOrder(k) ? "Pedir" : "Ver carta"}</button>
-                        </div>
-                      );
-                    }, "local")}</div>
-                  </div>
+                  })
                 )}
-                <div className="foot">Platos, precios y horarios reales. El despacho final se confirma al pagar en la tienda de cada local.</div>
               </section>
               <aside className="panel"><div className="in">{cartInner()}</div></aside>
             </div>
           </div>
         </main>
-      )}
+      ) : mapaVista()}
 
-      {cartIds.length && mode !== "local" ? (
+      {view !== "mapa" ? footer() : null}
+
+      {conCarrito && view !== "mapa" ? (
         <div className="cbar">
           <div className="lgs">{cartIds.map((k) => <span key={k} style={{ display: "contents" }}>{logo(loc(k), 32)}</span>)}</div>
           <div className="tx"><b>{cartIds.length} pedido{cartIds.length > 1 ? "s" : ""} · {$$(total)}</b><span className="ell" style={{ display: "block" }}>{cartIds.map((k) => loc(k).n).join(" y ")}</span></div>
           <button className="btn" onClick={() => setModal({ k: "cart" })}>Ver <Ic n="right" s={16} c="#fff" w={2.6} /></button>
         </div>
       ) : null}
+
+      {menu ? drawer() : null}
 
       {modal ? (
         <div className="mod" onClick={() => setModal(null)}>

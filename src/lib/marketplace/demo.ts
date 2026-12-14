@@ -65,6 +65,9 @@ export interface MkData {
   locales: MkLocal[];
   platos: MkPlato[];
   generado: string;
+  // Key de navegador de Google Maps (la misma que el superadmin configura en las tiendas y que
+  // ya viaja pública en cada tienda online). Nunca la key del servidor.
+  mapsKey: string | null;
 }
 
 const MAX_PLATOS_TIENDA = 120;
@@ -110,6 +113,7 @@ async function construir(): Promise<MkData> {
 
   const locales: MkLocal[] = [];
   const platos: MkPlato[] = [];
+  const keys = new Map<string, number>();
 
   const cargadas = await enLotes(visibles, 6, async (t) => {
     try { return { t, d: await getEcommerceStorefront(t.slug) }; } catch { return { t, d: null }; }
@@ -117,6 +121,7 @@ async function construir(): Promise<MkData> {
   for (const { t, d } of cargadas) {
     if (!d) continue;
     const tn = d.tenant;
+    if (tn.googleMapsKey) keys.set(tn.googleMapsKey, (keys.get(tn.googleMapsKey) || 0) + 1);
     const catName = new Map(d.categories.map((c) => [c.id, c.name]));
     const prods = d.products.filter((p) => okImg(p.image_url) && !esEjemplo(p.image_url) && p.price > 0);
     if (prods.length < 3) continue; // tiendas vacías o de prueba sin carta
@@ -213,8 +218,9 @@ async function construir(): Promise<MkData> {
     }
   }
 
-  return { locales, platos, generado: new Date().toISOString() };
+  const mapsKey = [...keys.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+  return { locales, platos, generado: new Date().toISOString(), mapsKey };
 }
 
 /** Datos del marketplace, cacheados 60 s (abierto/cerrado se refresca cada minuto). */
-export const cargarMarketplace = unstable_cache(construir, ["mk-demo-v1"], { revalidate: 60, tags: ["mk-demo"] });
+export const cargarMarketplace = unstable_cache(construir, ["mk-demo-v2"], { revalidate: 60, tags: ["mk-demo"] });
