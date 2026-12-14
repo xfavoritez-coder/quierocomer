@@ -256,7 +256,7 @@ export function DeliveryTab({ c }: { c: Ctx }) {
     {!c.ids && <><PedidosDelivery c={c} /><MapaDelivery c={c} /></>}
     <Caja t="Más detalle de delivery">
       <div className="q-rp-kv">
-        <Link href="/panel/centro-pedidos/reportes-motoristas"><span><b>Reportes de repartidores</b><small>Entregas por día, resumen por repartidor y reenvíos</small></span><strong>→</strong></Link>
+        <Link href="/panel/repartidores/reportes-motoristas"><span><b>Reportes de repartidores</b><small>Entregas por día, resumen por repartidor y reenvíos</small></span><strong>→</strong></Link>
       </div>
     </Caja>
   </>);

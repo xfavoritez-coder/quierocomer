@@ -44,7 +44,7 @@ import { fetchCompartido } from '@/lib/pos/fetchCompartido'
 import { precargarGarzones } from './lib/usePanelGarzones'
 
 // Cocina (KDS) dentro de la app (solo POS embebido): se carga recién cuando se abre.
-const KdsPage = dynamic(() => import('@/app/(panel)/panel/centro-pedidos/kds/page'), { ssr: false })
+const KdsPage = dynamic(() => import('@/app/(panel)/panel/repartidores/kds/page'), { ssr: false })
 
 // POS embebido (diseño nuevo): parte de la dirección → página interna del POS, y pestaña ↔ ?vista=.
 const SUB_INNER: Record<PosSub, string | null> = { tablero: null, tiempos: null, historial: 'historial', configuracion: 'config', cocina: 'kds', agotar: 'agotar' }

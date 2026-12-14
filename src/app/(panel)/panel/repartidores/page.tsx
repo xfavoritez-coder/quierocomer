@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ArrowLeft, Bike, Plus, Pencil, X, Users } from "lucide-react";
 import { toast } from "sonner";
 import { useSessionContext } from "@/lib/admin/SessionContext";
-import ReplayRecorrido from "../seguimiento/ReplayRecorrido";
+import ReplayRecorrido from "./seguimiento/ReplayRecorrido";
 import CargaQC from "@/components/v2/CargaQC";
 
 const F = "var(--font-display)";

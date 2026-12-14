@@ -162,7 +162,7 @@ export const MODS: ModDef[] = [
   },
   {
     slug: "repartidores", nombre: "Repartidores", icon: Bike, cobro: { tipo: "addon", id: "repartidores" }, grupo: "delivery",
-    pitch: "Una app para tus propios repartidores, con seguimiento en vivo.", donde: "Repartidores", abrir: "/panel/centro-pedidos/seguimiento",
+    pitch: "Una app para tus propios repartidores, con seguimiento en vivo.", donde: "Repartidores", abrir: "/panel/repartidores/seguimiento",
     promesa: "Tus repartidores, con seguimiento en vivo",
     ben: [["🛵", "Una app para tu flota", "Cada repartidor ve sus pedidos en su celular."], ["📍", "El cliente lo ve llegar", "Le llega un link para seguir su pedido."], ["🧾", "Asignas en un toque", "Desde el punto de venta eliges quién lleva cada pedido."]],
     vitrina: {

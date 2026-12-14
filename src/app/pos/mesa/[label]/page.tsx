@@ -8,7 +8,7 @@
 import { Suspense } from 'react'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import { usePanelGarzonesState } from '../../lib/usePanelGarzones'
-import { TomarPedidos } from '@/app/(panel)/panel/centro-pedidos/tomar-pedidos/page'
+import { TomarPedidos } from '@/app/(panel)/panel/repartidores/tomar-pedidos/page'
 import { usePosRestaurant } from '../../lib/usePosRestaurant'
 import { staffFirst } from '@/lib/pos/staffOrder'
 

@@ -66,7 +66,7 @@ const C = {
 // Componente reutilizable: recibe el restaurantId por prop (el panel lo toma de
 // la sesión; el POS lo toma de usePosRestaurant). `backHref`/`backLabel` definen
 // el enlace "atrás" según dónde se embeba.
-export function TomarPedidos({ restaurantId, backHref = "/panel/centro-pedidos", backLabel = "Centro de pedidos", disableToteat = false, tableLabel = null, existingOrderId = null, onDone, garzones = [], garzonesLoaded = true, defaultGarzon = null, preloadedData, modalMode = false }: { restaurantId?: string | null; backHref?: string; backLabel?: string; disableToteat?: boolean; tableLabel?: string | null; existingOrderId?: string | null; onDone?: () => void; garzones?: string[]; garzonesLoaded?: boolean; defaultGarzon?: string | null; preloadedData?: StorefrontData | null; modalMode?: boolean }) {
+export function TomarPedidos({ restaurantId, backHref = "/panel/repartidores", backLabel = "Repartidores", disableToteat = false, tableLabel = null, existingOrderId = null, onDone, garzones = [], garzonesLoaded = true, defaultGarzon = null, preloadedData, modalMode = false }: { restaurantId?: string | null; backHref?: string; backLabel?: string; disableToteat?: boolean; tableLabel?: string | null; existingOrderId?: string | null; onDone?: () => void; garzones?: string[]; garzonesLoaded?: boolean; defaultGarzon?: string | null; preloadedData?: StorefrontData | null; modalMode?: boolean }) {
   const [data, setData] = useState<StorefrontData | null>(preloadedData || null);
   const [posAvailable, setPosAvailable] = useState(false);
   const [mapsKey, setMapsKey] = useState<string | null>(null);
@@ -765,7 +765,7 @@ function POS({ data, restaurantId, posAvailable, disableToteat = false, mapsKey,
             <ArrowLeft size={15} /> {backLabel}
           </Link>
           <span style={{ flex: 1, textAlign: "center", fontFamily: F, fontSize: "0.95rem", fontWeight: 800, color: C.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>{isMesa ? `Mesa ${tableLabel}` : tenant.name}</span>
-          <button onClick={() => window.open(backHref.startsWith("/pos") ? "/pos/tomar-pedido" : "/panel/centro-pedidos/tomar-pedidos", "_blank", "noopener")}
+          <button onClick={() => window.open(backHref.startsWith("/pos") ? "/pos/tomar-pedido" : "/panel/repartidores/tomar-pedidos", "_blank", "noopener")}
             style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "7px 12px", borderRadius: 10, border: `1px solid ${C.border}`, background: C.card, color: C.text2, fontFamily: F, fontSize: "0.78rem", fontWeight: 700, cursor: "pointer" }}>
             <ExternalLink size={14} /> Nueva ventana
           </button>
@@ -1057,7 +1057,7 @@ function ConfirmModal({ cart, customerName, customerPhone, deliveryType, address
   );
 }
 
-// Ruta del panel (/panel/centro-pedidos/tomar-pedidos): toma el local de la sesión.
+// Ruta del panel (/panel/repartidores/tomar-pedidos): toma el local de la sesión.
 export default function TomarPedidosPage() {
   const session = useSessionContext();
   return <TomarPedidos restaurantId={session?.selectedRestaurantId} />;

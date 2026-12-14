@@ -213,7 +213,7 @@ function Card({ o, now, canComplete, selected, onReady }: { o: PosOrder; now: nu
 
 export default function KdsPage({
   restaurantId: propRestaurantId,
-  backHref = "/panel/centro-pedidos",
+  backHref = "/panel/repartidores",
   embedded = false,
   restaurantName,
   restaurantCommune,
