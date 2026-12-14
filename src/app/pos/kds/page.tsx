@@ -2,7 +2,7 @@
 
 // KDS de cocina — pantalla completa sin header del POS.
 // El KDS tiene su propio topbar con botón "Volver al POS".
-import KdsPage from '@/app/(panel)/panel/centro-pedidos/kds/page'
+import KdsPage from '@/app/(panel)/panel/repartidores/kds/page'
 import { usePosRestaurant } from '../lib/usePosRestaurant'
 import { usePosSectionGuard } from '../lib/usePosGuard'
 

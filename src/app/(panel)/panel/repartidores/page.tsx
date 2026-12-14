@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ArrowLeft, Bike, Plus, Pencil, X, Users } from "lucide-react";
 import { toast } from "sonner";
 import { useSessionContext } from "@/lib/admin/SessionContext";
-import ReplayRecorrido from "../seguimiento/ReplayRecorrido";
+import ReplayRecorrido from "./seguimiento/ReplayRecorrido";
 import CargaQC from "@/components/v2/CargaQC";
 
 const F = "var(--font-display)";
@@ -44,7 +44,7 @@ export default function RepartidoresPage() {
 
   return (
     <div style={{ maxWidth: 720, margin: "0 auto", padding: "8px 4px 60px" }}>
-      <Link href="/panel/centro-pedidos" style={{ display: "inline-flex", alignItems: "center", gap: 6, fontFamily: FB, fontSize: "0.82rem", color: "var(--adm-text3)", textDecoration: "none", marginBottom: 16 }}>
+      <Link href="/panel" style={{ display: "inline-flex", alignItems: "center", gap: 6, fontFamily: FB, fontSize: "0.82rem", color: "var(--adm-text3)", textDecoration: "none", marginBottom: 16 }}>
         <ArrowLeft size={15} /> Centro de pedidos
       </Link>
       <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 18 }}>

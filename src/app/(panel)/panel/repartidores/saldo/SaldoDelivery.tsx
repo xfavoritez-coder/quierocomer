@@ -78,7 +78,7 @@ export default function SaldoDelivery() {
 
   return (
     <div style={{ maxWidth: 760, margin: "0 auto", padding: "0 4px 40px" }}>
-      <Link href="/panel/centro-pedidos" style={{ display: "inline-flex", alignItems: "center", gap: 6, fontFamily: FB, fontSize: "0.82rem", color: "var(--adm-text2)", textDecoration: "none", marginBottom: 10 }}>
+      <Link href="/panel" style={{ display: "inline-flex", alignItems: "center", gap: 6, fontFamily: FB, fontSize: "0.82rem", color: "var(--adm-text2)", textDecoration: "none", marginBottom: 10 }}>
         <ArrowLeft size={15} /> Centro de pedidos
       </Link>
       <h1 style={{ fontFamily: F, fontSize: "1.6rem", fontWeight: 900, color: "var(--adm-text)", margin: "0 0 2px", display: "flex", alignItems: "center", gap: 10 }}>

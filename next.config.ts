@@ -22,6 +22,12 @@ const nextConfig: NextConfig = {
       // WhatsApp truncó la URL y la mostró como "...quina" — redirige al local correcto
       { source: '/...quina', destination: 'https://quierocomer.com/pedir/el-menu-de-la-esquina', permanent: false },
       { source: '/%E2%80%A6quina', destination: 'https://quierocomer.com/pedir/el-menu-de-la-esquina', permanent: false },
+      // «Centro de pedidos» se renombró a «Repartidores» (su tablero se retiró).
+      // El índice viejo (tablero muerto) manda a Pedidos de la tienda; las subrutas
+      // viajan a /panel/repartidores/* (la gestión de flota quedó como índice).
+      { source: '/panel/centro-pedidos', destination: '/panel/ecommerce/pedidos', permanent: false },
+      { source: '/panel/centro-pedidos/repartidores', destination: '/panel/repartidores', permanent: false },
+      { source: '/panel/centro-pedidos/:path*', destination: '/panel/repartidores/:path*', permanent: false },
     ]
   },
   images: {

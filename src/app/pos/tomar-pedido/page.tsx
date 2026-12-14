@@ -4,7 +4,7 @@
 // tomador de Centro de pedidos, tomando el local de usePosRestaurant. El modo
 // MESA vive en su propia ruta `/pos/mesa/<label>` (no acá) para que el Router
 // Cache de Next no mezcle el parámetro de mesa con esta ruta de retiro.
-import { TomarPedidos } from '@/app/(panel)/panel/centro-pedidos/tomar-pedidos/page'
+import { TomarPedidos } from '@/app/(panel)/panel/repartidores/tomar-pedidos/page'
 import { usePosRestaurant } from '../lib/usePosRestaurant'
 
 export default function PosTomarPedidoPage() {

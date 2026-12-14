@@ -161,11 +161,11 @@ export function buildNav(base: string, opts: { hasToteat?: boolean; plan?: strin
       label: "Motoristas",
       icon: Bike,
       items: [
-        { icon: Navigation, labelKey: "nav_centro_tracking", href: `${base}/centro-pedidos/seguimiento` },
-        { icon: Bike, labelKey: "nav_centro_drivers", href: `${base}/centro-pedidos/repartidores` },
-        { icon: BarChart3, labelKey: "nav_centro_driver_reports", href: `${base}/centro-pedidos/reportes-motoristas` },
+        { icon: Navigation, labelKey: "nav_centro_tracking", href: `${base}/repartidores/seguimiento` },
+        { icon: Bike, labelKey: "nav_centro_drivers", href: `${base}/repartidores` },
+        { icon: BarChart3, labelKey: "nav_centro_driver_reports", href: `${base}/repartidores/reportes-motoristas` },
         // Saldo para delivery: escondida por ahora (ver src/lib/saldoDelivery.ts).
-        ...(SALDO_DELIVERY_VISIBLE ? [{ icon: Wallet, labelKey: "nav_centro_wallet", href: `${base}/centro-pedidos/saldo` }] : []),
+        ...(SALDO_DELIVERY_VISIBLE ? [{ icon: Wallet, labelKey: "nav_centro_wallet", href: `${base}/repartidores/saldo` }] : []),
       ],
     }] : []),
     // `finanzas` (Restaurant.financialEnabled) solo lo pasa el menú nuevo; el menú actual sigue con la lista FINANCIAL_ALLOWED.

@@ -246,7 +246,7 @@ export default function StockV2() {
 
       {open && restaurantId && (
         <InsumoPanel key={sel || ""} restaurantId={restaurantId} it={current} accion={accion} setAccion={(a) => setSp({ accion: a })}
-          fam={current ? minOf(current) : null} alcanza={current ? alc[current.id] : undefined} lw={current ? isLow(current) : false} familias={nombresFam} cfg={cfg}
+          fam={current ? minOf(current) : null} alcanza={current ? alc[current.id] : undefined} lw={current ? isLow(current) : false} familias={nombresFam} famInfo={famMap} cfg={cfg}
           onClose={close} onSaved={(msg, nuevoId) => { say(msg); reloadAll(); if (nuevoId) close(); }}
           onGone={(msg) => { say(msg); close(); reloadAll(); }} onErr={say} />
       )}
@@ -266,10 +266,10 @@ function alcTxt(a?: AlcanzaInfo) {
 }
 const alcBajo = (a?: AlcanzaInfo) => !!a && a.estado === "ok" && a.dias != null && a.dias <= 2;
 
-function InsumoPanel({ restaurantId, it, accion, setAccion, fam, lw, familias, cfg, onClose, onSaved, onGone, onErr, alcanza }: {
+function InsumoPanel({ restaurantId, it, accion, setAccion, fam, lw, familias, famInfo, cfg, onClose, onSaved, onGone, onErr, alcanza }: {
   alcanza?: AlcanzaInfo;
   restaurantId: string; it: Insumo | null; accion: Accion | null; setAccion: (a: Accion | null) => void; fam: Familia | null; lw: boolean;
-  familias: string[]; cfg: { ingresoManual: boolean; conIva: boolean; unidadEnNombre: boolean; presentacionEnNombre: boolean; ingresoConIva: boolean; camposObligatorios: boolean; retiroMotivos: string[] }; onClose: () => void;
+  familias: string[]; famInfo: Map<string, Familia>; cfg: { ingresoManual: boolean; conIva: boolean; unidadEnNombre: boolean; presentacionEnNombre: boolean; ingresoConIva: boolean; camposObligatorios: boolean; retiroMotivos: string[] }; onClose: () => void;
   onSaved: (msg: string, nuevoId?: string) => void; onGone: (msg: string) => void; onErr: (msg: string) => void;
 }) {
   const nuevo = !it;
@@ -294,6 +294,10 @@ function InsumoPanel({ restaurantId, it, accion, setAccion, fam, lw, familias, c
   const [lotes, setLotes] = useState<Lote[]>(it?.lotes ?? []);
   const fileRef = useRef<HTMLInputElement>(null);
   const set = (k: keyof typeof d, v: any) => setD((x) => ({ ...x, [k]: v }));
+  // Elegir una familia EXISTENTE trae su mínimo ya definido (es de la familia, no del insumo);
+  // así no se vuelve a pedir al reusar una familia. Sin config (familia nueva / sin mínimo) → vacío.
+  const pickFamilia = (v: string) => { const cf = famInfo.get(v)?.config; setD((x) => ({ ...x, familia: v, minimo: cf ? String(cf.stockMinimo) : "" })); };
+  const famCfgSel = famInfo.get(d.familia.trim())?.config ?? null;
 
   // Movimiento
   const [mq, setMq] = useState("");
@@ -355,13 +359,15 @@ function InsumoPanel({ restaurantId, it, accion, setAccion, fam, lw, familias, c
     const r = await fetch(nuevo ? "/api/panel/bodega/insumos" : `/api/panel/bodega/insumos/${it!.id}`, { method: nuevo ? "POST" : "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
     const x = await r.json().catch(() => ({}));
     if (!r.ok) { setSaving(false); setErr(x.error || "No se pudo guardar."); return; }
-    // Mínimo: es de la familia (FamiliaConfig). Se guarda solo si cambió y hay familia.
+    // Mínimo: es de la familia (FamiliaConfig), compartido entre sus insumos. Se guarda solo si
+    // CAMBIÓ respecto al de la familia (así reusar una familia NO lo reescribe) y preservando la
+    // cantidad a pedir y el proveedor ya configurados (antes se perdían al crear un insumo nuevo).
     const fm = d.familia.trim();
-    const minPrev = fam?.config && fam.familia === fm ? String(fam.config.stockMinimo) : "";
-    if (fm && d.minimo !== minPrev && d.minimo !== "") {
-      const c = fam?.familia === fm ? fam.config : null;
+    const cExist = famInfo.get(fm)?.config ?? (fam?.familia === fm ? fam?.config ?? null : null);
+    const minPrev = cExist ? String(cExist.stockMinimo) : "";
+    if (fm && d.minimo !== "" && d.minimo !== minPrev) {
       await fetch("/api/panel/bodega/familias", { method: "PUT", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ restaurantId, familia: fm, stockMinimo: d.minimo, cantidadSolicitar: c?.cantidadSolicitar ?? 0, proveedorId: c?.proveedorId ?? null }) }).catch(() => {});
+        body: JSON.stringify({ restaurantId, familia: fm, stockMinimo: d.minimo, cantidadSolicitar: cExist?.cantidadSolicitar ?? 0, proveedorId: cExist?.proveedorId ?? null }) }).catch(() => {});
     }
     setSaving(false);
     if (nuevo) { onSaved("Insumo agregado", x.insumo?.id); return; }
@@ -467,11 +473,14 @@ function InsumoPanel({ restaurantId, it, accion, setAccion, fam, lw, familias, c
       <div className="q-hhex"><span>Costo real para recetas</span><b>{conRend != null ? `${fmt(conRend)}/${u(d.unidad)}` : "—"}</b></div>
       <Field label="Familia" hint="Agrupa variantes que se compran juntas (ej: «Aceite»). El mínimo y el pedido son de la familia.">
         {famNueva
-          ? <div className="q-frow"><input autoFocus value={d.familia} onChange={(e) => set("familia", e.target.value)} placeholder="Nombre de la familia nueva" /><Btn type="button" onClick={() => { setFamNueva(false); set("familia", it?.familia ?? ""); }}>Cancelar</Btn></div>
-          : <div className="q-frow"><select value={d.familia} onChange={(e) => set("familia", e.target.value)}><option value="">Sin familia</option>{familias.map((x) => <option key={x} value={x}>{x}</option>)}</select><Btn type="button" onClick={() => { setFamNueva(true); set("familia", d.nombre.trim()); }}><Plus />Nueva</Btn></div>}
+          ? <div className="q-frow"><input autoFocus value={d.familia} onChange={(e) => set("familia", e.target.value)} placeholder="Nombre de la familia nueva" /><Btn type="button" onClick={() => { setFamNueva(false); pickFamilia(it?.familia ?? ""); }}>Cancelar</Btn></div>
+          : <div className="q-frow"><select value={d.familia} onChange={(e) => pickFamilia(e.target.value)}><option value="">Sin familia</option>{familias.map((x) => <option key={x} value={x}>{x}</option>)}</select><Btn type="button" onClick={() => { setFamNueva(true); setD((x) => ({ ...x, familia: x.nombre.trim(), minimo: "" })); }}><Plus />Nueva</Btn></div>}
       </Field>
       {d.familia.trim() && (
-        <Field label={`Stock mínimo de la familia «${d.familia.trim()}»`} opt hint="Cuando la familia llega a este mínimo, aparece en Por comprar.">
+        <Field label={`Stock mínimo de la familia «${d.familia.trim()}»`} opt
+          hint={famCfgSel
+            ? "Ya definido para esta familia (es compartido por todos sus insumos). Cámbialo solo si quieres actualizarlo para toda la familia."
+            : "Cuando la familia llega a este mínimo, aparece en Por comprar."}>
           <div className="q-cin"><input inputMode="decimal" value={d.minimo} onChange={(e) => set("minimo", e.target.value.replace(/[^\d.]/g, ""))} placeholder="0" /><em>{u(d.unidad)}</em></div>
         </Field>
       )}
