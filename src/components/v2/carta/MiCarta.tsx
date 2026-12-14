@@ -230,7 +230,7 @@ export default function MiCartaV2() {
             {ocultos > 0 && (estado === "ocultos"
               ? <> · <span className="q-agon">{ocultos} {ocultos === 1 ? "oculto" : "ocultos"}<button type="button" onClick={() => { setEstado("todos"); setF("estado", "todos", "todos"); }} title="Volver a ver todos">Ver todos ✕</button></span></>
               : <> · <button type="button" className="q-lnkb" onClick={() => { setF("estado", "ocultos", "todos"); setEstado("ocultos"); }}>{ocultos} {ocultos === 1 ? "oculto" : "ocultos"}</button></>)}</p></div>
-        <div className="q-hd-a"><Btn onClick={imp.abrir} className="q-dsk" data-imp-carta>Importar carta</Btn><Btn kind="pri" onClick={nuevo}><Plus /><span className="q-dsk">Nuevo producto</span><span className="q-mob">Nuevo</span></Btn></div>
+        <div className="q-hd-a q-hd-uno"><Btn onClick={imp.abrir} className="q-dsk" data-imp-carta>Importar carta</Btn><Btn kind="pri" onClick={nuevo}><Plus /><span className="q-dsk">Nuevo producto</span><span className="q-mob">Nuevo</span></Btn></div>
       </div>
 
       {bienv && rid && <BienvenidaCarta rid={rid} ejemplo={!!data && data.productos.length > 0} onDone={(m) => { flash(m); load(); }} />}
@@ -683,6 +683,9 @@ function Styles() {
     .q-sec .q-lnkb{display:inline-block;margin-top:10px;font-size:13px}
     .q-dz{display:flex;gap:8px;flex-wrap:wrap}
     .q-spinw{display:grid;place-items:center;padding:60px 0}.q-spin{width:28px;height:28px;border-radius:50%;border:3px solid var(--amber-tint);border-top-color:#FEAC01;animation:qspin .8s linear infinite}@keyframes qspin{to{transform:rotate(360deg)}}
+    /* Celular (dueño, dic 2026, opción A): «+ Nuevo» compacto arriba a la derecha, al lado del título (Importar carta
+       es solo de computador, así que no baja a una fila propia a lo ancho). */
+    @media(max-width:700px){.q .q-hd>.q-hd-a.q-hd-uno{flex:0 0 auto;margin-left:auto;padding-top:4px}.q .q-hd-a.q-hd-uno>.q-btn:not(.q-ico){flex:none}}
     @media(max-width:900px){
       .q .q-dsk{display:none}.q .q-mob{display:inline-flex}.q-dsk-b{display:none}.q-mob-b{display:block}
       .q-cats{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -16px 12px;padding:0 16px}
