@@ -101,12 +101,6 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
         </div>
       </div>
 
-      <nav className="crm-tabs" aria-label="Estados">
-        {CRM_GRUPOS.map((g) => (
-          <Link key={g.id} href={href({ ver: g.id, estado: null, p: null })} className={ver === g.id ? "on" : undefined}>{g.label} <i>{cuenta(g.estados)}</i></Link>
-        ))}
-        <Link href={href({ ver: "por-seguir", estado: null, p: null })} className={ver === "por-seguir" ? "on" : undefined}>Por seguir hoy <i>{nSeguir}</i></Link>
-      </nav>
 
       <form className="crm-filters" action="/ventas/crm" method="get">
         {ver !== "todos" && <input type="hidden" name="ver" value={ver} />}
