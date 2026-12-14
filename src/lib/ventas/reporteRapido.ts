@@ -23,7 +23,9 @@ export type Rep = { productSales: number; ordersCount: number; tipsTotal: number
   /** Ventas por día (fecha de Chile, YYYY-MM-DD): el gráfico de Inicio en «Esta semana» y «Este mes». */
   daily: Dia[]; channels: Canal[]; products: Producto[];
   /** Lo más vendido de cada canal (mismas claves que channels). */
-  productsBy?: Record<string, Producto[]>; dineInStats?: { totalOrders: number } };
+  productsBy?: Record<string, Producto[]>; dineInStats?: { totalOrders: number };
+  /** Solo con conHoras: venta de cada día (YYYY-MM-DD) por hora de Chile (24 casillas). La usa la proyección de Inicio. */
+  dayHours?: Record<string, number[]> };
 
 function chileHour(d: Date): number {
   const h = parseInt(new Intl.DateTimeFormat("en-US", { timeZone: "America/Santiago", hour: "2-digit", hour12: false }).format(d), 10);
@@ -50,7 +52,7 @@ const enMesa = (o: { isDelivery: boolean | null; tableLabel: string | null; sale
   !o.isDelivery && (!!(o.tableLabel && o.tableLabel.trim()) || o.saleType === "dine-in");
 
 /** Reporte ligero de un rango de fechas para el Inicio. Aplica la misma atribución de carta compartida que Reportes. */
-export async function reporteRapido(restaurantId: string, fromYmd: string, toYmd: string, untilMinute: number | null): Promise<Rep> {
+export async function reporteRapido(restaurantId: string, fromYmd: string, toYmd: string, untilMinute: number | null, conHoras = false): Promise<Rep> {
   const start = chileDayRangeUtc(fromYmd).start;
   const end = chileDayRangeUtc(toYmd).end;
   // «A esta altura»: el corte por la hora actual va solo en el ÚLTIMO día del rango (dic 2026: antes cortaba todos
@@ -129,7 +131,11 @@ export async function reporteRapido(restaurantId: string, fromYmd: string, toYmd
   let productSales = 0, ordersCount = 0, tipsTotal = 0, discountTotal = 0, dineIn = 0;
   const hourly = new Map<number, { sales: number; orders: number }>();
   const daily = new Map<string, { sales: number; orders: number }>();
-  const porDia = (d: Date, sale: number) => { const k = ymdCL(d); const v = daily.get(k) || { sales: 0, orders: 0 }; v.sales += sale; v.orders++; daily.set(k, v); };
+  const dayHours: Record<string, number[]> | null = conHoras ? {} : null;
+  const porDia = (d: Date, sale: number) => {
+    const k = ymdCL(d); const v = daily.get(k) || { sales: 0, orders: 0 }; v.sales += sale; v.orders++; daily.set(k, v);
+    if (dayHours) (dayHours[k] ||= new Array(24).fill(0))[chileHour(d)] += sale;
+  };
   // Descuentos por dónde se dieron (Inicio, dueño dic 2026): cupones de la tienda online, mesa, retiro, delivery…
   const descuentos = new Map<string, { monto: number; n: number }>();
   const desc = (cn: string, monto: number, cupon?: string | null) => {
@@ -196,6 +202,7 @@ export async function reporteRapido(restaurantId: string, fromYmd: string, toYmd
     products: [...products.entries()].map(([name, v]) => ({ name, ...v })).sort((a, b) => b.qty - a.qty).slice(0, 30),
     productsBy: Object.fromEntries([...porCanal.entries()].map(([k, m]) => [k, [...m.entries()].map(([name, v]) => ({ name, ...v })).sort((a, b) => b.qty - a.qty).slice(0, 30)])),
     dineInStats: { totalOrders: dineIn },
+    ...(dayHours ? { dayHours } : {}),
   };
 }
 

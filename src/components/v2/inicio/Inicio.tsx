@@ -11,10 +11,11 @@ import { ValoracionFila, VfStyles } from "@/components/v2/clientes/crm";
 import { abrirRecorrido } from "@/components/v2/Recorrido";
 import AddressPicker from "@/components/admin/AddressPicker";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ExternalLink, Check, MessageCircle, Play, ChevronRight, Store, UtensilsCrossed, Clock, ShoppingBag, ArrowRight, ArrowDown, ArrowUpDown, QrCode, Gift, Bike, Users } from "lucide-react";
+import { ExternalLink, Check, MessageCircle, Play, ChevronRight, Store, UtensilsCrossed, Clock, ShoppingBag, ArrowRight, ArrowDown, ArrowUpDown, QrCode, Gift, Bike, Users, TrendingUp } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Box, Btn, V2Styles, fmt } from "@/components/v2/ui";
 import { useVistaSucursal } from "@/components/v2/vistaSucursal";
+import { proyectar, sumarProy, corto, type HistDia, type Proy } from "./proyeccion";
 
 type Rep = { productSales: number; ordersCount: number; hourly: { hour: number; sales: number; orders: number }[]; daily?: { day: string; sales: number; orders: number }[]; channels: { name: string; sales: number; orders: number }[]; products: { name: string; qty: number; revenue?: number }[]; productsBy?: Record<string, { name: string; qty: number; revenue?: number }[]>; dineInStats?: { totalOrders: number }; tipsTotal?: number; discountTotal?: number; discountsBy?: { name: string; monto: number; n: number }[] };
 // Se marca la primera vez que Inicio termina de cargar en esta pestaña.
@@ -132,7 +133,7 @@ function sumar(reps: Rep[]): Rep {
     discountsBy: [...descs.values()].sort((a, b) => b.monto - a.monto),
   };
 }
-type Suc = { id: string; ventas: number; pedidos: number; antes: number | null };
+type Suc = { id: string; ventas: number; pedidos: number; antes: number | null; /** venta de cada día del período (proyección) */ dias?: Record<string, number> };
 // Bloques por canal (dic 2026): pedidos por WhatsApp (/api/panel/inicio/whatsapp) y carta digital
 // (/api/panel/menu-digital/reportes?que=resumen). Solo lectura.
 type Loy = { activo: boolean; miembros: number; nuevos: number; sellos: number; canjes: number; locales: number };
@@ -186,43 +187,71 @@ function Kpis({ items }: { items: { label: string; value: React.ReactNode; d: Re
   return <div className={`q-kc${items.length === 5 ? " q-kc5" : ""}`}>{items.map((k) => <div key={k.label} className="q-k" style={{ ["--c" as string]: k.c }}><small>{k.label}</small><b>{k.value}</b>{k.d}{k.x}</div>)}</div>;
 }
 
-/** Curva suave del período (área + comparación punteada). Sin datos suficientes, nada. */
-function CurvaKh({ a, b }: { a: (number | null)[]; b: (number | null)[] | null }) {
+/** Curva suave del período (área + comparación punteada). Sin datos suficientes, nada.
+ *  Con proyección (p): la línea sigue punteada desde el último punto real, con una banda suave (± banda) y el
+ *  total proyectado en una etiqueta al final. */
+type Curva = { a: (number | null)[]; b: (number | null)[] | null; p?: (number | null)[] | null; banda?: number; fin?: string };
+function CurvaKh({ a, b, p, banda = 0, fin }: Curva) {
   const W = 400, H = 100, pad = 8;
-  const vals = [...a, ...(b || [])].filter((v): v is number => v != null);
-  const n = Math.max(a.length, b?.length || 0);
+  const fi = p ? p.findIndex((v) => v != null) : -1;
+  const conP = !!p && fi >= 0;
+  const vals = [...a, ...(b || []), ...(conP ? p!.map((v, i) => (v == null ? null : v * (1 + (i > fi ? banda : 0)))) : [])].filter((v): v is number => v != null);
+  const n = Math.max(a.length, b?.length || 0, conP ? p!.length : 0);
   if (n < 2 || !vals.some((v) => v > 0)) return <div className="q-kh-cv q-kh-cv0" />;
   const mx = Math.max(1, ...vals) * 1.08, st = W / (n - 1);
-  const pts = (s: (number | null)[]) => s.map((v, i) => (v == null ? null : [i * st, H - pad - (v / mx) * (H - pad * 2)] as [number, number])).filter((x): x is [number, number] => !!x);
+  const Y = (v: number) => H - pad - (v / mx) * (H - pad * 2);
+  const pts = (s: (number | null)[], k: (v: number, i: number) => number = (v) => v) => s.map((v, i) => (v == null ? null : [i * st, Y(k(v, i))] as [number, number])).filter((x): x is [number, number] => !!x);
   const path = (p: [number, number][]) => p.reduce((d, [x1, y1], i) => {
     if (!i) return `M${x1},${y1}`;
     const [x0, y0] = p[i - 1], cx = (x0 + x1) / 2;
     return `${d} C${cx},${y0} ${cx},${y1} ${x1},${y1}`;
   }, "");
   const pa = pts(a), pb = b ? pts(b) : [];
-  return (
+  const svg = (extra: React.ReactNode) => (
     <svg className="q-kh-cv" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden>
       <defs><linearGradient id="qkhg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#E9A23B" stopOpacity=".28" /><stop offset="1" stopColor="#E9A23B" stopOpacity="0" /></linearGradient></defs>
       {pb.length > 1 && <path d={path(pb)} fill="none" stroke="#D6D3D1" strokeWidth="2" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />}
+      {extra}
       {pa.length > 1 && <path d={`${path(pa)} L${pa[pa.length - 1][0]},${H} L0,${H} Z`} fill="url(#qkhg)" />}
       {pa.length > 1 && <path d={path(pa)} fill="none" stroke="#E9A23B" strokeWidth="2.5" vectorEffect="non-scaling-stroke" />}
     </svg>
+  );
+  const pp = conP ? pts(p!) : [];
+  if (pp.length < 2) return svg(null);
+  const up = pts(p!, (v, i) => v * (1 + (i > fi ? banda : 0))), dn = pts(p!, (v, i) => v * (1 - (i > fi ? banda : 0)));
+  const bandaD = `${path(up)} L${[...dn].reverse().map(([x, y]) => `${x},${y}`).join(" L")} Z`;
+  const [hx, hy] = pa.length ? pa[pa.length - 1] : pp[0];
+  const ey = pp[pp.length - 1][1];
+  return (
+    <div className="q-kh-cw">
+      {svg(<>
+        {banda > 0 && <path d={bandaD} fill="#F0B03A" fillOpacity=".1" />}
+        <line x1={hx} x2={hx} y1="4" y2={H} stroke="#E7DCC4" strokeWidth="1" strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />
+        <path d={path(pp)} fill="none" stroke="#E2A53B" strokeWidth="2.4" strokeDasharray="2 6" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+      </>)}
+      <span className="q-pj-hoy" style={{ left: `${(hx / W) * 100}%`, top: `${(hy / H) * 100}%` }} />
+      {fin && <span className="q-pj-fin" style={{ top: `${(ey / H) * 100}%`, transform: ey / H < 0.3 ? "translateY(30%)" : undefined }}>{fin}</span>}
+    </div>
   );
 }
 
 type KhTab = "ventas" | "pedidos" | "ticket" | "descuentos";
 /** Inicio (dueño, dic 2026, opción A): una tarjeta con pestañas como «Ingresos» del admin. Número grande de la
  *  pestaña elegida con su comparación, las otras métricas en mini tarjetas y la curva del período. */
-function KpiHero({ eb, tabs, curvas, desc }: {
+function KpiHero({ eb, tabs, curvas, desc, pj }: {
   eb: string;
+  /** Proyección de ventas: la frase (al lado del gráfico en computador, bajo la comparación en celular) y la lista por sucursal. */
+  pj?: { linea: React.ReactNode; lista: React.ReactNode | null } | null;
   tabs: Record<KhTab, { label: string; corto: string; value: string; d: React.ReactNode; mini: React.ReactNode; color: string }>;
-  curvas: Partial<Record<KhTab, { a: (number | null)[]; b: (number | null)[] | null }>>;
+  curvas: Partial<Record<KhTab, Curva>>;
   desc: React.ReactNode;
 }) {
   const [tab, setTab] = useState<KhTab>("ventas");
   const orden: KhTab[] = ["ventas", "pedidos", "ticket", "descuentos"];
   const t = tabs[tab];
   const cv = curvas[tab];
+  const vp = tab === "ventas" && pj ? pj : null;
+  const curva = cv ? <CurvaKh a={cv.a} b={cv.b} p={vp ? cv.p : null} banda={cv.banda} fin={cv.fin} /> : null;
   return (
     <div className={`q-kh${cv ? "" : " q-kh-sc"}`}>
       <div className="q-kh-tb" role="tablist">
@@ -232,6 +261,7 @@ function KpiHero({ eb, tabs, curvas, desc }: {
         <span className="q-kh-eb">{eb}</span>
         <b className="q-kh-n">{t.value}</b>
         <div className="q-kh-d">{t.d}</div>
+        {vp ? <div className="q-pj-m">{vp.linea}</div> : null}
         {tab === "descuentos" ? <div className="q-kh-ds">{desc}</div> : null}
         <div className="q-kh-mi">
           {orden.filter((k) => k !== tab).map((k) => (
@@ -241,8 +271,9 @@ function KpiHero({ eb, tabs, curvas, desc }: {
             </button>
           ))}
         </div>
+        {vp?.lista}
       </div>
-      {cv ? <div className="q-kh-de"><CurvaKh a={cv.a} b={cv.b} /></div> : null}
+      {cv ? <div className={`q-kh-de${vp ? " q-pj-col" : ""}`}>{vp ? <><div className="q-pj-d">{vp.linea}</div><div className="q-pj-de">{curva}</div></> : curva}</div> : null}
     </div>
   );
 }
@@ -653,7 +684,7 @@ export default function InicioV2() {
         hoy: ids ? sumar(rs.map((x) => x[0])) : rs[0][0],
         ant: ids ? (antes.length ? sumar(antes) : null) : rs[0][1],
         antTotal: enCurso && tots.length ? { ventas: tots.reduce((n, x) => n + (x.productSales || 0), 0), pedidos: tots.reduce((n, x) => n + (x.ordersCount || 0), 0), corte: mn } : null,
-        porSuc: ids ? ids.map((id, i) => ({ id, ventas: rs[i][0].productSales || 0, pedidos: rs[i][0].ordersCount || 0, antes: rs[i][1] ? rs[i][1]!.productSales || 0 : null })) : null,
+        porSuc: ids ? ids.map((id, i) => ({ id, ventas: rs[i][0].productSales || 0, pedidos: rs[i][0].ordersCount || 0, antes: rs[i][1] ? rs[i][1]!.productSales || 0 : null, dias: Object.fromEntries((rs[i][0].daily || []).map((d) => [d.day, d.sales || 0])) })) : null,
       };
       setHoy(v.hoy); setAnt(v.ant); setAntTotal(v.antTotal); setPorSuc(v.porSuc);
       setCargando(false);
@@ -661,6 +692,27 @@ export default function InicioV2() {
     });
     return () => { vivo = false; };
   }, [clave, periodo]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Proyección de ventas (dueño, dic 2026): historia de 8 semanas por hora. Se pide aparte y un poco después de las
+  // ventas (no atrasa Inicio) y se guarda en el dispositivo con la fecha del día (es historia cerrada, hasta ayer).
+  const [hist, setHist] = useState<Record<string, HistDia | null> | null>(null);
+  useEffect(() => {
+    if (!rid && !ids) return;
+    let vivo = true;
+    const ck = `qcproy:${clave}:${ymd(new Date())}`;
+    const g = leerCache<Record<string, HistDia | null>>(ck);
+    setHist(g);
+    if (g) return;
+    const tm = setTimeout(() => {
+      fetch(`/api/panel/inicio/proyeccion?${ids ? `ids=${idsKey}` : `restaurantId=${rid}`}`).then((x) => (x.ok ? x.json() : null)).catch(() => null)
+        .then((d) => {
+          if (!vivo || !d?.porId) return;
+          const v = Object.fromEntries(Object.entries(d.porId as Record<string, { h: HistDia } | null>).map(([k, x]) => [k, x ? x.h : null]));
+          setHist(v); guardarCache(ck, v);
+        });
+    }, 1200);
+    return () => { vivo = false; clearTimeout(tm); };
+  }, [clave]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Bloques de WhatsApp, carta y loyalty. En «Todas» se suman las sucursales (dueño, dic 2026: Hand Roll en «Todas»
   // no veía su carta QR ni su loyalty).
@@ -817,6 +869,44 @@ export default function InicioV2() {
     const mapa = (x: Rep | null | undefined) => Object.fromEntries((x?.daily || []).map((v) => [v.day, v.sales]));
     return { dias, actual: mapa(hoy), antes: mapa(ant) };
   })() : null;
+  // Proyección (solo Hoy, Esta semana y Este mes; en el mes desde el día 4, con al menos 3 días cerrados).
+  // Con «Todas» se proyecta cada sucursal y se suman; una sucursal sin historia suficiente cuenta con lo que ya vendió.
+  const pj = (() => {
+    if (!hist || periodo === "ayer" || nowH == null) return null;
+    if (periodo === "mes" && Number(tHoy.slice(8)) < 4) return null;
+    const mn = minCl();
+    const lun = masD(tHoy, -((new Date(tHoy + "T12:00:00Z").getUTCDay() + 6) % 7));
+    const [yy, mo] = tHoy.split("-").map(Number);
+    const finMes = `${tHoy.slice(0, 7)}-${String(new Date(Date.UTC(yy, mo, 0)).getUTCDate()).padStart(2, "0")}`;
+    const [desde, hasta] = periodo === "hoy" ? [tHoy, tHoy] : periodo === "semana" ? [lun, masD(lun, 6)] : [`${tHoy.slice(0, 7)}-01`, finMes];
+    const base = porSuc || (rid ? [{ id: rid, ventas: hoy.productSales, pedidos: 0, antes: null, dias: Object.fromEntries((hoy.daily || []).map((d) => [d.day, d.sales || 0])) } as Suc] : []);
+    if (periodo !== "hoy" && base.some((x) => !x.dias)) return null; // datos guardados de antes: espera los nuevos
+    const filas = base.map((x) => ({ id: x.id, ventas: x.ventas, p: proyectar(hist[x.id], tHoy, mn, desde, hasta, periodo === "hoy" ? { [tHoy]: x.ventas } : x.dias!) }));
+    const con = filas.filter((f): f is { id: string; ventas: number; p: Proy } => !!f.p);
+    const sp = sumarProy(con.map((f) => f.p));
+    if (!sp) return null;
+    const sin = filas.filter((f) => !f.p).reduce((n, f) => n + f.ventas, 0);
+    return { ...sp, total: sp.total + sin, lo: sp.lo + sin, hi: sp.hi + sin, filas: con, hasta };
+  })();
+  const pjVista = pj ? (() => {
+    const dN = diaDe(tHoy), pl = dN.endsWith("s") ? dN : `${dN}s`, w = pj.semanas;
+    const segun = periodo === "hoy" ? (w === 1 ? `tu último ${dN}` : `tus últimos ${w} ${pl}`) : (w === 1 ? "tu última semana" : `tus últimas ${w} semanas`);
+    const frase = periodo === "hoy"
+      ? (pj.referencia ? <>Un {dN} normal vendes <b>~{corto(pj.normal)}</b></> : <>A este ritmo cierras hoy en <b>~{corto(pj.total)}</b></>)
+      : <>Proyección a fin de {periodo === "semana" ? "semana" : "mes"} <b>~{corto(pj.total)}</b></>;
+    const sub = periodo === "hoy" && pj.referencia ? `aún es temprano para medir el ritmo de hoy · según ${segun}` : `entre ${corto(pj.lo)} y ${corto(pj.hi)} · según ${segun}`;
+    const linea = <div className="q-pj-a"><span className="q-pj-ic"><TrendingUp size={14} strokeWidth={2.2} aria-hidden /></span><span>{frase}<small>{sub}</small></span></div>;
+    const lista = porSuc && pj.filas.length > 1 ? (
+      <details className="q-pj-det" open>
+        <summary>Proyección por sucursal</summary>
+        <ul className="q-pj-l">{[...pj.filas].sort((x, y) => y.p.total - x.p.total).map((f) => {
+          const av = f.p.total > 0 ? Math.min(100, Math.round((f.ventas / f.p.total) * 100)) : 0;
+          return <li key={f.id}><span className="q-pj-sn">{nombres[f.id] || "Sucursal"}</span><span className="q-pj-bar"><i style={{ width: `${av}%` }} /></span><b>~{corto(f.p.total)}</b><small>{av}%</small></li>;
+        })}</ul>
+      </details>
+    ) : null;
+    return { linea, lista };
+  })() : null;
   const sinVentasHoy = periodo === "hoy" && !hoy.ordersCount;
   const canales = [...(hoy.channels || []).filter((c) => c.sales > 0).reduce((m, c) => { const k = CANAL[c.name] || c.name; m.set(k, (m.get(k) || 0) + c.sales); return m; }, new Map<string, number>())]
     .sort((x, y) => y[1] - x[1]);
@@ -964,9 +1054,35 @@ export default function InicioV2() {
           cA = porHora(hoy.hourly, periodo === "hoy" ? nowH : null, lo, hi);
           cB = ant ? porHora(ant.hourly, null, lo, hi) : null;
         }
+        // Ventas con proyección: la curva se alarga hasta el final del período (o la última hora en que se suele vender)
+        // y sigue punteada desde el último punto real.
+        let cvV: Curva = { a: cA.s, b: cB?.s ?? null };
+        if (pj) {
+          let a = cA.s, b = cB?.s ?? null, p: (number | null)[] = [];
+          if (porDia) {
+            const fut: string[] = [];
+            for (let d = masD(tHoy, 1); d <= pj.hasta; d = masD(d, 1)) fut.push(d);
+            const k = porDia.dias.length - 1;
+            a = [...cA.s, ...fut.map(() => null)];
+            b = cB ? [...cB.s, ...fut.map(() => null)] : null;
+            p = [...cA.s.slice(0, k).map(() => null), cA.s[k] ?? 0, ...fut.map((d) => pj.dias[d] || 0)];
+          } else if (nowH != null) {
+            const sh = pj.horas.reduce((x, y) => x + y, 0);
+            const ult = pj.horas.reduce((u, v, i) => (v > sh * 0.015 ? i : u), -1);
+            const con = [...(hoy.hourly || []), ...(ant?.hourly || [])].filter((h) => h.sales > 0 || h.orders > 0).map((h) => h.hour);
+            const lo = con.length ? Math.min(11, ...con) : 11;
+            const hi = Math.max(con.length ? Math.max(...con) : 15, nowH, 15, ult);
+            a = porHora(hoy.hourly, nowH, lo, hi).s;
+            b = ant ? porHora(ant.hourly, null, lo, hi).s : null;
+            p = a.map((v, i) => (lo + i < nowH ? null : lo + i === nowH ? v ?? 0 : pj.horas[lo + i] || 0));
+          }
+          const futuro = p.slice(p.findIndex((v) => v != null) + 1).reduce<number>((x, y) => x + (y || 0), 0);
+          const banda = futuro > 0 ? Math.min(0.5, Math.max(0.05, (pj.hi - pj.total) / futuro)) : 0;
+          cvV = { a, b, p, banda, fin: corto(pj.total) };
+        }
         const eb = periodo === "hoy" ? fecha.larga : periodo === "ayer" ? "Ayer" : periodo === "semana" ? "Esta semana" : "Este mes";
-        return <KpiHero eb={eb} desc={detalle}
-          curvas={{ ventas: { a: cA.s, b: cB?.s ?? null }, pedidos: { a: cA.o, b: cB?.o ?? null }, ticket: { a: cA.t, b: cB?.t ?? null } }}
+        return <KpiHero eb={eb} desc={detalle} pj={pjVista}
+          curvas={{ ventas: cvV, pedidos: { a: cA.o, b: cB?.o ?? null }, ticket: { a: cA.t, b: cB?.t ?? null } }}
           tabs={{
             ventas: { label: "Ventas", corto: "Ventas", value: fmt(hoy.productSales), color: "#E9A23B", d: <Delta v={ant ? pct(hoy.productSales, ant.productSales) : null} vs={P.vs} vsc={P.vsc} cmp={ant ? fmt(ant.productSales) : undefined} sd={P.pas} />, mini: dlt(ant ? pct(hoy.productSales, ant.productSales) : null) },
             pedidos: { label: "Pedidos", corto: "Pedidos", value: hoy.ordersCount.toLocaleString("es-CL"), color: "#16A34A", d: ant ? <Delta v={hoy.ordersCount - ant.ordersCount} unit={Math.abs(hoy.ordersCount - ant.ordersCount) === 1 ? " pedido" : " pedidos"} vs={P.vs} vsc={P.vsc} cmp={`${ant.ordersCount} ${ant.ordersCount === 1 ? "pedido" : "pedidos"}`} /> : <Delta v={null} sd={P.pas} />, mini: dlt(dPed, Math.abs(dPed ?? 0) === 1 ? " pedido" : " pedidos") },
@@ -1161,6 +1277,25 @@ export function Styles() {
     .q-kh-mu{color:#15803D}.q-kh-mdn{color:#DC2626}.q-kh-md0{color:#A8A29E;font-weight:600!important}
     .q-kh-de{align-self:end;min-width:0;margin-right:-22px}
     .q-kh-cv{display:block;width:100%;height:190px}.q-kh-cv0{height:24px}
+    .q-kh-cw{position:relative}
+    .q-pj-a{display:flex;gap:10px;align-items:flex-start;margin-top:12px;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.7);border:1px dashed #EBD9AE;max-width:440px}
+    .q-pj-ic{width:26px;height:26px;border-radius:8px;background:#FFF4D6;border:1px solid #F7DD9A;color:#A86E00;display:grid;place-items:center;flex:none}
+    .q-pj-a>span:last-child{font-size:14px;color:#57534E;line-height:1.35;min-width:0}.q .q-pj-a b{font-weight:800;color:#44403C;white-space:nowrap}.q-pj-a small{display:block;font-size:12px;color:#A8A29E;margin-top:1px}
+    .q-pj-det{margin-top:14px}.q-pj-det summary{cursor:pointer;font-size:12.5px;font-weight:700;color:#A86E00;list-style:none;padding:2px}.q-pj-det summary::-webkit-details-marker{display:none}.q-pj-det summary::after{content:" ▾"}.q-pj-det:not([open]) summary::after{content:" ▸"}
+    .q-pj-l{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:7px}
+    .q-pj-l li{display:grid;grid-template-columns:minmax(0,110px) minmax(0,1fr) auto 36px;gap:10px;align-items:center;font-size:12.5px;color:#57534E}
+    .q .q-pj-l li b{font-size:13px;font-weight:700;color:#44403C;font-variant-numeric:tabular-nums;white-space:nowrap}.q-pj-l li small{color:#A8A29E;text-align:right;font-variant-numeric:tabular-nums}
+    .q-pj-sn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+    .q-pj-bar{display:block;height:6px;border-radius:9px;background:#F1ECE2;overflow:hidden}.q-pj-bar i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#F6C35F,#E2A53B)}
+    .q-pj-hoy{position:absolute;width:9px;height:9px;border-radius:50%;background:#fff;border:2.5px solid #E2A53B;transform:translate(-50%,-50%);pointer-events:none}
+    .q-pj-fin{position:absolute;right:8px;transform:translateY(-130%);font-size:11.5px;font-weight:800;color:#A86E00;background:#FFF4D6;border:1px solid #F7DD9A;border-radius:999px;padding:2px 8px;white-space:nowrap;pointer-events:none}
+    @media(min-width:901px){
+      .q-pj-m{display:none}
+      .q-pj-col{align-self:stretch;display:flex;flex-direction:column;justify-content:space-between}
+      .q-pj-d{padding:18px 22px 6px 0}.q-pj-d .q-pj-a{margin-top:0;max-width:none}
+      .q-pj-de{flex:1;min-height:190px;display:flex}.q-pj-de>.q-kh-cw{flex:1;display:flex}.q-pj-de .q-kh-cv{height:auto;flex:1;min-height:190px}
+    }
+    @media(max-width:900px){.q-pj-d{display:none}.q-pj-l li{grid-template-columns:minmax(0,96px) minmax(0,1fr) auto 34px;gap:8px}}
     @media(max-width:900px){
       .q-kh{grid-template-columns:minmax(0,1fr);padding:18px 16px 0;margin:14px 0 12px}
       .q-kh-tb{gap:18px}.q-kh-l{display:none}.q-kh-c{display:inline}
