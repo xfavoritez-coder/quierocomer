@@ -3,6 +3,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { CRM_ESTADOS, CRM_GRUPOS, ESTADOS_COMO_NUEVO, estadoCrm } from "@/lib/ventas/crm";
 import { sincronizarLocalesSinLead } from "@/lib/ventas/crm-sync";
+import FiltrosAuto from "./FiltrosAuto";
 import { CRM_CON_CONTACTO, NIVEL_QC, clientesQC, etiquetaQC, nivelesQC } from "@/lib/ventas/crm-clientes";
 
 export const dynamic = "force-dynamic";
@@ -119,7 +120,7 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
           <option value="">Última actividad</option>
           <option value="registro">Fecha de registro</option>
         </select>
-        <button className="ventas-btn ghost" style={{ background: "#fff" }}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>Buscar</button>
+        <FiltrosAuto />
         {(q || origen || estado || qcf || orden === "registro") && <Link href={href({ q: null, origen: null, estado: null, qc: null, orden: null, p: null })} className="ventas-btn ghost">Limpiar</Link>}
       </form>
 
@@ -131,7 +132,7 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
             const st = estadoCrm(l.crmStatus);
             const vencido = l.crmFollowUpAt && l.crmFollowUpAt.getTime() < ahora;
             return (
-              <Link key={l.id} href={`/ventas/crm/${l.id}`} className="crm-row">
+              <Link key={l.id} href={`/ventas/crm/${l.id}${href({}) !== "/ventas/crm" ? `?volver=${encodeURIComponent(href({}))}` : ""}`} className="crm-row">
                 <div style={{ minWidth: 0 }}>
                   <div className="n">
                     {l.localName || "Local sin nombre"}

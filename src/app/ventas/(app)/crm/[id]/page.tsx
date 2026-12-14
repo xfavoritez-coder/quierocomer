@@ -25,8 +25,11 @@ const EVENTOS: Record<string, string> = {
 const telIntl = (t: string) => { const d = t.replace(/\D/g, ""); return d.length === 9 && d.startsWith("9") ? "56" + d : d; };
 
 // Ficha del local en el CRM: datos, estado, seguimiento, notas y toda su actividad.
-export default async function CrmLeadPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function CrmLeadPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ volver?: string | string[] }> }) {
   const { id } = await params;
+  // «← CRM» vuelve a la lista con los mismos filtros con que se entró (dueño, dic 2026).
+  const v = (await searchParams).volver;
+  const volver = typeof v === "string" && v.startsWith("/ventas/crm") && !v.startsWith("/ventas/crm/") ? v : "/ventas/crm";
   const seller = (await getCurrentSeller())!;
   const lead = await prisma.lead.findUnique({
     where: { id },
@@ -72,7 +75,7 @@ export default async function CrmLeadPage({ params }: { params: Promise<{ id: st
 
   return (
     <div className="vx" style={{ display: "grid", gap: 16 }}>
-      <Link href="/ventas/crm" style={{ color: "var(--ink-2)", fontSize: 14, textDecoration: "none" }}>← CRM</Link>
+      <Link href={volver} style={{ color: "var(--ink-2)", fontSize: 14, textDecoration: "none" }}>← CRM</Link>
 
       <div className="crm-card" style={{ display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap" }}>
         <div style={{ flex: "1 1 240px", minWidth: 0 }}>
