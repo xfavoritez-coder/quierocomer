@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentSeller } from "@/lib/ventas/session";
 import { estadoCrm, estadoVisible, type CrmNota } from "@/lib/ventas/crm";
 import CrmAcciones from "./CrmAcciones";
-import { NIVEL_QC, PLAN_QC, clientesQC, etiquetaQC } from "@/lib/ventas/crm-clientes";
+import { NIVEL_QC, PLAN_QC, PRODUCTOS_QC, clientesQC, etiquetaQC } from "@/lib/ventas/crm-clientes";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Local · CRM · QuieroComer Ventas" };
@@ -124,12 +124,18 @@ export default async function CrmLeadPage({ params, searchParams }: { params: Pr
                 <ul className="crm-qcl">
                   {qc.locales.map((r) => (
                     <li key={r.slug}>
-                      <span><b>{r.name}</b><small>{qc.manual ? "Cliente QuieroComer" : PLAN_QC[r.plan] || r.plan}</small></span>
+                      <span><b>{r.name}</b><small>{qc.manual ? "Cliente QuieroComer" : PLAN_QC[r.plan] || r.plan}</small>
+                        {r.productos.length ? <span className="crm-prods">{r.productos.map((p) => <span key={p}>{PRODUCTOS_QC.find((x) => x.id === p)!.label}</span>)}</span> : <em className="crm-prods0">Solo la carta gratis</em>}</span>
                       <a href={`/${r.slug}`} target="_blank" rel="noreferrer">Ver ↗</a>
                     </li>
                   ))}
                 </ul>
               ) : qc.manual ? null : <p style={{ margin: 0, fontSize: 14, color: "var(--ink-2)" }}>Creó su cuenta pero todavía no tiene locales.</p>}
+              {qc.nivel !== "cuenta" && (() => {
+                // Lo que todavía no tiene en ninguno de sus locales: lo que el vendedor le puede ofrecer.
+                const falta = PRODUCTOS_QC.filter((p) => !qc.productos.includes(p.id));
+                return falta.length ? <div className="crm-ofrecer"><small>Puedes ofrecerle</small><div className="crm-prods">{falta.map((p) => <span key={p.id} className="no">{p.label}</span>)}</div></div> : null;
+              })()}
               {qc.manual && <p style={{ margin: qc.locales.length ? "10px 0 0" : 0, fontSize: 13, color: "var(--ink-3)" }}>Marcado como cliente desde el CRM (estado «Cliente QuieroComer»).</p>}
             </div>
           )}

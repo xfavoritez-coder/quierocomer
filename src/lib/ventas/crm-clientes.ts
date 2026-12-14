@@ -41,8 +41,39 @@ export const CRM_CON_CONTACTO: Prisma.LeadWhereInput = {
 // 2) ¿Ya está en QuieroComer? Se busca la cuenta del local por cuatro caminos: la cuenta a la que se
 //    convirtió el lead, el mismo correo, el mismo slug o el mismo teléfono (últimos 8 dígitos). Con la
 //    cuenta se miran sus locales y su plan: con plan pagado = cliente; en prueba = prueba; si no, solo cuenta.
+// 3) Productos de QuieroComer que tiene cada local (dueño, dic 2026): para que el vendedor vea qué más le puede
+//    ofrecer. Se leen las mismas marcas que enciende cada módulo (incluye los que están en prueba).
+export const PRODUCTOS_QC = [
+  { id: "carta", label: "Carta inteligente" },
+  { id: "tienda", label: "Tienda online" },
+  { id: "pos", label: "Punto de venta" },
+  { id: "inventario", label: "Inventario" },
+  { id: "finanzas", label: "Finanzas" },
+  { id: "repartidores", label: "Repartidores" },
+  { id: "wsp", label: "Pedidos Wsp" },
+  { id: "recuperacion", label: "Recuperación" },
+  { id: "loyalty", label: "Loyalty" },
+  { id: "app", label: "App propia" },
+] as const;
+export type ProductoQC = (typeof PRODUCTOS_QC)[number]["id"];
+type LocalFlags = {
+  plan: string; ecommerceEnabled: boolean; posEnabled: boolean; bodegaEnabled: boolean; financialEnabled: boolean; centroPedidosEnabled: boolean;
+  orderingEnabled: boolean; orderingNavHidden: boolean; loyaltyStatus: string; appEnabled: boolean; ecommerceStoreConfig: unknown;
+};
+function productosDe(r: LocalFlags): ProductoQC[] {
+  const rec = (r.ecommerceStoreConfig as { recovery?: { enabled?: boolean } } | null)?.recovery?.enabled;
+  const on: Record<ProductoQC, boolean> = {
+    carta: r.plan !== "FREE", tienda: r.ecommerceEnabled, pos: r.posEnabled, inventario: r.bodegaEnabled, finanzas: r.financialEnabled,
+    repartidores: r.centroPedidosEnabled, wsp: r.orderingEnabled && !r.orderingNavHidden, recuperacion: !!rec,
+    loyalty: ["ACTIVE", "TRIALING", "PAST_DUE"].includes(r.loyaltyStatus), app: r.appEnabled,
+  };
+  return PRODUCTOS_QC.map((p) => p.id).filter((id) => on[id]);
+}
+
 export type ClienteQC = {
-  nivel: "cliente" | "prueba" | "cuenta"; locales: { name: string; slug: string; plan: string }[];
+  nivel: "cliente" | "prueba" | "cuenta"; locales: { name: string; slug: string; plan: string; productos: ProductoQC[] }[];
+  /** Todos los productos que tiene en alguno de sus locales. */
+  productos: ProductoQC[];
   /** En prueba: en qué día de los 7 va (la prueba dura 7 días: empieza 7 días antes de trialEndsAt) y cuándo termina. */
   prueba?: { dia: number; de: number; fin: string } | null;
   /** Marcado a mano como cliente en el CRM (estado «Cliente QuieroComer»), aunque el sistema diga prueba o sin plan. */
@@ -62,7 +93,7 @@ export async function clientesQC(leads: LeadMin[]): Promise<Map<string, ClienteQ
     if (l.crmStatus !== "cliente_qc") continue;
     const c = out.get(l.id);
     if (c?.nivel === "cliente") continue;
-    out.set(l.id, { nivel: "cliente", locales: c?.locales || [], prueba: null, manual: true });
+    out.set(l.id, { nivel: "cliente", locales: c?.locales || [], productos: c?.productos || [], prueba: null, manual: true });
   }
   return out;
 }
@@ -101,7 +132,11 @@ async function buscarQC(leads: LeadMin[]): Promise<Map<string, ClienteQC>> {
     prisma.restaurant.findMany({
       where: { ownerId: { in: todos }, isDemo: false, NOT: { id: { startsWith: "qcdemo" } } },
       orderBy: { createdAt: "asc" },
-      select: { name: true, slug: true, ownerId: true, subscriptionStatus: true, trialEndsAt: true },
+      select: {
+        name: true, slug: true, ownerId: true, subscriptionStatus: true, trialEndsAt: true,
+        plan: true, ecommerceEnabled: true, posEnabled: true, bodegaEnabled: true, financialEnabled: true, centroPedidosEnabled: true,
+        orderingEnabled: true, orderingNavHidden: true, loyaltyStatus: true, appEnabled: true, ecommerceStoreConfig: true,
+      },
     }),
     prisma.restaurantOwner.findMany({ where: { id: { in: todos } }, select: { id: true, email: true } }),
   ]);
@@ -120,7 +155,9 @@ async function buscarQC(leads: LeadMin[]): Promise<Map<string, ClienteQC>> {
         prueba = { dia, de: DIAS_PRUEBA, fin: new Date(fin).toISOString() };
       }
     }
-    out.set(leadId, { nivel, locales: ls.map((r) => ({ name: r.name, slug: r.slug, plan: r.subscriptionStatus })), prueba });
+    const locs = ls.map((r) => ({ name: r.name, slug: r.slug, plan: r.subscriptionStatus, productos: productosDe(r) }));
+    const productos = PRODUCTOS_QC.map((p) => p.id).filter((id) => locs.some((x) => x.productos.includes(id)));
+    out.set(leadId, { nivel, locales: locs, productos, prueba });
   }
   return out;
 }
@@ -128,16 +165,18 @@ async function buscarQC(leads: LeadMin[]): Promise<Map<string, ClienteQC>> {
 /** Leads del CRM agrupados por si ya están en QuieroComer, para el filtro «QuieroComer» del CRM (dueño, dic 2026):
  *  cliente (algún local con plan pagado) y prueba (en prueba gratis). Mismas cuatro formas de encontrar la cuenta que
  *  clientesQC. Guardado 2 min para no frenar cada carga del CRM. */
-export const nivelesQC = unstable_cache(calcularNiveles, ["crm-niveles-qc-v2"], { revalidate: 120 });
+export const nivelesQC = unstable_cache(calcularNiveles, ["crm-niveles-qc-v3"], { revalidate: 120 });
 
-async function calcularNiveles(): Promise<{ cliente: string[]; prueba: string[] }> {
+async function calcularNiveles(): Promise<{ cliente: string[]; prueba: string[]; prod: Partial<Record<ProductoQC, string[]>> }> {
   const leads = await prisma.lead.findMany({
     where: CRM_CON_CONTACTO,
     select: { id: true, email: true, whatsapp: true, generatedSlug: true, convertedToOwnerId: true, crmStatus: true },
   });
   const qc = await clientesQC(leads);
   const de = (n: ClienteQC["nivel"]) => [...qc.entries()].filter(([, c]) => c.nivel === n).map(([id]) => id);
-  return { cliente: de("cliente"), prueba: de("prueba") };
+  const prod: Partial<Record<ProductoQC, string[]>> = {};
+  for (const [id, c] of qc) for (const p of c.productos) (prod[p] ||= []).push(id);
+  return { cliente: de("cliente"), prueba: de("prueba"), prod };
 }
 
 /** Texto de la pastilla: «En prueba · día 3 de 7» (o el nombre del nivel). */

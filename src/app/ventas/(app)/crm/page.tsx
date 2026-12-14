@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { CRM_ESTADOS, CRM_GRUPOS, ESTADOS_COMO_NUEVO, estadoCrm } from "@/lib/ventas/crm";
 import { sincronizarLocalesSinLead } from "@/lib/ventas/crm-sync";
 import FiltrosAuto from "./FiltrosAuto";
-import { CRM_CON_CONTACTO, NIVEL_QC, clientesQC, etiquetaQC, nivelesQC } from "@/lib/ventas/crm-clientes";
+import { CRM_CON_CONTACTO, NIVEL_QC, PRODUCTOS_QC, clientesQC, etiquetaQC, nivelesQC, type ProductoQC } from "@/lib/ventas/crm-clientes";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "CRM · QuieroComer Ventas" };
@@ -35,9 +35,17 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
   const pagina = Math.max(1, parseInt(one(sp.p)) || 1);
   // Filtro «QuieroComer» (dueño, dic 2026): clientes con plan, en prueba o los que aún no lo son.
   const qcf = ["cliente", "prueba", "no"].includes(one(sp.qc)) ? one(sp.qc) : "";
-  const niv = qcf ? await nivelesQC().catch(() => ({ cliente: [] as string[], prueba: [] as string[] })) : null;
+  // Filtro por producto de QuieroComer (dueño, dic 2026): «pos» = tiene Punto de venta; «sin-pos» = cliente sin él.
+  const prodRaw = one(sp.prod);
+  const prodId = PRODUCTOS_QC.find((p) => p.id === prodRaw.replace(/^sin-/, ""))?.id as ProductoQC | undefined;
+  const prodf = prodId ? prodRaw : "";
+  const niv = qcf || prodf ? await nivelesQC().catch(() => ({ cliente: [] as string[], prueba: [] as string[], prod: {} as Partial<Record<ProductoQC, string[]>> })) : null;
+  const conProd = prodId && niv ? niv.prod[prodId] || [] : [];
+  const filtroProd: Prisma.LeadWhereInput = !prodf || !niv ? {}
+    : prodf.startsWith("sin-") ? { AND: [{ OR: [{ id: { in: niv.cliente } }, { crmStatus: "cliente_qc" }] }, { id: { notIn: conProd } }] }
+    : { id: { in: conProd } };
   const filtroQC: Prisma.LeadWhereInput =
-    !niv ? {}
+    !niv || !qcf ? {}
     : qcf === "cliente" ? { OR: [{ id: { in: niv.cliente } }, { crmStatus: "cliente_qc" }] }
     : qcf === "prueba" ? { id: { in: niv.prueba } }
     : { AND: [{ id: { notIn: [...niv.cliente, ...niv.prueba] } }, { crmStatus: { not: "cliente_qc" } }] };
@@ -46,6 +54,7 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
     AND: [
       CRM_CON_CONTACTO,
       filtroQC,
+      filtroProd,
       origen === "web" ? { sellerId: null } : origen === "terreno" ? { sellerId: { not: null } } : {},
       q ? { OR: ["localName", "ownerName", "email", "whatsapp", "commune", "city", "generatedSlug"].map((f) => ({ [f]: { contains: q, mode: "insensitive" } })) } : {},
     ],
@@ -84,7 +93,7 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
   const cuenta = (estados: readonly string[] | null) => porEstado.filter((r) => !estados || estados.includes(r.crmStatus)).reduce((a, r) => a + r._count._all, 0);
   const href = (cambios: Record<string, string | number | null>) => {
     const u = new URLSearchParams();
-    const actual: Record<string, string> = { ver, q, origen, estado, qc: qcf, orden: orden === "registro" ? "registro" : "", p: pagina > 1 ? String(pagina) : "" };
+    const actual: Record<string, string> = { ver, q, origen, estado, qc: qcf, prod: prodf, orden: orden === "registro" ? "registro" : "", p: pagina > 1 ? String(pagina) : "" };
     for (const [k, v] of Object.entries({ ...actual, ...cambios })) if (v && !(k === "ver" && v === "todos")) u.set(k, String(v));
     const s = u.toString();
     return `/ventas/crm${s ? `?${s}` : ""}`;
@@ -116,12 +125,21 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
           <option value="prueba">En prueba</option>
           <option value="no">Aún no son clientes</option>
         </select>
+        <select className="ventas-input" name="prod" defaultValue={prodf} aria-label="Producto">
+          <option value="">Cualquier producto</option>
+          <optgroup label="Tiene">
+            {PRODUCTOS_QC.map((p) => <option key={p.id} value={p.id}>Con {p.label}</option>)}
+          </optgroup>
+          <optgroup label="Clientes a los que les falta">
+            {PRODUCTOS_QC.map((p) => <option key={p.id} value={`sin-${p.id}`}>Sin {p.label}</option>)}
+          </optgroup>
+        </select>
         <select className="ventas-input" name="orden" defaultValue={orden === "registro" ? "registro" : ""} aria-label="Orden">
           <option value="">Última actividad</option>
           <option value="registro">Fecha de registro</option>
         </select>
         <FiltrosAuto />
-        {(q || origen || estado || qcf || orden === "registro") && <Link href={href({ q: null, origen: null, estado: null, qc: null, orden: null, p: null })} className="ventas-btn ghost">Limpiar</Link>}
+        {(q || origen || estado || qcf || prodf || orden === "registro") && <Link href={href({ q: null, origen: null, estado: null, qc: null, prod: null, orden: null, p: null })} className="ventas-btn ghost">Limpiar</Link>}
       </form>
 
       {leads.length === 0 ? (
@@ -138,6 +156,7 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
                     {l.localName || "Local sin nombre"}
                     {(() => { const c = qc.get(l.id); return c && c.nivel === "prueba" ? <span className={`crm-badge ${NIVEL_QC[c.nivel].cls}`}>{etiquetaQC(c)}</span> : null; })() /* sin «Con cuenta» (dueño, dic 2026) */}
                   </div>
+                  {(() => { const c = qc.get(l.id); return c?.productos.length ? <div className="crm-prods">{c.productos.map((p) => <span key={p}>{PRODUCTOS_QC.find((x) => x.id === p)!.label}</span>)}</div> : null; })()}
                   <div className="s">{[l.ownerName, l.commune || l.city, l.sellerId ? `Terreno${l.seller ? ` · ${l.seller.name}` : ""}` : l.captureSource === "panel" ? "Panel" : "Web", l.whatsapp || l.email].filter(Boolean).join(" · ")}</div>
                 </div>
                 <span className="crm-pill" style={{ color: st.color, background: `${st.color}1A` }}>{st.label}</span>
