@@ -1310,7 +1310,7 @@ export function Styles() {
     .q .q-pj-c b{display:block;font-size:19px;font-weight:800;color:#44403C;letter-spacing:-.02em;margin:3px 0 6px;white-space:nowrap}
     .q-pj-c em{display:block;font-style:normal;font-size:10.5px;font-weight:700;color:#A86E00;margin-top:4px;white-space:nowrap}
     @media(max-width:900px){.q .q-pj-nd .q-kh-n{font-size:clamp(28px,9vw,36px)}}
-    @media(max-width:900px){.q-pj-d{display:none}.q-pj-l li{grid-template-columns:minmax(0,96px) minmax(0,1fr) auto 34px;gap:8px}}
+    @media(max-width:900px){.q-pj-d{display:none}.q-pj-l{gap:10px}.q-pj-l li{grid-template-columns:minmax(0,1fr) auto 34px;grid-template-areas:"n v p" "b b b";gap:4px 8px}.q-pj-sn{grid-area:n}.q .q-pj-l li b{grid-area:v}.q-pj-l li small{grid-area:p}.q-pj-l .q-pj-bar{grid-area:b;height:5px}}
     @media(max-width:900px){
       .q-kh{grid-template-columns:minmax(0,1fr);padding:18px 16px 0;margin:14px 0 12px}
       .q-kh-tb{gap:18px}.q-kh-l{display:none}.q-kh-c{display:inline}
