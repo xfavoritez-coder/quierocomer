@@ -42,6 +42,11 @@ export default async function CrmLeadPage({ params }: { params: Promise<{ id: st
 
   const restaurant = lead.generatedSlug ? await prisma.restaurant.findUnique({ where: { slug: lead.generatedSlug }, select: { slug: true, name: true, isActive: true, isDemo: true } }) : null;
   const qc = (await clientesQC([lead])).get(lead.id) || null;
+  // Ya paga un plan: queda con el estado «Cliente QuieroComer» (igual que en la lista del CRM).
+  if (qc?.nivel === "cliente" && lead.crmStatus !== "cliente_qc") {
+    await prisma.lead.update({ where: { id: lead.id }, data: { crmStatus: "cliente_qc" } }).catch(() => null);
+    lead.crmStatus = "cliente_qc";
+  }
   const st = estadoCrm(lead.crmStatus);
   const notas = ((lead.crmNotes ?? []) as CrmNota[]).filter((n) => n && n.text).sort((a, b) => (b.ts || "").localeCompare(a.ts || ""));
   const correo = lead.email || notas.find((n) => n.kind === "email")?.value || "";
@@ -71,7 +76,7 @@ export default async function CrmLeadPage({ params }: { params: Promise<{ id: st
 
       <div className="crm-card" style={{ display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap" }}>
         <div style={{ flex: "1 1 240px", minWidth: 0 }}>
-          <h1 style={{ fontSize: 26 }}>{lead.localName || restaurant?.name || "Local sin nombre"}{qc && qc.nivel !== "cuenta" && <span className={`crm-badge ${NIVEL_QC[qc.nivel].cls}`} style={{ fontSize: 12, verticalAlign: 5 }}>{etiquetaQC(qc)}</span>}</h1>
+          <h1 style={{ fontSize: 26 }}>{lead.localName || restaurant?.name || "Local sin nombre"}{qc && qc.nivel === "prueba" && <span className={`crm-badge ${NIVEL_QC[qc.nivel].cls}`} style={{ fontSize: 12, verticalAlign: 5 }}>{etiquetaQC(qc)}</span>}</h1>
           <div style={{ color: "var(--ink-2)", fontSize: 14, marginTop: 4 }}>
             {[lead.ownerName && `Contacto: ${lead.ownerName}`, lead.cuisine, lead.commune || lead.city, lead.sellerId ? `Terreno${lead.seller ? ` · ${lead.seller.name}` : ""}` : lead.captureSource === "panel" ? "Registro en el panel" : "Registro web"].filter(Boolean).join(" · ")}
           </div>

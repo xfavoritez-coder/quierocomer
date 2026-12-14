@@ -73,6 +73,13 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
   ]);
 
   const qc = await clientesQC(leads);
+  // Los que ya pagan un plan quedan con el estado «Cliente QuieroComer» (dueño, dic 2026: un solo indicador, sin la
+  // pastilla verde aparte). Se guarda el estado para que también cuenten en «Ganados».
+  const yaClientes = leads.filter((l) => qc.get(l.id)?.nivel === "cliente" && l.crmStatus !== "cliente_qc").map((l) => l.id);
+  if (yaClientes.length) {
+    await prisma.lead.updateMany({ where: { id: { in: yaClientes }, crmStatus: { not: "eliminado" } }, data: { crmStatus: "cliente_qc" } }).catch(() => null);
+    for (const l of leads) if (yaClientes.includes(l.id)) l.crmStatus = "cliente_qc";
+  }
   const cuenta = (estados: readonly string[] | null) => porEstado.filter((r) => !estados || estados.includes(r.crmStatus)).reduce((a, r) => a + r._count._all, 0);
   const href = (cambios: Record<string, string | number | null>) => {
     const u = new URLSearchParams();
@@ -134,7 +141,7 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
                 <div style={{ minWidth: 0 }}>
                   <div className="n">
                     {l.localName || "Local sin nombre"}
-                    {(() => { const c = qc.get(l.id); return c && c.nivel !== "cuenta" ? <span className={`crm-badge ${NIVEL_QC[c.nivel].cls}`}>{etiquetaQC(c)}</span> : null; })() /* sin «Con cuenta» (dueño, dic 2026) */}
+                    {(() => { const c = qc.get(l.id); return c && c.nivel === "prueba" ? <span className={`crm-badge ${NIVEL_QC[c.nivel].cls}`}>{etiquetaQC(c)}</span> : null; })() /* sin «Con cuenta» (dueño, dic 2026) */}
                   </div>
                   <div className="s">{[l.ownerName, l.commune || l.city, l.sellerId ? `Terreno${l.seller ? ` · ${l.seller.name}` : ""}` : l.captureSource === "panel" ? "Panel" : "Web", l.whatsapp || l.email].filter(Boolean).join(" · ")}</div>
                 </div>
