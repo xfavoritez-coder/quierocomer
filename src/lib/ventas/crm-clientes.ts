@@ -175,7 +175,8 @@ async function calcularNiveles(): Promise<{ cliente: string[]; prueba: string[];
   const qc = await clientesQC(leads);
   const de = (n: ClienteQC["nivel"]) => [...qc.entries()].filter(([, c]) => c.nivel === n).map(([id]) => id);
   const prod: Partial<Record<ProductoQC, string[]>> = {};
-  for (const [id, c] of qc) for (const p of c.productos) (prod[p] ||= []).push(id);
+  // Solo clientes que pagan: a los que están en prueba o solo con cuenta no se les muestran productos (dueño, dic 2026).
+  for (const [id, c] of qc) if (c.nivel === "cliente") for (const p of c.productos) (prod[p] ||= []).push(id);
   return { cliente: de("cliente"), prueba: de("prueba"), prod };
 }
 

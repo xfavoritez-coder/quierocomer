@@ -125,13 +125,13 @@ export default async function CrmLeadPage({ params, searchParams }: { params: Pr
                   {qc.locales.map((r) => (
                     <li key={r.slug}>
                       <span><b>{r.name}</b><small>{qc.manual ? "Cliente QuieroComer" : PLAN_QC[r.plan] || r.plan}</small>
-                        {r.productos.length ? <span className="crm-prods">{r.productos.map((p) => <span key={p}>{PRODUCTOS_QC.find((x) => x.id === p)!.label}</span>)}</span> : <em className="crm-prods0">Solo la carta gratis</em>}</span>
+                        {qc.nivel !== "cliente" ? null : r.productos.length ? <span className="crm-prods">{r.productos.map((p) => <span key={p}>{PRODUCTOS_QC.find((x) => x.id === p)!.label}</span>)}</span> : <em className="crm-prods0">Solo la carta gratis</em>}</span>
                       <a href={`/${r.slug}`} target="_blank" rel="noreferrer">Ver ↗</a>
                     </li>
                   ))}
                 </ul>
               ) : qc.manual ? null : <p style={{ margin: 0, fontSize: 14, color: "var(--ink-2)" }}>Creó su cuenta pero todavía no tiene locales.</p>}
-              {qc.nivel !== "cuenta" && (() => {
+              {qc.nivel === "cliente" && (() => {
                 // Lo que todavía no tiene en ninguno de sus locales: lo que el vendedor le puede ofrecer.
                 const falta = PRODUCTOS_QC.filter((p) => !qc.productos.includes(p.id));
                 return falta.length ? <div className="crm-ofrecer"><small>Puedes ofrecerle</small><div className="crm-prods">{falta.map((p) => <span key={p.id} className="no">{p.label}</span>)}</div></div> : null;

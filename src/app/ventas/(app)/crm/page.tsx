@@ -156,7 +156,7 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
                     {l.localName || "Local sin nombre"}
                     {(() => { const c = qc.get(l.id); return c && c.nivel === "prueba" ? <span className={`crm-badge ${NIVEL_QC[c.nivel].cls}`}>{etiquetaQC(c)}</span> : null; })() /* sin «Con cuenta» (dueño, dic 2026) */}
                   </div>
-                  {(() => { const c = qc.get(l.id); return c?.productos.length ? <div className="crm-prods">{c.productos.map((p) => <span key={p}>{PRODUCTOS_QC.find((x) => x.id === p)!.label}</span>)}</div> : null; })()}
+                  {(() => { const c = qc.get(l.id); return c?.nivel === "cliente" && c.productos.length ? <div className="crm-prods">{c.productos.map((p) => <span key={p}>{PRODUCTOS_QC.find((x) => x.id === p)!.label}</span>)}</div> : null; })()}
                   <div className="s">{[l.ownerName, l.commune || l.city, l.sellerId ? `Terreno${l.seller ? ` · ${l.seller.name}` : ""}` : l.captureSource === "panel" ? "Panel" : "Web", l.whatsapp || l.email].filter(Boolean).join(" · ")}</div>
                 </div>
                 <span className="crm-pill" style={{ color: st.color, background: `${st.color}1A` }}>{st.label}</span>
