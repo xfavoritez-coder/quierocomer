@@ -17,7 +17,7 @@ export const CRM_CON_CONTACTO: Prisma.LeadWhereInput = {
     {
       NOT: {
         AND: [
-          { OR: [{ ownerName: "Google Places Import" }, { email: { equals: "import@quierocomer.com", mode: "insensitive" } }] },
+          { OR: [{ ownerName: "Google Places Import" }, { ownerName: { endsWith: " Import", mode: "insensitive" } }, { email: { equals: "import@quierocomer.com", mode: "insensitive" } }] },
           { OR: [{ whatsapp: null }, { whatsapp: "" }] },
           { crmNotes: { isEmpty: true } },
           { crmStatus: { in: ["nuevo", "registrado"] } },
