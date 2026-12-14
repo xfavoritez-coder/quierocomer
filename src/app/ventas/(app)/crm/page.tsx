@@ -114,11 +114,6 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
           <option value="prueba">En prueba</option>
           <option value="no">Aún no son clientes</option>
         </select>
-        <select className="ventas-input" name="origen" defaultValue={origen} aria-label="Origen">
-          <option value="">Web y terreno</option>
-          <option value="web">Solo web</option>
-          <option value="terreno">Solo terreno</option>
-        </select>
         <select className="ventas-input" name="orden" defaultValue={orden === "registro" ? "registro" : ""} aria-label="Orden">
           <option value="">Última actividad</option>
           <option value="registro">Fecha de registro</option>

@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentSeller } from "@/lib/ventas/session";
 import { estadoCrm, estadoVisible, type CrmNota } from "@/lib/ventas/crm";
 import CrmAcciones from "./CrmAcciones";
+import MarcarCliente from "./MarcarCliente";
 import { NIVEL_QC, PLAN_QC, clientesQC, etiquetaQC } from "@/lib/ventas/crm-clientes";
 
 export const dynamic = "force-dynamic";
@@ -116,12 +117,14 @@ export default async function CrmLeadPage({ params }: { params: Promise<{ id: st
                 <ul className="crm-qcl">
                   {qc.locales.map((r) => (
                     <li key={r.slug}>
-                      <span><b>{r.name}</b><small>{PLAN_QC[r.plan] || r.plan}</small></span>
+                      <span><b>{r.name}</b><small>{qc.manual ? "Cliente QuieroComer" : PLAN_QC[r.plan] || r.plan}</small></span>
                       <a href={`/${r.slug}`} target="_blank" rel="noreferrer">Ver ↗</a>
                     </li>
                   ))}
                 </ul>
-              ) : <p style={{ margin: 0, fontSize: 14, color: "var(--ink-2)" }}>Creó su cuenta pero todavía no tiene locales.</p>}
+              ) : qc.manual ? null : <p style={{ margin: 0, fontSize: 14, color: "var(--ink-2)" }}>Creó su cuenta pero todavía no tiene locales.</p>}
+              {qc.manual && <p style={{ margin: qc.locales.length ? "10px 0 0" : 0, fontSize: 13, color: "var(--ink-3)" }}>Marcado como cliente desde el CRM (estado «Cliente QuieroComer»).</p>}
+              {qc.nivel !== "cliente" && <MarcarCliente id={lead.id} />}
             </div>
           )}
           <div className="crm-card">

@@ -179,7 +179,8 @@ a.ventas-row{cursor:pointer;transition:background .15s}a.ventas-row:hover{backgr
 /* CRM */
 .crm-hd{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
 .crm-hd p{margin:6px 0 0;color:var(--ink-2);font-size:14.5px}
-.crm-tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-bottom:12px;padding-bottom:2px}
+/* Relleno de 3px: el borde (sombra) de las pastillas no se corta con el scroll horizontal. */
+.crm-tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:-3px -3px 9px;padding:3px}
 .crm-tabs a{display:flex;align-items:center;gap:7px;padding:8px 14px;border-radius:999px;font-size:14px;font-weight:700;color:var(--ink-2);text-decoration:none;white-space:nowrap;background:#fff;box-shadow:0 0 0 1px var(--line)}
 .crm-tabs a:hover{box-shadow:0 0 0 1.5px var(--amber)}
 .crm-tabs a.on{background:#57534E;color:#fff;box-shadow:none}

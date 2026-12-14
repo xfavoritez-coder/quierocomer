@@ -45,15 +45,29 @@ export type ClienteQC = {
   nivel: "cliente" | "prueba" | "cuenta"; locales: { name: string; slug: string; plan: string }[];
   /** En prueba: en qué día de los 7 va (la prueba dura 7 días: empieza 7 días antes de trialEndsAt) y cuándo termina. */
   prueba?: { dia: number; de: number; fin: string } | null;
+  /** Marcado a mano como cliente en el CRM (estado «Cliente QuieroComer»), aunque el sistema diga prueba o sin plan. */
+  manual?: boolean;
 };
 const DIAS_PRUEBA = 7;
-type LeadMin = { id: string; email: string | null; whatsapp: string | null; generatedSlug: string | null; convertedToOwnerId: string | null };
+type LeadMin = { id: string; email: string | null; whatsapp: string | null; generatedSlug: string | null; convertedToOwnerId: string | null; crmStatus?: string | null };
 
 const tel8 = (t: string | null | undefined) => { const d = (t || "").replace(/\D/g, ""); return d.length >= 8 ? d.slice(-8) : ""; };
 const mail = (e: string | null | undefined) => { const m = (e || "").trim().toLowerCase(); return m.includes("@") && !m.endsWith(".invalid") ? m : ""; };
 const PAGADO = new Set(["ACTIVE", "PAST_DUE"]);
 
 export async function clientesQC(leads: LeadMin[]): Promise<Map<string, ClienteQC>> {
+  const out = await buscarQC(leads);
+  // Marcados a mano como clientes en el CRM (dueño, dic 2026: Treino paga, pero el sistema decía «En prueba»).
+  for (const l of leads) {
+    if (l.crmStatus !== "cliente_qc") continue;
+    const c = out.get(l.id);
+    if (c?.nivel === "cliente") continue;
+    out.set(l.id, { nivel: "cliente", locales: c?.locales || [], prueba: null, manual: true });
+  }
+  return out;
+}
+
+async function buscarQC(leads: LeadMin[]): Promise<Map<string, ClienteQC>> {
   const out = new Map<string, ClienteQC>();
   if (!leads.length) return out;
   const ids = [...new Set(leads.map((l) => l.convertedToOwnerId).filter((x): x is string => !!x))];
@@ -114,12 +128,12 @@ export async function clientesQC(leads: LeadMin[]): Promise<Map<string, ClienteQ
 /** Leads del CRM agrupados por si ya están en QuieroComer, para el filtro «QuieroComer» del CRM (dueño, dic 2026):
  *  cliente (algún local con plan pagado) y prueba (en prueba gratis). Mismas cuatro formas de encontrar la cuenta que
  *  clientesQC. Guardado 2 min para no frenar cada carga del CRM. */
-export const nivelesQC = unstable_cache(calcularNiveles, ["crm-niveles-qc-v1"], { revalidate: 120 });
+export const nivelesQC = unstable_cache(calcularNiveles, ["crm-niveles-qc-v2"], { revalidate: 120 });
 
 async function calcularNiveles(): Promise<{ cliente: string[]; prueba: string[] }> {
   const leads = await prisma.lead.findMany({
     where: CRM_CON_CONTACTO,
-    select: { id: true, email: true, whatsapp: true, generatedSlug: true, convertedToOwnerId: true },
+    select: { id: true, email: true, whatsapp: true, generatedSlug: true, convertedToOwnerId: true, crmStatus: true },
   });
   const qc = await clientesQC(leads);
   const de = (n: ClienteQC["nivel"]) => [...qc.entries()].filter(([, c]) => c.nivel === n).map(([id]) => id);
