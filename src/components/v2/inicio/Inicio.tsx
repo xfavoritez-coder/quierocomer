@@ -665,24 +665,25 @@ export default function InicioV2() {
   }, [clave, rest?.posEnabled]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Ventas del período elegido y su comparación. Al cambiar de período se mantiene lo anterior (atenuado) mientras carga.
-  // En vivo (dueño, dic 2026): con Inicio abierto, ventas, pedidos, ticket, sucursales y delivery se actualizan solos.
-  // Sin consultas cada X segundos: Supabase avisa cuando entra o cambia un pedido (realtime) y recién ahí se piden
-  // las ventas de nuevo, juntando los avisos: como mucho una vez cada 20 s (60 s en semana o mes), solo con la
-  // pestaña a la vista (si está escondida, se pide una vez al volver). «Ayer» no cambia, así que no escucha.
+  // En vivo (dueño, dic 2026): con Inicio abierto, ventas, pedidos, ticket, sucursales y delivery se actualizan solos,
+  // al instante. NO es polling: mientras no pase nada no se consulta la base. Supabase empuja el aviso cuando entra o
+  // cambia un pedido (realtime) y recién ahí se piden las ventas, una sola vez por los avisos que llegan juntos (un
+  // pedido nuevo trae 2-3 cambios seguidos). Solo con la pestaña a la vista (escondida, se pide una vez al volver).
+  // En semana o mes la consulta es más grande: ahí se espera al menos 10 s entre una y otra. «Ayer» no escucha.
   const [vivoN, setVivoN] = useState(0);
   const silencioso = useRef(false);
   useEffect(() => {
     const sb = supabase;
     const lista = ids || (rid ? [rid] : []);
     if (!sb || periodo === "ayer" || !lista.length) return;
-    const espera = periodo === "hoy" ? 20_000 : 60_000;
+    const espera = periodo === "hoy" ? 2_000 : 10_000;
     let ult = Date.now(), t: ReturnType<typeof setTimeout> | null = null, pendiente = false;
     const pedir = () => {
       t = null;
       if (document.visibilityState !== "visible") { pendiente = true; return; }
       pendiente = false; ult = Date.now(); silencioso.current = true; setVivoN((n) => n + 1);
     };
-    const aviso = () => { if (!t) t = setTimeout(pedir, Math.max(1500, ult + espera - Date.now())); };
+    const aviso = () => { if (!t) t = setTimeout(pedir, Math.max(800, ult + espera - Date.now())); };
     const onVis = () => { if (document.visibilityState === "visible" && pendiente) aviso(); };
     const chs = lista.slice(0, 30).map((id) => sb.channel(`inicio-vivo-${id}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "PosOrder", filter: `restaurantId=eq.${id}` }, aviso)
