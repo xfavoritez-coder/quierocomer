@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getSellerFromRequest } from "@/lib/ventas/session";
 import { addLeadEvent } from "@/lib/ventas/leads";
 import { CRM_IDS } from "@/lib/ventas/crm";
+import { detectProvider } from "@/lib/extractors/detectProvider";
 
 export const runtime = "nodejs";
 
@@ -47,6 +48,28 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     await prisma.lead.update({ where: { id }, data: { crmStatus: antes, crmStatusHistory: { push: { status: antes, ts, by: seller.name, restaurado: true } } } });
     await addLeadEvent(id, "status_changed", "seller", seller.id, { payload: { from: "eliminado", to: antes, via: "crm-restaurar" } }).catch(() => {});
     return NextResponse.json({ ok: true, crmStatus: antes });
+  }
+  // «Probar con otro link» (ficha del CRM, cuando no se pudo leer la carta): cambia el link de la carta y deja una nota
+  // con el link anterior para no perderlo. Después la ficha lo lee igual que «Reintentar» (/api/subircarta/process).
+  if (typeof b.cartaUrl === "string") {
+    let url: URL;
+    try { url = new URL(b.cartaUrl.trim()); } catch { return NextResponse.json({ error: "Ese link no es válido" }, { status: 400 }); }
+    if (!/^https?:$/.test(url.protocol)) return NextResponse.json({ error: "Ese link no es válido" }, { status: 400 });
+    const actual = await prisma.lead.findUnique({ where: { id }, select: { cartaUrl: true, cartaStatus: true } });
+    if (["PROCESSING", "READY", "DELIVERED"].includes(actual?.cartaStatus || "")) {
+      return NextResponse.json({ error: "Su carta ya está lista o se está leyendo" }, { status: 409 });
+    }
+    const providers = await prisma.menuProvider.findMany({ select: { id: true, domainPatterns: true, htmlSignatures: true } });
+    const det = await detectProvider(url.toString(), providers).catch(() => ({ providerId: null as string | null, resolvedUrl: undefined as string | undefined }));
+    const nuevo = det.resolvedUrl || url.toString();
+    await prisma.lead.update({
+      where: { id },
+      data: {
+        cartaUrl: nuevo, cartaType: "LINK", detectedProviderId: det.providerId,
+        crmNotes: { push: [{ kind: "carta_link", text: `Cambió el link de la carta a ${nuevo}${actual?.cartaUrl ? ` (antes: ${actual.cartaUrl})` : ""}`, ts, by: seller.name, sellerId: seller.id }] },
+      },
+    });
+    return NextResponse.json({ ok: true, cartaUrl: nuevo });
   }
   const data: { crmStatus?: string; crmStatusHistory?: { push: object }; crmFollowUpAt?: Date | null; crmNotes?: { push: object[] }; commune?: string } = {};
 

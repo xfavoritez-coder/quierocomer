@@ -519,24 +519,49 @@ export async function processLead(leadId: string): Promise<{ slug: string; url: 
     // Direct PDF links (e.g. .pdf URLs) → treat as document, not scrape
     const isDirectPdf = !isFileUpload && lead.cartaUrl && /\.pdf(\?|$)/i.test(lead.cartaUrl);
 
+    // Si el link falla (p. ej. «no parece una carta»), se guarda el error y antes de rendirse se busca su tienda.
+    let errorLink: unknown = null;
+    const sinPlatos: ExtractionResult = { restaurantName: "", dishes: [], logoUrl: null, bannerUrl: null };
     let extraction = isFileUpload
       ? (isDocument ? await extractFromDocument(lead.cartaFileUrl!, fileConfig) : await extractFromImage(lead.cartaFileUrl!))
       : isDirectPdf
         ? await extractFromDocument(lead.cartaUrl!, null)
-        : await extractMenu(lead.cartaUrl!, providerName, providerConfig);
+        : await extractMenu(lead.cartaUrl!, providerName, providerConfig).catch((e) => { errorLink = e; return sinPlatos; });
 
     // If no dishes found from a URL, try discovering the real menu link on the page
-    if (extraction.dishes.length === 0 && lead.cartaUrl && !isFileUpload && !isDirectPdf) {
+    if (!errorLink && extraction.dishes.length === 0 && lead.cartaUrl && !isFileUpload && !isDirectPdf) {
       const { discoverMenuUrl } = await import("./scrape");
       const discoveredUrl = await discoverMenuUrl(lead.cartaUrl);
       if (discoveredUrl) {
         console.log(`[Pipeline] No dishes at original URL. Discovered menu URL: ${discoveredUrl} — retrying`);
-        // Update lead with the real menu URL
-        await prisma.lead.update({ where: { id: leadId }, data: { cartaUrl: discoveredUrl } });
-        extraction = await extractMenu(discoveredUrl, providerName, providerConfig);
+        try {
+          extraction = await extractMenu(discoveredUrl, providerName, providerConfig);
+          // El link del lead se cambia solo si de ahí salieron platos (antes se cambiaba aunque fallara y se perdía el
+          // link que dejó el dueño).
+          if (extraction.dishes.length > 0) await prisma.lead.update({ where: { id: leadId }, data: { cartaUrl: discoveredUrl } });
+        } catch (e) {
+          console.log(`[Pipeline] Discovered menu URL failed: ${(e as Error)?.message}`);
+          extraction = sinPlatos;
+        }
       }
     }
 
+    // Último intento: la web del local enlaza a su tienda de pedidos (Justo, Uber Eats, Rappi) → leer la carta de ahí.
+    // Ej.: Daawat Grill dejó su blog, donde la carta son imágenes, pero el blog enlaza a su tienda en Uber Eats.
+    if (extraction.dishes.length === 0 && lead.cartaUrl && !isFileUpload && !isDirectPdf) {
+      const { discoverStoreUrls } = await import("./scrape");
+      for (const tienda of (await discoverStoreUrls(lead.cartaUrl)).slice(0, 2)) {
+        try {
+          const r = await extractMenu(tienda, null);
+          console.log(`[Pipeline] Tienda ${tienda}: ${r.dishes.length} platos`);
+          if (r.dishes.length > 0) { extraction = r; break; }
+        } catch (e) {
+          console.log(`[Pipeline] Tienda ${tienda} falló: ${(e as Error)?.message}`);
+        }
+      }
+    }
+
+    if (extraction.dishes.length === 0 && errorLink) throw errorLink;
     if (extraction.dishes.length === 0) {
       throw new Error("No dishes extracted from the menu");
     }

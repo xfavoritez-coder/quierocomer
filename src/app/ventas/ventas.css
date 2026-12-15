@@ -291,6 +291,9 @@ img.cf-av{background:#fff;border-color:var(--line)}
 .cf-fallo-err{margin:6px 0 0!important;color:#B42318!important;font-weight:600}
 .cf-fallo-acc{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px}
 .cf-fallo-acc small{font-size:12.5px;color:var(--ink-3)}
+.cf-otro{display:grid;gap:2px;margin-top:8px}
+.cf-otro input{width:100%;box-sizing:border-box;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;font:inherit;font-size:14px;color:var(--ink);outline:none}
+.cf-otro input:focus{border-color:#F7DD9A;box-shadow:0 0 0 3px #FFF4D6}
 .cf-reint{display:inline-flex;align-items:center;gap:7px;padding:9px 16px;border-radius:10px;border:1px solid #E7CFCF;background:#fff;font:inherit;font-size:14px;font-weight:700;color:var(--ink);cursor:pointer;white-space:nowrap}
 .cf-reint:hover{background:var(--sunk)}
 .cf-reint:disabled{cursor:default;opacity:.85}

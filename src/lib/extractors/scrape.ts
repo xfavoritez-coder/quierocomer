@@ -154,6 +154,63 @@ async function discoverMenuUrl(pageUrl: string): Promise<string | null> {
   }
 }
 
+/** Primeros ~200 KB del HTML de una página (null si no se pudo abrir). */
+async function leerHtml(pageUrl: string, ms = 8000): Promise<string | null> {
+  try {
+    const res = await fetch(pageUrl, {
+      signal: AbortSignal.timeout(ms),
+      headers: { "User-Agent": "Mozilla/5.0 (compatible; QuieroComer/1.0)" },
+      redirect: "follow",
+    });
+    if (!res.ok || !res.body) return null;
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let html = "", bytes = 0;
+    while (bytes < 200_000) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      html += decoder.decode(value, { stream: true });
+      bytes += value.length;
+    }
+    reader.cancel().catch(() => {});
+    return html;
+  } catch { return null; }
+}
+
+// Tiendas de pedidos que tienen lector propio (platos con precio y foto). Primero las del local (Justo) y después
+// las apps de delivery, que suelen tener precios más altos.
+const TIENDAS: RegExp[] = [
+  /^https?:\/\/(?!(?:www|tofuu|webcdn|app|admin|api|cdn|blog|help|ayuda)\.)[a-z0-9-]+\.getjusto\.com(?:\/|$)/i,
+  /^https?:\/\/(?:www\.)?ubereats\.com\/[a-z-]+\/store\/[^/?#]+\/[^/?#]+/i,
+  /^https?:\/\/(?:www\.)?rappi\.(?:cl|com[a-z.]*)\/restaurantes\/[^?#]*\d{6,}/i,
+];
+
+/**
+ * Links a la tienda de pedidos del local (Justo, Uber Eats, Rappi) que aparecen en su página.
+ * Sirve cuando el dueño deja el link de su web o blog y la carta ahí son solo imágenes, pero la web enlaza a su
+ * tienda. Si la página no tiene ninguno, se mira también la portada del sitio. Devuelve como mucho uno por tienda.
+ */
+async function discoverStoreUrls(pageUrl: string): Promise<string[]> {
+  const buscar = (html: string) => {
+    const vistos = new Map<number, string>();
+    const re = /<a\s[^>]*href=["']([^"'#\s]+)["']/gi;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(html)) !== null) {
+      const href = m[1].replace(/&amp;/g, "&").trim();
+      const i = TIENDAS.findIndex((t) => t.test(href));
+      if (i >= 0 && !vistos.has(i)) vistos.set(i, href);
+    }
+    return [...vistos.entries()].sort((a, b) => a[0] - b[0]).map(([, u]) => u);
+  };
+  try {
+    let urls = buscar((await leerHtml(pageUrl)) || "");
+    const portada = new URL(pageUrl).origin + "/";
+    if (!urls.length && pageUrl.replace(/\/$/, "") !== portada.replace(/\/$/, "")) urls = buscar((await leerHtml(portada)) || "");
+    if (urls.length) console.log(`[StoreDiscovery] ${pageUrl} enlaza a: ${urls.join(", ")}`);
+    return urls;
+  } catch { return []; }
+}
+
 /**
  * Extract dish name→photo mappings from JS/JSON data embedded in <script> tags.
  * Handles patterns like: { price: N, img: "URL", loc: { es: { name: "..." } } }
@@ -393,7 +450,7 @@ REGLAS: Precios enteros ($8.990→8990). Máximo 5 platos. SOLO JSON.`, 2000, MO
  * Generic scraper: fetches URL (with Jina for SPAs), sends to Claude for extraction.
  * Works with Fudo, Mercat, Gourmedia, and any unknown provider.
  */
-export { discoverMenuUrl };
+export { discoverMenuUrl, discoverStoreUrls };
 
 /**
  * Cartas en markdown con estructura fija (Mercat vía Jina): "## Categoría", "### Plato", "$ 3.500",
