@@ -499,7 +499,8 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     else if (!l.cli && l.com) parts.push(<span key="c">{l.com}</span>);
     const fe = !est ? feeTxt(l) : null;
     if (fe) parts.push(<span key="f" style={{ display: "inline-flex", alignItems: "center", gap: 3 }}><Ic n="bike" s={13} />{fe}</span>);
-    return <div className="meta">{parts.map((p, i) => <span key={i} style={{ display: "contents" }}>{i > 0 && " · "}{p}</span>)}</div>;
+    // El «·» va pegado a cada dato y el del comienzo de cada línea queda oculto: nunca queda un punto colgando al final.
+    return <div className="meta"><span className="mt-in">{parts.map((p, i) => <span key={i} className="mt-i">{p}</span>)}</span></div>;
   };
   const stepper = (d: MkPlato, cls = "stp") => (
     <div className={cls} onClick={(e) => e.stopPropagation()}>
