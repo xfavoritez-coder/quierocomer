@@ -233,7 +233,7 @@ export default function RecetasV2() {
                       const nMod = r ? new Set(r.modificadores.map((m) => m.optionId)).size : 0;
                       const sub = !r ? <em className="rc2-iv">Sin receta · no descuenta</em>
                         : r.modo === "no_descontar" ? "No descuenta de bodega"
-                        : r.modo === "tal_cual" ? `Se vende tal cual · ${r.insumoId ? insById.get(r.insumoId)?.nombre || "—" : "elige el insumo"}`
+                        : r.modo === "tal_cual" ? `Reventa · ${r.insumoId ? insById.get(r.insumoId)?.nombre || "—" : "elige el insumo"}`
                         : r.modo === "combo" ? `Combo · ${(data?.combos?.[p.id] || []).map((x) => (x.cantidad !== 1 ? `${qty(x.cantidad)} ` : "") + (platos.find((y) => y.id === x.dishId)?.nombre || "—")).join(" + ") || "elige los platos"}`
                         : nIng ? plural(nIng, "ingrediente") + (nMod ? ` · ${nMod} con modificadores` : "") : <em className="rc2-iv">Sin ingredientes · no descuenta</em>;
                       return (
@@ -504,11 +504,11 @@ function PanelPlato({ restaurantId, plato, receta, insumos, prepByIns, calc, onC
       <div className="rc2-sec">
         <h4>¿Cómo se descuenta de bodega?</h4>
         <div className="rc2-seg">
-          {([["receta", "Receta"], ["combo", "Combo"], ["tal_cual", "Tal cual"], ["no_descontar", "No descontar"]] as [Modo, string][]).map(([k, l]) => (
+          {([["receta", "Receta"], ["combo", "Combo"], ["tal_cual", "Reventa"], ["no_descontar", "No descontar"]] as [Modo, string][]).map(([k, l]) => (
             <button key={k} type="button" className={modo === k ? "is-on" : ""} onClick={() => setModo(k)}>{l}</button>
           ))}
         </div>
-        <small className="rc2-ph">{modo === "receta" ? "Lo que lleva el plato, con cantidades." : modo === "combo" ? "Se arma con otros platos de tu carta: cada venta descuenta la receta de cada uno." : modo === "tal_cual" ? "Se vende como llega (una bebida en lata): equivale a 1 del insumo." : "El plato no tiene receta. Sirve para platos que cambian cada día."}</small>
+        <small className="rc2-ph">{modo === "receta" ? "Lo que lleva el plato, con cantidades." : modo === "combo" ? "Se arma con otros platos de tu carta: cada venta descuenta la receta de cada uno." : modo === "tal_cual" ? "Se compra y se vende igual (ej: una bebida en lata): descuenta 1 del insumo." : "El plato no tiene receta. Sirve para platos que cambian cada día."}</small>
       </div>
 
       {modo === "receta" && (<>
@@ -647,7 +647,7 @@ function PanelPrep({ restaurantId, prep, preps, insumos, platos, recetas, prepBy
         <input className="rc2-in" value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Ej: Salsa tahini, Garbanzos cocidos" />
       </div>
       <div className="rc2-sec">
-        <h4>¿Cuánto rinde una tanda?</h4>
+        <h4>¿Cuánto rinde una preparación?</h4>
         <div className="rc2-g2">
           <div><label className="rc2-lbl rc2-lbl0">Cantidad</label><input className="rc2-in" inputMode="decimal" value={rinde} onChange={(e) => setRinde(e.target.value)} /></div>
           <div><label className="rc2-lbl rc2-lbl0">Unidad</label>
