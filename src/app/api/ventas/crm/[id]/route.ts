@@ -68,7 +68,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   }
   const note = typeof b.note === "string" ? b.note.trim().slice(0, 2000) : "";
   const pushes: object[] = [];
-  if (note) pushes.push({ text: note, ts, by: seller.name, sellerId: seller.id });
+  // La nota guarda también el seguimiento que se agendó con ella («Agendar seguimiento» en la ficha del CRM).
+  if (note) pushes.push({ text: note, ts, by: seller.name, sellerId: seller.id, ...(data.crmFollowUpAt instanceof Date ? { seguimiento: data.crmFollowUpAt.toISOString() } : {}) });
   // Dirección del local (autocompletar de Google en la ficha): se guarda como nota «address», igual que la de terreno
   // y la del formulario del Marketplace; vale la más reciente.
   if (b.address && typeof b.address === "object") {

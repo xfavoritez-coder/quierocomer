@@ -222,10 +222,28 @@ a.ventas-row{cursor:pointer;transition:background .15s}a.ventas-row:hover{backgr
 .crm-kv{display:grid;grid-template-columns:auto 1fr;gap:7px 14px;font-size:14px}
 .crm-kv dt{color:var(--ink-3)}.crm-kv dd{margin:0;min-width:0;overflow-wrap:anywhere}
 .crm-kv a{color:var(--brown)}
-.crm-estados{display:flex;flex-wrap:wrap;gap:6px}
-.crm-estados button{border:0;font:inherit;font-size:13px;font-weight:700;padding:7px 11px;border-radius:999px;cursor:pointer;background:#FAF9F6;box-shadow:0 0 0 1px var(--line);color:var(--ink-2)}
-.crm-estados button[aria-pressed=true]{box-shadow:0 0 0 2px currentColor;background:#fff}
-.crm-estados button:disabled{opacity:.6;cursor:default}
+/* Encabezado de la ficha: nombre a la izquierda y estado arriba a la derecha (celular y computador). */
+.crm-cab{display:grid;gap:10px}
+.crm-cab-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.crm-cab-top h1{min-width:0;overflow-wrap:anywhere}
+.crm-cab-top .crm-pill{flex:none;font-size:13px;padding:6px 12px;margin-top:4px}
+.crm-cab-sub{color:var(--ink-2);font-size:14px;line-height:1.45}
+.crm-cab-acc{display:flex;gap:8px;flex-wrap:wrap;margin-top:2px}
+.crm-cab-acc .ventas-btn{padding:8px 12px;font-size:14px;white-space:nowrap}
+/* Notas y mensajes (si hay) y debajo estado + nota nueva, en una sola tarjeta. */
+.crm-seg{display:grid;gap:16px}
+.crm-seg-notas{padding-bottom:16px;border-bottom:1px solid var(--line)}
+.crm-seg-est{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.crm-seg-est>span,.crm-seg-k{font-size:15px;font-weight:800;color:var(--ink)}
+.crm-sel{appearance:none;-webkit-appearance:none;min-width:0;flex:0 1 230px;font:inherit;font-size:14.5px;font-weight:700;padding:10px 38px 10px 14px;border-radius:12px;border:1px solid var(--line);cursor:pointer;
+  background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2378716C' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 14px center}
+.crm-sel:focus{outline:2px solid #F7DD9A;outline-offset:1px}
+.crm-sel:disabled{opacity:.6;cursor:default}
+/* Seguimiento opcional dentro de «Nueva nota»: oculto hasta marcar la casilla. */
+.crm-chk{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--ink-2);cursor:pointer;user-select:none}
+.crm-chk input{width:17px;height:17px;margin:0;accent-color:#FEAC01;cursor:pointer}
+.crm-chk em{font-style:normal;color:var(--ink-3)}
+.crm-note-seg{display:block;margin-top:6px;font-size:13px;font-weight:600;color:#A86E00}
 .crm-notes{display:grid;gap:10px;margin-top:14px}
 .crm-note{background:#FAF9F6;border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
 .crm-note small{display:block;color:var(--ink-3);font-size:12px;margin-top:4px;white-space:normal}

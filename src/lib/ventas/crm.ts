@@ -32,4 +32,4 @@ export const CRM_GRUPOS = [
   { id: "descartados", label: "Descartados", estados: ["no_interesado", "no_existe", "perdido"] },
 ] as const;
 
-export type CrmNota = { text?: string; ts?: string; by?: string; kind?: string; value?: string };
+export type CrmNota = { text?: string; ts?: string; by?: string; kind?: string; value?: string; seguimiento?: string };

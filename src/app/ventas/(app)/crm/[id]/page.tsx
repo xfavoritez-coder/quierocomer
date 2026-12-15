@@ -52,7 +52,7 @@ const nombrePropio = (s: string) => /(^|\s)[a-záéíóúñ]/.test(s)
 // «← CRM» vuelve a la lista con los filtros con que se entró, o al mapa / a los borrados.
 const volverOk = (v: string) => v.startsWith("/ventas/crm") && (!v.startsWith("/ventas/crm/") || /^\/ventas\/crm\/(mapa|borrados)(\?|$)/.test(v));
 
-// Ficha del local en el CRM: datos, estado, seguimiento, notas y toda su actividad.
+// Ficha del local en el CRM: datos, estado, notas y toda su actividad.
 export default async function CrmLeadPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ volver?: string | string[] }> }) {
   const { id } = await params;
   await aplicarDireccionesPendientes();
@@ -122,42 +122,44 @@ export default async function CrmLeadPage({ params, searchParams }: { params: Pr
     ...lead.leadEvents.filter((e) => e.type !== "status_changed" && e.type !== "note").map((e) => ({ t: e.createdAt, label: EVENTOS[e.type] || e.type.replace(/_/g, " "), sub: e.chapter || undefined })),
   ].sort((a, b) => b.t.getTime() - a.t.getTime());
 
+  const listaNotas = (
+    <div className="crm-notes" style={{ marginTop: 0 }}>
+      {notas.map((n, i) => (
+        <div key={i} className={`crm-note${n.kind ? " sys" : ""}`}>
+          {n.text}
+          {n.seguimiento && <span className="crm-note-seg">Seguimiento: {new Date(n.seguimiento).toLocaleString("es-CL", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: tz })}</span>}
+          <small>{[n.by, n.ts && fmt(n.ts)].filter(Boolean).join(" · ")}</small>
+        </div>
+      ))}
+    </div>
+  );
+
   return (
     <div className="vx" style={{ display: "grid", gap: 16 }}>
       <Link href={volver} style={{ color: "var(--ink-2)", fontSize: 14, textDecoration: "none" }}>{borrado ? "← Borrados" : "← CRM"}</Link>
       {borrado && <RestaurarCliente id={lead.id} cuando={borradoEl?.ts ? `Lo borró ${borradoEl.by || "alguien"} el ${new Date(borradoEl.ts).toLocaleDateString("es-CL", { day: "numeric", month: "long", year: "numeric", timeZone: "America/Santiago" })}. ` : ""} />}
 
-      <div className="crm-card" style={{ display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap" }}>
-        <div style={{ flex: "1 1 240px", minWidth: 0 }}>
-          <h1 style={{ fontSize: 26 }}>{nombre}{qc && qc.nivel === "prueba" && <span className={`crm-badge ${NIVEL_QC[qc.nivel].cls}`} style={{ fontSize: 12, verticalAlign: 5 }}>{etiquetaQC(qc)}</span>}</h1>
-          <div style={{ color: "var(--ink-2)", fontSize: 14, marginTop: 4 }}>
-            {[dueno && `Contacto: ${dueno}`, lead.cuisine, lead.commune || lead.city, llego].filter(Boolean).join(" · ")}
-          </div>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
-            {lead.whatsapp && <a className="ventas-btn ghost" style={{ padding: "8px 12px", fontSize: 14 }} href={`https://wa.me/${telIntl(lead.whatsapp)}`} target="_blank" rel="noreferrer">WhatsApp</a>}
-            {lead.whatsapp && <a className="ventas-btn ghost" style={{ padding: "8px 12px", fontSize: 14 }} href={`tel:+${telIntl(lead.whatsapp)}`}>Llamar</a>}
-            {correo && <a className="ventas-btn ghost" style={{ padding: "8px 12px", fontSize: 14 }} href={`mailto:${correo}`}>Correo</a>}
-            {restaurant?.isActive && <a className="ventas-btn ghost" style={{ padding: "8px 12px", fontSize: 14 }} href={`/qr/${restaurant.slug}`} target="_blank" rel="noreferrer">Ver su carta ↗</a>}
-            {propio && <Link className="ventas-btn ghost" style={{ padding: "8px 12px", fontSize: 14 }} href={`/ventas/${lead.id}`}>Ficha de terreno →</Link>}
-          </div>
+      <div className="crm-card crm-cab">
+        <div className="crm-cab-top">
+          <h1>{nombre}{qc && qc.nivel === "prueba" && <span className={`crm-badge ${NIVEL_QC[qc.nivel].cls}`} style={{ fontSize: 12, verticalAlign: 5 }}>{etiquetaQC(qc)}</span>}</h1>
+          <span className="crm-pill" style={{ color: st.color, background: `${st.color}1A` }}>{st.label}</span>
         </div>
-        <span className="crm-pill" style={{ color: st.color, background: `${st.color}1A`, fontSize: 13, padding: "6px 12px" }}>{st.label}</span>
+        <div className="crm-cab-sub">{[dueno && `Contacto: ${dueno}`, lead.cuisine, lead.commune || lead.city, llego].filter(Boolean).join(" · ")}</div>
+        <div className="crm-cab-acc">
+          {lead.whatsapp && <a className="ventas-btn ghost" href={`https://wa.me/${telIntl(lead.whatsapp)}`} target="_blank" rel="noreferrer">WhatsApp</a>}
+          {lead.whatsapp && <a className="ventas-btn ghost" href={`tel:+${telIntl(lead.whatsapp)}`}>Llamar</a>}
+          {correo && <a className="ventas-btn ghost" href={`mailto:${correo}`}>Correo</a>}
+          {restaurant?.isActive && <a className="ventas-btn ghost" href={`/qr/${restaurant.slug}`} target="_blank" rel="noreferrer">Ver su carta ↗</a>}
+          {propio && <Link className="ventas-btn ghost" href={`/ventas/${lead.id}`}>Ficha de terreno →</Link>}
+        </div>
       </div>
 
       <div className="crm-grid">
         <div className="crm-col" style={{ display: "grid", gap: 16, minWidth: 0 }}>
-          {!borrado && <CrmAcciones id={lead.id} estado={estadoVisible(lead.crmStatus)} seguimiento={lead.crmFollowUpAt?.toISOString() ?? null} />}
-
-          <div className="crm-card">
-            <h2>Notas y mensajes</h2>
-            {notas.length ? (
-              <div className="crm-notes" style={{ marginTop: 0 }}>
-                {notas.map((n, i) => (
-                  <div key={i} className={`crm-note${n.kind ? " sys" : ""}`}>{n.text}<small>{[n.by, n.ts && fmt(n.ts)].filter(Boolean).join(" · ")}</small></div>
-                ))}
-              </div>
-            ) : <p style={{ margin: 0, fontSize: 14, color: "var(--ink-3)" }}>Aún no hay notas. Escribe la primera arriba.</p>}
-          </div>
+          {/* Notas y mensajes arriba (solo si hay); debajo, estado y nota nueva (con seguimiento opcional). */}
+          {borrado
+            ? (notas.length ? <div className="crm-card"><h2>Notas y mensajes</h2>{listaNotas}</div> : null)
+            : <CrmAcciones key={`${lead.crmStatus}|${lead.crmFollowUpAt?.toISOString() ?? ""}`} id={lead.id} estado={estadoVisible(lead.crmStatus)} seguimiento={lead.crmFollowUpAt?.toISOString() ?? null}>{notas.length ? listaNotas : null}</CrmAcciones>}
         </div>
 
         <div className="crm-col" style={{ display: "grid", gap: 16, minWidth: 0 }}>
