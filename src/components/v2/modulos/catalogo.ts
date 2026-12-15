@@ -205,7 +205,7 @@ export const MODS: ModDef[] = [
     ben: [["🔄", "Recuperación automática", "A quien dejó de venir le llega una encuesta y un cupón. Tú no haces nada."], ["✉️", "Campañas a tu medida", "Eliges a quién: los que más gastan, los que piden sushi, los nuevos… y les escribes."], ["🎂", "Automáticas", "Bienvenida, cumpleaños y cliente fiel: se envían solas."]],
     vitrina: {
       h: "Que tus clientes vuelvan, y que vuelvan seguido.",
-      sub: "Recuperamos solos a los que dejaron de venir, tú mandas campañas a los clientes que elijas y los saludos de bienvenida y cumpleaños salen solos. Ves cuánto vendiste gracias a cada correo.",
+      sub: "Recuperamos solos a los clientes que dejaron de pedir o de venir, tú mandas campañas a los clientes que elijas y los saludos de bienvenida y cumpleaños salen solos. Ves cuánto vendiste gracias a cada correo.",
       t: "Recuperación automática, campañas por correo y automáticas",
       tabs: ["Recuperación", "Campañas", "Automáticas"],
       fc: [["Cliente recuperado", "Martina volvió con su cupón 🎉"], ["Campaña enviada", "«Promo sushi viernes» · 11 pidieron"]],
