@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { nombreVenta } from "@/lib/ventas/aliasProductos";
 import { canalDeVenta, canalOnlineSolo, type Canal } from "@/app/api/panel/reportes-v2/ventas";
 import { prisma } from "@/lib/prisma";
 import { teamMemberCanAccess, demoPuede } from "@/lib/ecommerce/panelAuth";
@@ -303,7 +304,7 @@ export async function GET(req: NextRequest) {
       // Excluir modificadores/extras: en Toteat vienen como líneas con
       // isExtra=true y referenceLine apuntando al producto padre.
       if (ln.isExtra === true || ln.referenceLine != null) continue;
-      const pname = String(ln.productName ?? ln.name ?? ln.dishName ?? ln.title ?? "").trim();
+      const pname = nombreVenta(String(ln.productName ?? ln.name ?? ln.dishName ?? ln.title ?? ""));
       if (!pname) continue;
       const code = String(ln.productCode ?? "");
       if (isDeliveryLine(pname, code)) continue;
@@ -367,7 +368,7 @@ export async function GET(req: NextRequest) {
     for (const raw of items) {
       if (!raw || typeof raw !== "object") continue;
       const ln = raw as Record<string, any>;
-      const pname = String(ln.name ?? ln.dishName ?? ln.productName ?? ln.title ?? "").trim();
+      const pname = nombreVenta(String(ln.name ?? ln.dishName ?? ln.productName ?? ln.title ?? ""));
       if (!pname) continue;
       let qty = Number(ln.quantity ?? ln.qty ?? 1);
       if (!(qty > 0)) qty = 1;
@@ -430,7 +431,7 @@ export async function GET(req: NextRequest) {
           if (!raw || typeof raw !== "object") continue
           const ln = raw as Record<string, any>
           if (ln.isExtra === true || ln.referenceLine != null) continue
-          const pname = String(ln.productName ?? ln.name ?? ln.dishName ?? ln.title ?? "").trim()
+          const pname = nombreVenta(String(ln.productName ?? ln.name ?? ln.dishName ?? ln.title ?? ""))
           if (!pname) continue
           const code = String(ln.productCode ?? "")
           if (isDeliveryLine(pname, code)) continue
@@ -459,7 +460,7 @@ export async function GET(req: NextRequest) {
         for (const raw of items) {
           if (!raw || typeof raw !== "object") continue
           const ln = raw as Record<string, any>
-          const pname = String(ln.name ?? ln.dishName ?? ln.productName ?? ln.title ?? "").trim()
+          const pname = nombreVenta(String(ln.name ?? ln.dishName ?? ln.productName ?? ln.title ?? ""))
           if (!pname) continue
           let qty = Number(ln.quantity ?? ln.qty ?? 1); if (!(qty > 0)) qty = 1
           const unit = Number(ln.unitTotal ?? ln.unit_price ?? ln.unitPrice ?? ln.price ?? 0) || 0

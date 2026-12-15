@@ -7,6 +7,7 @@
 // (incluye deliveries tomados en el POS), Retiro,
 // WhatsApp (pedidos tomados a mano por el tomador de pedidos) o Apps (Uber Eats / PedidosYa).
 import { prisma } from "@/lib/prisma";
+import { nombreVenta } from "@/lib/ventas/aliasProductos";
 import { chileDayRangeUtc } from "@/lib/driver/serialize";
 import { parseCentroPedidosConfig } from "@/lib/ecommerce/config";
 import { propinaRestable } from "@/lib/ventas/propina";
@@ -134,7 +135,7 @@ export function lineas(items: unknown): Item[] {
     if (!raw || typeof raw !== "object") continue;
     const ln = raw as Record<string, unknown>;
     if (ln.isExtra === true || ln.referenceLine != null || ln.courtesy === true) continue;
-    const name = String(ln.productName ?? ln.name ?? ln.dishName ?? ln.title ?? "").trim();
+    const name = nombreVenta(String(ln.productName ?? ln.name ?? ln.dishName ?? ln.title ?? ""));
     if (!name || isDeliveryLine(name, String(ln.productCode ?? ""))) continue;
     let qty = Number(ln.quantity ?? ln.qty ?? 1); if (!(qty > 0)) qty = 1;
     const n = (k: string) => Number(ln[k] ?? 0) || 0;

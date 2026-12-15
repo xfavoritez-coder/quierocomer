@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { nombreVenta } from "@/lib/ventas/aliasProductos";
 import { chileDayRangeUtc } from "@/lib/driver/serialize";
 import { canalDeVenta, canalOnlineSolo, type Canal as CanalK } from "@/app/api/panel/reportes-v2/ventas";
 import { propinaRestable } from "@/lib/ventas/propina";
@@ -39,7 +40,7 @@ function chileMinute(d: Date): number {
 
 const TIENDA = "Tienda online";
 /** Nombre del producto en una línea (el POS lo guarda en productName; la tienda en name/dishName). */
-const nombreLinea = (it: Record<string, unknown>) => String(it.name || it.productName || it.dishName || "").trim();
+const nombreLinea = (it: Record<string, unknown>) => nombreVenta(String(it.name || it.productName || it.dishName || ""));
 const ONLINE_PAY = ["webpay", "flow", "mercadopago"];
 
 // Carta compartida (dueño, dic 2026: «Horus muestra datos diferentes» en Inicio y Reportes). Mismo cálculo que el reporte
