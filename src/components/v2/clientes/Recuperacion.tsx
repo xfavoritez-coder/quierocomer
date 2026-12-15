@@ -14,7 +14,7 @@ import { ArrowDown, ArrowUp, ChevronRight, CircleHelp, Plus, Search, Store } fro
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Btn, Panel, Toast, V2Styles, fmt, slugify, Girando } from "@/components/v2/ui";
 import { diasPrueba, type Local } from "@/components/v2/modulos/catalogo";
-import { Avi, CrmStyles, Franja, Interruptor, Seg, fechaCorta, sale, useUrl } from "./crm";
+import { Avi, CrmStyles, Franja, Interruptor, Seg, fechaCorta, fijarAlto, sale, useUrl } from "./crm";
 import { RecuperacionResultados, PERIODOS_REC, haceCuanto } from "./RecuperacionResultados";
 
 const RESP_CSS = `
@@ -254,7 +254,7 @@ export default function RecuperacionV2() {
               {busca && <button type="button" onClick={() => setBusca("")} aria-label="Limpiar búsqueda">×</button>}</label>
             <div className="cr-cats" role="tablist">
               {VER.map(([key, l]) => (
-                <button key={key} role="tab" aria-selected={ver === key} className={ver === key ? "is-on" : ""} onClick={() => setSp({ ver: key === "todos" ? null : key })}>
+                <button key={key} role="tab" aria-selected={ver === key} className={ver === key ? "is-on" : ""} onClick={(e) => { fijarAlto(e.currentTarget); setSp({ ver: key === "todos" ? null : key }); }}>
                   {l} <span>{(conteo[key] || 0).toLocaleString("es-CL")}</span>
                 </button>
               ))}
@@ -265,7 +265,7 @@ export default function RecuperacionV2() {
                   <span>Ordenar:</span>
                   {([["reciente", "Más reciente"], ["recuperado", "Fecha en que volvió"], ["monto", "Monto"], ["sin-venir", "Días sin venir"]] as const)
                     .filter(([k]) => conVolvio || (k !== "recuperado" && k !== "monto")).map(([k, l]) => (
-                    <button key={k} className={orden === k ? "on" : ""} onClick={() => ordenar(k)}>{l}{orden === k && (asc ? <ArrowUp /> : <ArrowDown />)}</button>
+                    <button key={k} className={orden === k ? "on" : ""} onClick={(e) => { fijarAlto(e.currentTarget); ordenar(k); }}>{l}{orden === k && (asc ? <ArrowUp /> : <ArrowDown />)}</button>
                   ))}
                 </div>
               )}

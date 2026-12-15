@@ -1,7 +1,7 @@
 "use client";
 // Tienda online › Recuperación · Resultados (renovado dic 2026, prototipo aprobado por el dueño).
 // Arriba lo que importa: la venta recuperada grande y el recorrido en una línea (contactados → cupón → volvieron).
-// Debajo, sutil, cuántos siguieron comprando. Luego «Últimos recuperados» (3 tarjetas + «Ver todos» en modal
+// Debajo, sutil, cuántos siguieron comprando. Luego «Últimos recuperados» (5 filas + «Ver todos» en modal
 // centrado) y «¿Por qué se van?» junto a las respuestas de la encuesta.
 // Todo cortado por el período elegido (?periodo=7d|30d|mes|mes-pasado; sin nada = desde siempre), salvo
 // «Últimos recuperados», que siempre muestra a los más nuevos.
@@ -104,13 +104,15 @@ export function RecuperacionResultados({ filas, periodo, onPeriodo, onAbrir, lad
       </div>
 
       <div className="crr-box">
-        <div className="crr-h3"><h3>Últimos recuperados</h3>{recuperados.length > 3 && <button type="button" className="crr-lnk" onClick={() => setTodos(true)}>Ver todos ({num(recuperados.length)}) →</button>}</div>
+        <div className="crr-h3"><h3>Últimos recuperados</h3>{recuperados.length > 5 && <button type="button" className="crr-lnk" onClick={() => setTodos(true)}>Ver todos ({num(recuperados.length)}) →</button>}</div>
         {recuperados.length ? (
           <div className="crr-ult">
-            {recuperados.slice(0, 3).map((r) => (
-              <button key={r.id} type="button" className="crr-u" onClick={() => onAbrir(r.id)}>
-                <span className="crr-uh"><Avi nombre={r.nombre} i={0} neutro /><span><b>{r.nombre}</b><small>{haceCuanto(r.volvio!.fecha)}{(r.volvio!.en || (multi && r.sucursal)) ? ` · ${r.volvio!.en || r.sucursal}` : ""}</small></span></span>
-                <span className="crr-um"><span>{r.sinVenir != null ? `Volvió tras ${r.sinVenir} días` : "Volvió"}{r.cupon?.paso === "usado" && r.cupon.codigo ? <> · <span className="cr-cod">{r.cupon.codigo}</span></> : null}</span><b>{fmt(r.volvio!.monto)}</b></span>
+            {recuperados.slice(0, 5).map((r) => (
+              <button key={r.id} type="button" className="crr-mr crr-ur" onClick={() => onAbrir(r.id)}>
+                <Avi nombre={r.nombre} i={0} neutro />
+                <span className="crr-mn"><b>{r.nombre}</b><small>{haceCuanto(r.volvio!.fecha)}{(r.volvio!.en || (multi && r.sucursal)) ? ` · ${r.volvio!.en || r.sucursal}` : ""}{r.sinVenir != null ? ` · tras ${r.sinVenir} días sin venir` : ""}{r.cupon?.paso === "usado" && r.cupon.codigo ? <> · <span className="cr-cod">{r.cupon.codigo}</span></> : null}</small></span>
+                <span className="crr-mm"><b>{fmt(r.volvio!.monto)}</b>{r.volvio!.despues.n > 0 && <small>+{r.volvio!.despues.n} después</small>}</span>
+                <ChevronRight className="crr-chev" />
               </button>
             ))}
           </div>
@@ -194,15 +196,9 @@ const CSS = `
 .crr-h3 h3{margin:0;font-size:15px;font-weight:700;color:#292524;letter-spacing:-.01em}
 .crr-h3 small{font-size:12px;color:#A8A29E;white-space:nowrap}
 .q .crr-lnk{font-size:12.5px;font-weight:600;color:#A86E00;white-space:nowrap}.q .crr-lnk:hover{text-decoration:underline}
-.crr-ult{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.q .crr-u{display:block;text-align:left;border:1px solid #EEECE7;border-radius:14px;padding:11px 12px;background:#FCFBF9;min-width:0;transition:border-color .15s,background .15s}
-.q .crr-u:hover{border-color:#E2DFD8;background:#fff}
-.crr-uh{display:flex;align-items:center;gap:9px;min-width:0}.crr-uh>span:last-child{min-width:0}
-.crr-u .cr-avi,.crr-mr .cr-avi{width:32px;height:32px;font-size:11.5px}
-.crr-uh b{display:block;font-size:13.5px;color:#292524;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.crr-uh small{display:block;font-size:11.5px;color:#A8A29E;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.crr-um{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:9px;font-size:12.5px;color:#78716C}
-.crr-um>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.crr-um b{flex:none;color:#15803d;font:600 13px var(--mono)}
+.crr-ult{margin:0 -8px}
+.crr-ur+.crr-ur{border-top:1px solid #F3F1EC;border-radius:0}
+.q .crr-ur:hover{border-radius:12px}
 .crr-g2{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
 .crr-mb{margin:9px 0}.crr-mb>div{display:flex;justify-content:space-between;gap:8px;font-size:13px}
 .crr-mb span{color:#57534E;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.crr-mb em{font-style:normal;color:#A8A29E;white-space:nowrap}
@@ -228,8 +224,7 @@ const CSS = `
  .crr-big{font-size:34px}
  .crr-hero{padding:16px}
  .crr-fl{flex-wrap:nowrap;gap:6px}.crr-fl>div{flex:1;padding:8px 10px}.crr-fl i{display:none}
- .crr-ult{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:80%;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:0 16px;scrollbar-width:none;margin:0 -16px;padding:0 16px}
- .crr-ult::-webkit-scrollbar{display:none}.crr-u{scroll-snap-align:start}
+ .crr-ult{margin:0 -10px}
  .crr-mh{padding:16px 16px 8px}.crr-bus{margin:0 16px 8px}.crr-msc{padding:0 4px 8px}
 }
 `;

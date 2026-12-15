@@ -26,6 +26,13 @@ export function useUrl() {
   return [sp, set] as const;
 }
 
+/** Al cambiar de pestaña o filtro la lista puede quedar más corta y la página «salta» hacia arriba (dueño, dic 2026).
+ *  Se fija el alto actual de la pantalla como mínimo, así el scroll queda donde estaba. */
+export function fijarAlto(el: Element | null) {
+  const r = el?.closest(".q") as HTMLElement | null;
+  if (r) r.style.minHeight = `${r.offsetHeight}px`;
+}
+
 export function useMovil(px = 700) {
   const [m, setM] = useState(false);
   useEffect(() => {

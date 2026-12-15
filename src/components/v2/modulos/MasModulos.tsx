@@ -19,7 +19,7 @@ const BASE = "/panel/mas-modulos";
 // Tienda online: su tienda real en vista previa (aunque no esté activada), con pedidos de prueba.
 const tiendaPrevia = (slug: string) => `/api/panel/vista-tienda?slug=${encodeURIComponent(slug)}`;
 
-type Item = { m: ModDef; on: boolean; sub: boolean; uso: boolean | null; p: { neto: number; desde: boolean } | null; soon: boolean };
+type Item = { m: ModDef; on: boolean; sub: boolean; uso: boolean | null; p: { neto: number; desde: boolean; unico?: number } | null; soon: boolean };
 
 export default function MasModulosV2() {
   const pathname = usePathname() || BASE;
@@ -58,7 +58,7 @@ export default function MasModulosV2() {
       // Si ya paga un plan (tienda o POS), se muestra el precio de SU plan, no el «desde».
       const cob = m.cobro;
       const suyo = s && cob?.tipo === "plan" ? sub.subscriptions.find((x) => x.itemType === "plan" && (cob.cat === "__plans" ? !x.categoryId || x.categoryId === "__plans" : x.categoryId === cob.cat)) : null;
-      return { m, uso: u, sub: s, on: s || u === true, p: suyo ? { neto: suyo.price, desde: false } : precio(m, sub), soon: esProximamente(m, sub) };
+      return { m, uso: u, sub: s, on: s || u === true, p: suyo ? { neto: suyo.price, desde: false, unico: 0 } : precio(m, sub), soon: esProximamente(m, sub) };
     }).filter((it) => it.on || it.p || !it.m.cobro); // si el superadmin sacó un add-on del catálogo, no se ofrece
   }, [sub, local, loy]);
 
@@ -150,7 +150,8 @@ function ModalModulo({ it, sub, prods, local, canAct, onClose, onVitrina }: { it
           <button type="button" className="q-btn q-ghost q-ico mm-x" onClick={onClose} aria-label="Cerrar"><X /></button>
           {neto > 0 ? <>
             <div className="mm-p">{p?.desde && on && <small>Desde</small>}<b>{fmt(neto)}</b><span>/mes + IVA</span></div>
-            <p className="mm-note">{fmt(Math.round(neto * (1 + IVA)))} con IVA. Se cobra por Flow junto a tu mensualidad.</p>
+            {p?.unico && !on ? <p className="mm-note"><b>+ {fmt(p.unico)} pago único</b> de implementación (una sola vez). Luego {fmt(Math.round(neto * (1 + IVA)))} al mes con IVA, por Flow junto a tu mensualidad.</p>
+              : <p className="mm-note">{fmt(Math.round(neto * (1 + IVA)))} con IVA. Se cobra por Flow junto a tu mensualidad.</p>}
           </> : !m.cobro ? <p className="mm-note mm-np">Se prepara a la medida de tu local: escríbenos y te contamos el precio.</p> : null}
           {planes.length > 0 && !on && <div className="mm-pls">{planes.map((x) => (
             <button type="button" key={x.id} className={`mm-pl${plan === x.id ? " mm-sel" : ""}`} onClick={() => setPlan(x.id)}>

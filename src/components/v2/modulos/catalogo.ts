@@ -3,6 +3,7 @@
 // el ícono y cómo se sabe si el local ya lo tiene. Cada beneficio de este archivo se revisó contra el código
 // (ver el informe de la tarea): lo que el producto no hace se quitó o se reformuló.
 import type { LucideIcon } from "lucide-react";
+import { aplicarPrecios, modulo as moduloCat } from "@/lib/precios/catalogo";
 import { Store, QrCode, MessageCircle, Smartphone, Gift, Bike, ShoppingBag, UtensilsCrossed, FileText, Receipt, Sparkles, Package, TrendingUp, Megaphone } from "lucide-react";
 
 export type ModId =
@@ -390,12 +391,21 @@ export function esProximamente(m: ModDef | null, d: SubData | null): boolean {
 }
 
 /** Precio neto mensual del catálogo (o «desde» para los planes). */
-export function precio(m: ModDef, d: SubData | null): { neto: number; desde: boolean } | null {
+export function precio(m: ModDef, d: SubData | null): { neto: number; desde: boolean; unico?: number } | null {
+  if (d && m.slug === "app") return precioApp(d);
   if (!d || !m.cobro) return null;
   if (m.cobro.tipo === "addon") { const a = addonDe(m, d); return a ? { neto: a.price, desde: false } : null; }
   const cat = m.cobro.cat;
   const ps = planesDe(cat, d);
   return ps.length ? { neto: Math.min(...ps.map((p) => p.price)), desde: ps.length > 1 } : null;
+}
+
+/** Mi App (dueño, dic 2026): mensualidad y pago único de implementación, los de /admin/planes. */
+export function precioApp(d: SubData | null): { neto: number; desde: boolean; unico?: number } | null {
+  if (!d) return null;
+  try { aplicarPrecios(d.catalog as never); } catch { /* precios base */ }
+  const a = moduloCat("app");
+  return a && a.p > 0 ? { neto: a.p, desde: false, unico: a.unico || 0 } : null;
 }
 
 export const planesDe = (cat: "tienda-online" | "__plans", d: SubData) =>

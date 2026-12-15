@@ -228,7 +228,7 @@ export async function avisosDe(restaurantId: string): Promise<Aviso[]> {
         add({ id: `rec-${x.id}`, nivel: "info", icono: "💚", at: x.convertedAt,
           titulo: `Recuperaste a ${x.customerName?.split(" ").slice(0, 2).join(" ") || "un cliente"}`,
           cuerpo: `${importado ? "Era de tu lista importada y compró" : `Volvió${dias ? ` después de ${dias} días sin pedir` : ""}`}${x.couponCode ? ` con el cupón ${x.couponCode}` : ""}${pago ? ` y pagó ${fmt(pago)}` : ""}. ${ac.esteMes ? "Este mes llevas" : "Ese mes llevabas"} ${uno(ac.n, "cliente recuperado", "clientes recuperados")}${ac.total ? ` · ${fmt(ac.total)}` : ""}.`,
-          href: "/panel/campanas/recuperacion", cta: "Ver clientes" });
+          href: "/panel/campanas/recuperacion?ver=recuperados", cta: "Ver clientes" });
       }
     }),
 

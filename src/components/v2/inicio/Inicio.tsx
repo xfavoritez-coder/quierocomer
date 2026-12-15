@@ -1409,7 +1409,7 @@ export function Styles() {
     .q .q-segp button:hover{border-color:#D6D3D1;color:var(--ink2)}
     .q .q-segp button.on{background:#FFF4D6;color:#A86E00;border-color:#F7DD9A}
     .q .q-segp button:focus-visible{outline:2px solid var(--amber);outline-offset:1px}
-    .q-per-n{font-size:13px;color:var(--ink3)}.q-per-n button{border:0;background:none;padding:0;font:inherit;font-weight:600;color:var(--amber-ink);cursor:pointer}
+    .q-per-n{font-size:13px;color:var(--ink3)}.q-per-n button{border:0;background:none;padding:0;font:inherit;font-weight:600;color:var(--amber-ink);cursor:pointer;text-decoration:underline;text-underline-offset:2px}
     .q .q-per-r{margin-left:auto;display:inline-flex;align-items:center;gap:2px;font-size:13px;font-weight:600;color:var(--amber-ink);text-decoration:none;white-space:nowrap}.q-per-r svg{width:15px;height:15px}
     .q-dim{opacity:.5;transition:opacity .15s}
     @media(max-width:700px){.q-per{gap:8px}.q-segp{max-width:100%;overflow-x:auto;scrollbar-width:none;gap:6px}.q-segp::-webkit-scrollbar{display:none}.q .q-segp button{padding:6px 12px}}

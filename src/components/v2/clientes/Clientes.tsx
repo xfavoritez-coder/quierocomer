@@ -14,6 +14,7 @@ import { useAdminSession } from "@/lib/admin/useAdminSession";
 import { usePanelSession } from "@/lib/admin/usePanelSession";
 import { canAccess, maxVisibleClients } from "@/lib/plans";
 import { Box, Btn, Empty, Field, PageHead, Panel, Stats, Toast, V2Styles, fmt, initials, Girando } from "@/components/v2/ui";
+import { fijarAlto } from "./crm";
 
 type Origen = "menu" | "cumple" | "tienda" | "ws" | "pos" | "app" | "loy" | "enc" | "imp";
 type Estado = "activo" | "nuevo" | "riesgo" | "perdido";
@@ -296,7 +297,7 @@ export default function ClientesV2() {
 
         <div className="q-cl-cats">
           {FILTROS.map(([k, l]) => (
-            <button key={k} className={estado === k ? "on" : ""} onClick={() => setSp({ estado: k === "todos" ? null : k })}>
+            <button key={k} className={estado === k ? "on" : ""} onClick={(e) => { fijarAlto(e.currentTarget); setSp({ estado: k === "todos" ? null : k }); }}>
               {l}<span>{(conteo[k] || 0).toLocaleString("es-CL")}</span>
             </button>
           ))}
