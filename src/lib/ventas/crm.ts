@@ -2,7 +2,7 @@
 // y este CRM: aquí se juntan los de ambos para poder ver y mover cualquier local.
 export const CRM_ESTADOS = [
   { id: "nuevo", label: "Nuevo", color: "#78716C" },
-  { id: "llamando", label: "Llamando", color: "#B45309" },
+  { id: "llamando", label: "No contesta", color: "#B45309" },
   { id: "contactado", label: "Contactado", color: "#7C3AED" },
   { id: "demo_hecha", label: "Demo hecha", color: "#2563EB" },
   { id: "interesado", label: "Interesado", color: "#8B5CF6" },
