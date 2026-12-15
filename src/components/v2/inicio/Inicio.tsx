@@ -897,10 +897,12 @@ export default function InicioV2() {
     const linea = <div className="q-pj-a"><span className="q-pj-ic"><TrendingUp size={14} strokeWidth={2.2} aria-hidden /></span><span>{frase}<small>{sub}</small></span></div>;
     const lista = porSuc && pj.filas.length > 1 ? (
       <details className="q-pj-det" open>
-        <summary>Proyección por sucursal</summary>
+        {/* Dueño, dic 2026: el número grande se confundía con la venta. Ahora el destacado es lo vendido (real) y la
+            proyección va chica y gris al lado («de ~$395 mil»), con el título que lo explica. */}
+        <summary>{periodo === "hoy" ? "Por sucursal: vendido y cierre estimado" : `Por sucursal: vendido y proyección a fin de ${periodo === "semana" ? "semana" : "mes"}`}</summary>
         <ul className="q-pj-l">{[...pj.filas].sort((x, y) => y.p.total - x.p.total).map((f) => {
           const av = f.p.total > 0 ? Math.min(100, Math.round((f.ventas / f.p.total) * 100)) : 0;
-          return <li key={f.id}><span className="q-pj-sn">{nombres[f.id] || "Sucursal"}</span><span className="q-pj-bar"><i style={{ width: `${av}%` }} /></span><b>~{corto(f.p.total)}</b><small>{av}%</small></li>;
+          return <li key={f.id}><span className="q-pj-sn">{nombres[f.id] || "Sucursal"}</span><span className="q-pj-bar"><i style={{ width: `${av}%` }} /></span><b title="Vendido">{corto(f.ventas)}</b><small title={periodo === "hoy" ? "Cierre estimado del día" : "Proyección"}>de ~{corto(f.p.total)}</small></li>;
         })}</ul>
       </details>
     ) : null;
@@ -1292,8 +1294,8 @@ export function Styles() {
     .q-pj-a>span:last-child{font-size:14px;color:#57534E;line-height:1.35;min-width:0}.q .q-pj-a b{font-weight:800;color:#44403C;white-space:nowrap}.q-pj-a small{display:block;font-size:12px;color:#A8A29E;margin-top:1px}
     .q-pj-det{margin-top:14px}.q-pj-det summary{cursor:pointer;font-size:12.5px;font-weight:700;color:#A86E00;list-style:none;padding:2px}.q-pj-det summary::-webkit-details-marker{display:none}.q-pj-det summary::after{content:" ▾"}.q-pj-det:not([open]) summary::after{content:" ▸"}
     .q-pj-l{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:7px}
-    .q-pj-l li{display:grid;grid-template-columns:minmax(0,110px) minmax(0,1fr) auto 36px;gap:10px;align-items:center;font-size:12.5px;color:#57534E}
-    .q .q-pj-l li b{font-size:13px;font-weight:700;color:#44403C;font-variant-numeric:tabular-nums;white-space:nowrap}.q-pj-l li small{color:#A8A29E;text-align:right;font-variant-numeric:tabular-nums}
+    .q-pj-l li{display:grid;grid-template-columns:minmax(0,110px) minmax(0,1fr) auto auto;gap:10px;align-items:center;font-size:12.5px;color:#57534E}
+    .q .q-pj-l li b{font-size:13px;font-weight:700;color:#44403C;font-variant-numeric:tabular-nums;white-space:nowrap}.q-pj-l li small{color:#A8A29E;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
     .q-pj-sn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
     .q-pj-bar{display:block;height:6px;border-radius:9px;background:#F1ECE2;overflow:hidden}.q-pj-bar i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#F6C35F,#E2A53B)}
     .q-pj-hoy{position:absolute;width:9px;height:9px;border-radius:50%;background:#fff;border:2.5px solid #E2A53B;transform:translate(-50%,-50%);pointer-events:none}
@@ -1310,7 +1312,7 @@ export function Styles() {
     .q .q-pj-c b{display:block;font-size:19px;font-weight:800;color:#44403C;letter-spacing:-.02em;margin:3px 0 6px;white-space:nowrap}
     .q-pj-c em{display:block;font-style:normal;font-size:10.5px;font-weight:700;color:#A86E00;margin-top:4px;white-space:nowrap}
     @media(max-width:900px){.q .q-pj-nd .q-kh-n{font-size:clamp(28px,9vw,36px)}}
-    @media(max-width:900px){.q-pj-d{display:none}.q-pj-l{gap:10px}.q-pj-l li{grid-template-columns:minmax(0,1fr) auto 34px;grid-template-areas:"n v p" "b b b";gap:4px 8px}.q-pj-sn{grid-area:n}.q .q-pj-l li b{grid-area:v}.q-pj-l li small{grid-area:p}.q-pj-l .q-pj-bar{grid-area:b;height:5px}}
+    @media(max-width:900px){.q-pj-d{display:none}.q-pj-l{gap:10px}.q-pj-l li{grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"n v p" "b b b";gap:4px 8px}.q-pj-sn{grid-area:n}.q .q-pj-l li b{grid-area:v}.q-pj-l li small{grid-area:p}.q-pj-l .q-pj-bar{grid-area:b;height:5px}}
     @media(max-width:900px){
       .q-kh{grid-template-columns:minmax(0,1fr);padding:18px 16px 0;margin:14px 0 12px}
       .q-kh-tb{gap:18px}.q-kh-l{display:none}.q-kh-c{display:inline}
