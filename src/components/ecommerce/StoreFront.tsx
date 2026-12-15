@@ -268,7 +268,7 @@ export default function StoreFront({ tenant, categories, products, basePath, bra
       const m = sp.get("menu");
       if (!m) return;
       const tab = m === "favorites" ? "favorites" : m === "contact" ? "contact" : "profile";
-      const view: CustomerMenuView = m === "favorites" ? "favorites" : m === "contact" ? "contact" : "root";
+      const view: CustomerMenuView = m === "favorites" ? "favorites" : m === "contact" ? "contact" : m === "orders" ? "orders" : "root";
       setActiveTab(tab);
       openMenu(view);
       sp.delete("menu");
