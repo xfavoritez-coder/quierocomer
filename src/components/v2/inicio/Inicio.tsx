@@ -1276,9 +1276,9 @@ export function Styles() {
     .q-dl-tb span{text-align:right;font-variant-numeric:tabular-nums}.q-dl-tb .h span:first-child{text-align:left}.q-dl-tb b{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     @media(max-width:600px){.q-dl-st b{font-size:17px}.q-dl-tb>div{grid-template-columns:1fr 34px 54px 72px;font-size:12.5px}}
     .q-kh{position:relative;overflow:hidden;border-radius:22px;border:1px solid #EFE7D6;background:radial-gradient(120% 90% at 0% 0%,#FBEFD6 0%,#FCF6EA 40%,#FFFFFF 78%);padding:20px 22px 0;margin:18px 0 14px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,44%);gap:0 28px}
-    .q-kh-tb{grid-column:1/-1;display:flex;gap:22px;border-bottom:1px solid #EDE9E1;overflow-x:auto;scrollbar-width:none}.q-kh-tb::-webkit-scrollbar{display:none}
+    .q-kh-tb{grid-column:1/-1;display:flex;gap:22px;border-bottom:1px solid #EDE9E1;overflow-x:auto;overflow-y:hidden;overscroll-behavior:contain;touch-action:pan-x;scrollbar-width:none}.q-kh-tb::-webkit-scrollbar{display:none}
     .q .q-kh-tb button{all:unset;cursor:pointer;padding:0 0 11px;font-size:15px;font-weight:600;color:#A8A29E;white-space:nowrap;position:relative}
-    .q .q-kh-tb button.on{color:#44403C}.q .q-kh-tb button.on:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:3px;border-radius:3px;background:#F0B03A}
+    .q .q-kh-tb button.on{color:#44403C}.q .q-kh-tb button.on:after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;border-radius:3px;background:#F0B03A}
     .q .q-kh-tb button:focus-visible{outline:2px solid #F0B03A;outline-offset:3px;border-radius:4px}
     .q-kh-c{display:none}
     .q-kh-iz{padding:16px 0 20px;min-width:0}.q-kh-sc .q-kh-iz{grid-column:1/-1}
