@@ -1,4 +1,21 @@
 import { prisma } from "@/lib/prisma";
+import { normalizePhoneCL } from "@/lib/ecommerce/phoneCL";
+
+/**
+ * True si el cliente (por teléfono) ya tiene al menos un pedido online real en
+ * esta sucursal — para cupones de "solo primera compra". Un pedido cuenta si su
+ * pago no está fallido y no fue cancelado. Sin teléfono no se puede saber: se
+ * deja pasar (igual que el límite de usos por usuario).
+ */
+export async function customerHasPriorOrders(restaurantId: string, phone: string | null | undefined): Promise<boolean> {
+  const p = (phone ?? "").trim();
+  if (!p) return false;
+  const norm = normalizePhoneCL(p) || p;
+  const n = await prisma.onlineOrder.count({
+    where: { restaurantId, customerPhone: norm, paymentStatus: { not: "failed" }, status: { not: "CANCELLED" } },
+  });
+  return n > 0;
+}
 
 /**
  * Registra el uso de un cupón para una orden, de forma idempotente (a lo sumo un

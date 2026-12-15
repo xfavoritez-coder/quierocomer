@@ -93,7 +93,7 @@ export async function POST(req: NextRequest) {
     const cupon: Coupon = {
       id: `c_${Date.now().toString(36)}`, code: codigo, label: `${pct}% · ${tipo === "gracias" ? "agradecimiento" : "valoración"} de ${(s.customerName || o?.customerName || to).slice(0, 40)}`,
       isEnabled: true, type: "discount", discountType: "percent", discountValue: pct, maxDiscountAmount: null, discountIncludesDelivery: false,
-      startDate: null, endDate: ymdCL(vence), startTime: null, endTime: null, daysOfWeek: [], appliesDelivery: true, appliesPickup: true, appOnly: false,
+      startDate: null, endDate: ymdCL(vence), startTime: null, endTime: null, daysOfWeek: [], appliesDelivery: true, appliesPickup: true, appOnly: false, firstOrderOnly: false,
       minOrderAmount: null, maxUses: 1, maxUsesPerUser: 1, freeProductId: null,
     };
     const actual = await prisma.restaurant.findUnique({ where: { id: r.id }, select: { ecommerceCoupons: true } });

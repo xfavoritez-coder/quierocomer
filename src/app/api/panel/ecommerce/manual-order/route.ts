@@ -11,7 +11,7 @@ import { parseHours } from "@/lib/ecommerce/hours";
 import { validateCoupon, computeDiscount } from "@/lib/ecommerce/coupons";
 import { findBrandCoupon } from "@/lib/ecommerce/brandCoupons";
 import { isRecoveryCouponCode, validateRecoveryCoupon } from "@/lib/ecommerce/recoveryCoupon";
-import { registerCouponUse } from "@/lib/ecommerce/couponUse";
+import { registerCouponUse, customerHasPriorOrders } from "@/lib/ecommerce/couponUse";
 import { parseCentroPedidosConfig, posScheduleSettings } from "@/lib/ecommerce/config";
 
 export const runtime = "nodejs";
@@ -179,6 +179,9 @@ export async function POST(req: NextRequest) {
         }
         if (found.maxUsesPerUser && customerPhone && (await prisma.ecommerceCouponUse.count({ where: { restaurantId: ownerId, couponCode: found.code, customerPhone: String(customerPhone).trim() } })) >= found.maxUsesPerUser) {
           return { ok: false, exists: true, error: "Este cupón ya alcanzó su límite de usos" };
+        }
+        if (found.firstOrderOnly && (await customerHasPriorOrders(ownerId, customerPhone))) {
+          return { ok: false, exists: true, error: "Este cupón solo aplica en la primera compra del cliente" };
         }
         const note = found.type === "product" ? `🎁 Cupón ${found.code}: producto gratis${found.label ? ` (${found.label})` : ""}` : null;
         return { ok: true, discount: computeDiscount(found, subtotal, fee), note, code: found.code };

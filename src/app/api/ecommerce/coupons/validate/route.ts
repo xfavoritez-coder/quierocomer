@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { validateCoupon, computeDiscount } from "@/lib/ecommerce/coupons";
+import { customerHasPriorOrders } from "@/lib/ecommerce/couponUse";
 import { findBrandCoupon } from "@/lib/ecommerce/brandCoupons";
 import { isRecoveryCouponCode, validateRecoveryCoupon } from "@/lib/ecommerce/recoveryCoupon";
 
@@ -52,6 +53,11 @@ export async function POST(req: NextRequest) {
     if (coupon.maxUsesPerUser && phone) {
       const usedByUser = await prisma.ecommerceCouponUse.count({ where: { restaurantId: restaurant.id, couponCode: coupon.code, customerPhone: phone } });
       if (usedByUser >= coupon.maxUsesPerUser) return NextResponse.json({ valid: false, error: "Ya usaste este cupón el máximo de veces" });
+    }
+    // Solo primera compra: se rechaza si el teléfono ya tiene pedidos. Sin teléfono
+    // se deja pasar aquí (preview) — el checkout lo vuelve a validar con el teléfono final.
+    if (coupon.firstOrderOnly && phone && (await customerHasPriorOrders(restaurant.id, phone))) {
+      return NextResponse.json({ valid: false, error: "Este cupón solo aplica en tu primera compra 🎉" });
     }
 
     const discount = computeDiscount(coupon, Number(subtotal) || 0, Number(deliveryFee) || 0);
