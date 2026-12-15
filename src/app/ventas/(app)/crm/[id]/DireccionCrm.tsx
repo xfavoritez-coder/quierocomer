@@ -11,7 +11,8 @@ export default function DireccionCrm({ id, texto, lat, lng }: { id: string; text
   const [dir, setDir] = useState<Direccion>({ ...DIR_VACIA, texto, lat, lng });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const mapa = lat != null && lng != null ? `https://www.google.com/maps/search/?api=1&query=${lat},${lng}` : texto ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(texto)}` : "";
+  // Con ubicación, el mapa y «Abrir en Google Maps» van debajo (MapaCrm); solo con texto, «Mapa ↗» busca la dirección.
+  const mapa = lat == null && texto ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(texto)}` : "";
   const lnk: React.CSSProperties = { background: "none", border: 0, padding: 0, font: "inherit", fontWeight: 700, color: "var(--brown)", cursor: "pointer", whiteSpace: "nowrap" };
 
   const guardar = async () => {

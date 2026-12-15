@@ -5,6 +5,7 @@ import { getCurrentSeller } from "@/lib/ventas/session";
 import { estadoCrm, estadoVisible, type CrmNota } from "@/lib/ventas/crm";
 import CrmAcciones from "./CrmAcciones";
 import DireccionCrm from "./DireccionCrm";
+import MapaCrm from "./MapaCrm";
 import { NIVEL_QC, PLAN_QC, PRODUCTOS_QC, clientesQC, etiquetaQC } from "@/lib/ventas/crm-clientes";
 
 export const dynamic = "force-dynamic";
@@ -154,6 +155,7 @@ export default async function CrmLeadPage({ params, searchParams }: { params: Pr
               <dt>Carta</dt><dd>{lead.cartaUrl ? <a href={lead.cartaUrl} target="_blank" rel="noreferrer">{lead.cartaType === "LINK" ? "Link" : "Archivo"} ↗</a> : lead.cartaType === "PHOTO" ? "Fotos" : "—"} · {lead.cartaStatus.toLowerCase()}</dd>
               <dt>Cuenta</dt><dd>{qc ? NIVEL_QC[qc.nivel].label : lead.activatedAt ? "Activada" : lead.convertedToOwnerId ? "Creada" : "Sin cuenta"}</dd>
             </dl>
+            {dirLat != null && dirLng != null ? <MapaCrm lat={dirLat} lng={dirLng} /> : null}
           </div>
           <div className="crm-card">
             <h2>Actividad</h2>
