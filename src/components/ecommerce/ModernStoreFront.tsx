@@ -288,7 +288,7 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
       const sp = new URLSearchParams(window.location.search);
       const m = sp.get("menu");
       if (!m) return;
-      const view: CustomerMenuView = m === "favorites" ? "favorites" : m === "contact" ? "contact" : "root";
+      const view: CustomerMenuView = m === "favorites" ? "favorites" : m === "contact" ? "contact" : m === "orders" ? "orders" : "root";
       openMenu(view);
       sp.delete("menu");
       const qs = sp.toString();

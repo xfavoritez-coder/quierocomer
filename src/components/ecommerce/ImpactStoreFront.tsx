@@ -103,6 +103,21 @@ export default function ImpactStoreFront({ tenant, categories, products, basePat
   useEffect(() => {
     try { setNoBanner(new URLSearchParams(window.location.search).has("nobanner")); } catch {}
   }, []);
+  // Si se llega con ?menu=<vista> (p.ej. desde el widget nativo "Volver a pedir"),
+  // abrir el menú de cuenta en esa vista y limpiar la URL.
+  useEffect(() => {
+    try {
+      const sp = new URLSearchParams(window.location.search);
+      const m = sp.get("menu");
+      if (!m) return;
+      const view: CustomerMenuView = m === "favorites" ? "favorites" : m === "contact" ? "contact" : m === "orders" ? "orders" : "root";
+      abrirCuenta(view);
+      sp.delete("menu");
+      const qs = sp.toString();
+      window.history.replaceState(null, "", window.location.pathname + (qs ? `?${qs}` : "") + window.location.hash);
+    } catch { /* noop */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // Abrir producto directamente si se llega con link de producto compartido.
   useEffect(() => {
     if (!initialProductSlug) return;
