@@ -1140,13 +1140,14 @@ export default function InicioV2() {
           lado: es lo más importante (dueño, dic 2026). Con una sucursal sigue gráfico → valoraciones. */}
       <div className={attBox ? `q-i2 q-i2w${porSuc ? " q-i2s" : ""}` : undefined}>
         {porSuc && <div className="q-dk">{attBox}</div>}
-        <Box mas={{ href: repUrl("ventas") }}>
+        {/* Mientras carga se atenúa la tarjeta entera (antes solo el gráfico: la tarjeta quedaba blanca y resaltaba). */}
+        <Box mas={{ href: repUrl("ventas") }} className={cargando ? "q-dim" : undefined}>
           {porDia ? <>
             <div className="q-chh"><div><b>Ventas por día</b><small>{periodo === "semana" ? "Esta semana (lunes a hoy)" : "Este mes (día 1 a hoy)"}<span className="q-dsk"> · pasa el mouse para comparar con {periodo === "semana" ? "el mismo día de la semana pasada" : "el mismo día del mes pasado"}</span></small></div></div>
-            <div className={cargando ? "q-dim" : undefined}><DayChart dias={porDia.dias} actual={porDia.actual} antes={porDia.antes} cmp={P.cmp} /></div>
+            <div><DayChart dias={porDia.dias} actual={porDia.actual} antes={porDia.antes} cmp={P.cmp} /></div>
           </> : <>
             <div className="q-chh"><div><b>Ventas por hora</b><small>{P.sub}<span className="q-dsk"> · pasa el mouse para comparar con {`el ${P.cmp.toLowerCase()}`}</span></small></div></div>
-            <div className={cargando ? "q-dim" : undefined}><HourChart today={today} last={last} dia={dia} nowH={periodo === "hoy" ? nowH : null} /></div>
+            <div><HourChart today={today} last={last} dia={dia} nowH={periodo === "hoy" ? nowH : null} /></div>
           </>}
         </Box>
         {attBox && !porSuc && <div className="q-dk">{attBox}</div>}
