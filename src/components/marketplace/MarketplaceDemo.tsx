@@ -1279,7 +1279,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
           <h6>Descubre</h6>
           <button onClick={home}><Ic n="home" />Inicio</button>
           <button onClick={() => { setMenu(false); go("", "mapa"); }}><Ic n="map" />Mapa de locales</button>
-          {ofertas.length >= 2 ? <button onClick={() => irA("mk-ofertas")}><Ic n="tag" />Ofertas de hoy</button> : null}
+          {ofertas.length >= 2 ? <button onClick={() => irA("mk-ofertas")}><Ic n="tag" />Ofertas hoy</button> : null}
           {antojos.length ? <button onClick={() => irA("mk-antojos")}><Ic n="grid" />Categorías</button> : null}
           {mode !== "local" ? <button onClick={() => { setMenu(false); setF((x) => ({ ...x, onl: true })); go(""); }}><Ic n="bag" />Pide online</button> : null}
           {conCarrito ? <button onClick={() => { setMenu(false); setModal({ k: "cart" }); }}><Ic n="bag" />Mis pedidos <span className="dn">{cartIds.length}</span></button> : null}
@@ -1306,7 +1306,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
           <div className="fc"><h6>Descubre</h6>
             <button onClick={() => go("")}>Buscar platos</button>
             <button onClick={() => go("", "mapa")}>Mapa de locales</button>
-            {ofertas.length >= 2 ? <button onClick={() => irA("mk-ofertas")}>Ofertas de hoy</button> : null}
+            {ofertas.length >= 2 ? <button onClick={() => irA("mk-ofertas")}>Ofertas hoy</button> : null}
             {antojos.length ? <button onClick={() => irA("mk-antojos")}>Categorías</button> : null}
           </div>
           <div className="fc"><h6>Para locales</h6>
@@ -1433,7 +1433,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
               </div>
             </div>
 
-            {ofertas.length >= 2 ? seccion("mk-ofertas", "Ofertas de hoy", "Rebajas de los mismos locales", ofertas, () => go("ofertas")) : null}
+            {ofertas.length >= 2 ? seccion("mk-ofertas", "Ofertas hoy", "", ofertas, () => go("ofertas")) : null}
             {secciones.baratos.length >= 3 ? seccion("mk-baratos", "Platos por menos de $9.000", "Ricos y baratos, cerca de ti", secciones.baratos, () => go("menos de $9.000")) : null}
             {secciones.dulces.length >= 3 ? seccion("mk-dulce", "Para el antojo dulce", "Postres, tortas y helados", secciones.dulces, () => go("postre")) : null}
 
@@ -1468,9 +1468,9 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
                   <button onClick={() => abrirVista("mapa")}><Ic n="map" s={15} /> Mapa</button>
                 </div>
                 <div className="cnt-r">
-                  <div className="cnt">{q ? `«${q}»` : "Todos los platos"} <span>· {res.list.length} platos en {ids.length} locales</span></div>
+                  <div className="cnt">{res.list.length} platos <span>en {ids.length} locales</span></div>
                   {tab === "platos" ? (
-                    <label className="ord"><Ic n="sort" s={14} c="#A86E00" w={2.4} />
+                    <label className="ord"><Ic n="sort" s={14} c="#78716C" w={2.4} />
                       <select value={orden} onChange={(e) => { setOrden(e.target.value as typeof orden); setNVer(48); }} aria-label="Ordenar platos">
                         <option value="rec">Recomendados</option>
                         <option value="cerca">Más cerca</option>
@@ -1478,7 +1478,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
                         <option value="caro">Mayor precio</option>
                         <option value="valor">Mejor valorados</option>
                       </select>
-                      <Ic n="chev" s={13} c="#A86E00" w={2.4} />
+                      <Ic n="chev" s={13} c="#78716C" w={2.4} />
                     </label>
                   ) : null}
                 </div>

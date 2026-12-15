@@ -575,9 +575,9 @@
 .mk .lcl-t b{font-size:12.5px;font-weight:700}
 .mk .lcl-t small{font-size:11px;font-weight:500;color:var(--t2)}
 .mk .lcl-t small:empty{display:none}
-.mk .cnt-r{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-top:6px}
-.mk .cnt-r .cnt{padding:6px 0 0}
-.mk .ord{position:relative;display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 10px;border-radius:999px;background:var(--sa);border:1px solid var(--sab);color:var(--sat);font-size:13px;font-weight:700;cursor:pointer;flex:none}
+.mk .cnt-r{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:8px}
+.mk .cnt-r .cnt{padding:0;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mk .ord{position:relative;display:inline-flex;align-items:center;gap:5px;height:32px;padding:0 10px;border-radius:999px;background:#fff;border:1px solid var(--b);color:var(--t);font-size:12.5px;font-weight:700;cursor:pointer;flex:none}
 .mk .ord select{appearance:none;-webkit-appearance:none;border:0;background:none;color:inherit;font:inherit;padding:0;cursor:pointer;outline:none}
 .mk .ord:focus-within{box-shadow:0 0 0 3px rgba(254,172,1,.25)}
 .mk .vlr{margin:14px 0 4px;padding:14px;border:1px solid var(--sab);background:#FFFCF3;border-radius:18px;display:grid;gap:10px}
