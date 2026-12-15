@@ -21,7 +21,9 @@ type GAny = any;
 
 type Mode = "despacho" | "retiro" | "local";
 type Tab = "platos" | "locales";
-type Vista = "inicio" | "res" | "mapa";
+type Vista = "inicio" | "res" | "mapa" | "mas";
+type Zona = "cerca" | "comuna" | "stgo" | "chile"; // zonas del ranking «Lo más pedido»
+const STGO = { lat: -33.4489, lng: -70.6693 };
 type Place = { n: string; lat: number; lng: number; gps?: boolean }; // gps: vino de «Usar mi ubicación»
 type Modal =
   | { k: "where" }
@@ -239,6 +241,10 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   useEffect(() => { setPlatoVer(null); }, [modal]);
   const [toast, setToast] = useState<string | null>(null);
   const [nVer, setNVer] = useState(48);
+  // Página «Lo más pedido»: zona (null = la elige sola), categoría (índice de ANTOJOS, -1 = todo) y cuántos se ven.
+  const [mz, setMz] = useState<Zona | null>(null);
+  const [mc, setMc] = useState(-1);
+  const [nMas, setNMas] = useState(40);
   const [tmpMode, setTmpMode] = useState<Mode>("despacho");
   const [tmpPlace, setTmpPlace] = useState<Place>(COMUNAS[0]);
   const [geoErr, setGeoErr] = useState<string | null>(null);
@@ -333,7 +339,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     const f = (e: PopStateEvent) => {
       const v = (e.state as { mkv?: string } | null)?.mkv;
       setModal(null); setMenu(false);
-      if (v === "res" || v === "mapa") setView(v);
+      if (v === "res" || v === "mapa" || v === "mas") setView(v);
       else { setView("inicio"); setQ(""); setQIn(""); }
     };
     window.addEventListener("popstate", f);
@@ -474,12 +480,12 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   }, [q, f, mode, data.platos, data.pop, L, KW, orden]);
 
   // Cambia de vista dejando una entrada en el historial (el «atrás» del celular vuelve aquí).
-  const abrirVista = (v: "res" | "mapa") => {
+  const abrirVista = (v: "res" | "mapa" | "mas") => {
     if (view === v) return;
     if (v === "mapa") volverA.current = view === "res" ? "res" : "inicio";
     try { window.history.pushState({ mkv: v }, ""); } catch { /* sin historial */ }
     setView(v);
-    if (v === "res") window.scrollTo(0, 0);
+    if (v !== "mapa") window.scrollTo(0, 0);
   };
   const go = (query: string, t: Tab | "mapa" = "platos") => {
     setQ(query); setQIn(query); setNVer(48); setF((x) => ({ ...x, max: 0, veg: false, vgt: false }));
@@ -642,7 +648,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
       <i onClick={() => dec(d)}><Ic n="minus" s={14} c={cls === "qt" ? "#fff" : "#A86E00"} w={2.8} /></i><b>{qty(d)}</b><i onClick={() => inc(d)}><Ic n="plus" s={14} c={cls === "qt" ? "#fff" : "#A86E00"} w={2.8} /></i>
     </div>
   );
-  const dcard = (d: MkPlato, rk = 0, pub = true) => {
+  const dcard = (d: MkPlato, rk = 0, pub = true, en = "") => {
     const l = loc(d.l);
     let act: React.ReactNode = null;
     if (puedeAgregar(d.l)) act = d.so ? <span className="scb">Agotado</span> : qty(d) && d.oq === 0 ? stepper(d, "qt") : <div className="add" onClick={(e) => { e.stopPropagation(); inc(d); }}><Ic n="plus" s={18} c="#fff" w={2.8} /></div>;
@@ -653,6 +659,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
         {pub ? <div className="pub" onClick={(e) => { e.stopPropagation(); openLocal(d.l); }}>{logo(l, 28)}<span><b>{l.n}</b><small>{[l.com, l.km != null ? kmTxt(l.km) : ""].filter(Boolean).join(" · ") || "\u00a0"}</small></span></div> : null}
         <div className={`ph${pc >= 5 ? " hd" : ""}${rk ? " rkp" : ""}`}><img src={img(d.im)} alt="" loading="lazy" />{pc >= 5 ? <span className="dsc">-{pc}%</span> : null}{rk ? <span className="mpd"><Fire s={13} />{rk === 1 ? "Más pedido" : `${rk}º más pedido`}</span> : null}{act}{vegB(d)}</div>
         <h4>{d.n}</h4>
+        {en ? <span className="mpc"><Fire s={12} />Más pedido en {en}</span> : null}
         <div className={`pr${d.op ? " of" : ""}`}>{$$(d.p)}{d.op ? <s className="op">{$$(d.op)}</s> : null}</div>
         {pub ? pideLn(l) : <div className="lc ell">{l.km != null ? kmTxt(l.km) : ""}</div>}
       </div>
@@ -939,6 +946,29 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, L, mode, porId, antIdx, senal, pedidos, hist]);
   const ofertas = secciones.ofertas;
+  // Ranking de lo más pedido (pedidos reales de la tienda online), de más a menos, por zona.
+  // Las sucursales de una marca con la misma carta no repiten el mismo plato.
+  const rank = useMemo(() => {
+    const pop = data.pop || {};
+    const ls = [...L.values()];
+    const comuna = place.gps ? (ls.filter((l) => l.km != null && l.com).sort((a, b) => (a.km ?? 0) - (b.km ?? 0))[0]?.com || "") : place.n.replace(/ Centro$/, "");
+    const todos: MkPlato[] = [], vis = new Set<string>();
+    for (const d of data.platos.filter((x) => (pop[x.id] || 0) >= 2).sort((a, b) => (pop[b.id] || 0) - (pop[a.id] || 0) || (loc(a.l).km ?? 99) - (loc(b.l).km ?? 99))) {
+      const k = norm(d.n) + "|" + norm(loc(d.l).n);
+      if (vis.has(k)) continue;
+      vis.add(k); todos.push(d);
+    }
+    const en: Record<Zona, (l: MkLocal & { km: number | null }) => boolean> = {
+      cerca: (l) => (l.km ?? 99) < 8,
+      comuna: (l) => !!comuna && norm(l.com || "") === norm(comuna),
+      stgo: (l) => l.lat != null && l.lng != null && haversine(STGO, { lat: l.lat, lng: l.lng }) < 45,
+      chile: () => true,
+    };
+    const por = { cerca: [], comuna: [], stgo: [], chile: [] } as Record<Zona, MkPlato[]>;
+    for (const d of todos) { const l = loc(d.l); for (const z of Object.keys(en) as Zona[]) if (en[z](l)) por[z].push(d); }
+    return { comuna, por };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data.platos, data.pop, L, place]);
 
   const nCli = prevIds.filter((id) => loc(id).cli).length;
   const prevFit = useMemo(() => [...near.cli.filter((l) => (l.km ?? 99) < 5).slice(0, 3), ...near.sc.slice(0, 6)].map((l) => l.id), [near]);
@@ -1231,7 +1261,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   // ── Render ──
   // El mapa completo se abre ENCIMA de la página (inicio o resultados), que queda montada debajo:
   // al volver no se recarga nada ni parpadea el mapa de inicio.
-  const base: "inicio" | "res" = view === "mapa" ? volverA.current : view;
+  const base: Exclude<Vista, "mapa"> = view === "mapa" ? volverA.current : view;
   // Ícono del carrito siempre visible (se puede pedir a varios locales a la vez). En computador, con platos, se ve el botón grande.
   const cartIco = mode !== "local" ? <button className={`hb cico${cartIds.length ? " onlym" : ""}`} onClick={() => setModal({ k: "cart" })} aria-label={cartIds.length ? `Ver mis pedidos (${cartIds.length})` : "Ver carrito"}><Ic n="bag" s={21} />{cartIds.length ? <span>{cartIds.length}</span> : null}</button> : null;
   const cartBtn = cartIds.length && mode !== "local" ? <button className="btn cartbtn" onClick={() => setModal({ k: "cart" })}><Ic n="bag" s={16} c="#fff" w={2.4} /> {cartIds.length} pedido{cartIds.length > 1 ? "s" : ""} · {$$(total)}</button> : null;
@@ -1326,6 +1356,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
           <h6>Descubre</h6>
           <button onClick={home}><Ic n="home" />Inicio</button>
           <button onClick={() => { setMenu(false); go("", "mapa"); }}><Ic n="map" />Mapa de locales</button>
+          {rank.por.chile.length ? <button onClick={() => { setMenu(false); abrirVista("mas"); }}><Fire s={18} />Lo más pedido</button> : null}
           {ofertas.length >= 2 ? <button onClick={() => irA("mk-ofertas")}><Ic n="tag" />Ofertas hoy</button> : null}
           {antojos.length ? <button onClick={() => irA("mk-antojos")}><Ic n="grid" />Categorías</button> : null}
           {mode !== "local" ? <button onClick={() => { setMenu(false); setF((x) => ({ ...x, onl: true })); go(""); }}><Ic n="bag" />Pide online</button> : null}
@@ -1342,6 +1373,53 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
       </nav>
     </div>
   );
+  // ── Lo más pedido: página completa tipo «Más vendidos» de Mercado Libre ──
+  // Zona (cerca, tu comuna, Santiago, Chile) y categoría; cada plato con su puesto en una pastilla sobre la foto.
+  const masVista = () => {
+    const zona: Zona = mz && rank.por[mz].length ? mz : (["cerca", "stgo", "chile"] as Zona[]).find((z) => rank.por[z].length >= 6) || "chile";
+    const enZona = rank.por[zona];
+    const cats = ANTOJOS.map(([n], i) => ({ i, n, c: enZona.filter((d) => antIdx.get(d.id) === i).length })).filter((x) => x.c > 0).sort((a, b) => b.c - a.c);
+    const cat = mc >= 0 && cats.some((x) => x.i === mc) ? mc : -1;
+    const lista = cat >= 0 ? enZona.filter((d) => antIdx.get(d.id) === cat) : enZona;
+    // En «Todo», el primero de cada categoría (con al menos 3 platos) lleva «Más pedido en …».
+    const enCat = new Map<string, string>();
+    if (cat < 0) {
+      const vis = new Set<number>();
+      for (const d of enZona) {
+        const i = antIdx.get(d.id) ?? -1;
+        if (i < 0 || vis.has(i) || (cats.find((x) => x.i === i)?.c ?? 0) < 3) continue;
+        vis.add(i); if (d !== enZona[0]) enCat.set(d.id, ANTOJOS[i][0]); // el n.º 1 ya dice «Más pedido»
+      }
+    }
+    const zonas: [Zona, string][] = [["cerca", "Cerca de ti"], ["comuna", rank.comuna === "Santiago" ? "Santiago Centro" : rank.comuna], ["stgo", "Santiago"], ["chile", "Chile"]];
+    const dondeTx = zona === "cerca" ? <>cerca de <button className="lnk" onClick={abrirWhere}>{short}</button></> : zona === "comuna" ? <>en <button className="lnk" onClick={abrirWhere}>{rank.comuna}</button></> : zona === "stgo" ? "en Santiago" : "en todo Chile";
+    return (
+      <main className="mas">
+        <div className="w">
+          <nav className="bc onlyd" aria-label="Ruta"><a onClick={home}>Inicio</a><Ic n="right" s={12} c="#A8A29E" w={2.4} /><span>Lo más pedido</span></nav>
+          <div className="mh">
+            <h1>Lo más pedido{cat >= 0 ? <> en {ANTOJOS[cat][0]}</> : null}</h1>
+            <p>Según pedidos reales · {dondeTx}</p>
+          </div>
+          <div className="mz" role="tablist" aria-label="Zona">
+            {zonas.filter(([k, n]) => n && rank.por[k].length).map(([k, n]) => <button key={k} role="tab" aria-selected={zona === k} className={zona === k ? "on" : ""} onClick={() => { setMz(k); setNMas(40); }}>{n}</button>)}
+          </div>
+          {cats.length > 1 ? (
+            <div className="chips mcat">
+              <button className={`chip${cat < 0 ? " on" : ""}`} onClick={() => { setMc(-1); setNMas(40); }}>Todo</button>
+              {cats.map((x) => <button key={x.i} className={`chip${cat === x.i ? " on" : ""}`} onClick={() => { setMc(x.i); setNMas(40); }}>{x.n}</button>)}
+            </div>
+          ) : null}
+          {lista.length ? (
+            <>
+              <div className="mg">{lista.slice(0, nMas).map((d, i) => dcard(d, i + 1, true, enCat.get(d.id) || ""))}</div>
+              {lista.length > nMas ? <button className="gh mmore" onClick={() => setNMas((n) => n + 40)}>Ver más platos ({lista.length - nMas})</button> : null}
+            </>
+          ) : <div className="empty">Todavía no hay suficientes pedidos en esta zona.</div>}
+        </div>
+      </main>
+    );
+  };
   const footer = () => (
     <footer className={`ft${conCarrito ? " cb" : ""}`}>
       <div className="w">
@@ -1353,6 +1431,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
           <div className="fc"><h6>Descubre</h6>
             <button onClick={() => go("")}>Buscar platos</button>
             <button onClick={() => go("", "mapa")}>Mapa de locales</button>
+            {rank.por.chile.length ? <button onClick={() => abrirVista("mas")}>Lo más pedido</button> : null}
             {ofertas.length >= 2 ? <button onClick={() => irA("mk-ofertas")}>Ofertas hoy</button> : null}
             {antojos.length ? <button onClick={() => irA("mk-antojos")}>Categorías</button> : null}
           </div>
@@ -1375,7 +1454,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
 
   return (
     <div className="mk">
-      {base === "res" ? (
+      {base !== "inicio" ? (
         <header className="top">
           <div className="w">
             <button className="hb onlym" onClick={home} aria-label="Volver"><Ic n="back" s={22} /></button>
@@ -1463,7 +1542,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
               </div>
             ) : null}
             {secciones.juntos.length >= 2 ? seccion("mk-juntos", "Los que pidieron lo mismo que tú también pidieron", "Según pedidos reales en QuieroComer", secciones.juntos) : null}
-            {secciones.masPedido.length >= 4 ? seccion("mk-mas", "Lo más pedido", "", secciones.masPedido, undefined, true) : null}
+            {secciones.masPedido.length >= 4 ? seccion("mk-mas", "Lo más pedido", "", secciones.masPedido, () => abrirVista("mas"), true) : null}
 
             <div className="sec"><div className="sh"><h2>Cerca de ti<small>{mode === "local" ? "Para ir ahora, ordenados por distancia" : mode === "retiro" ? "Para retirar camino a casa" : "Ordenados por distancia"}</small></h2><a onClick={() => go("", "mapa")}>Ver mapa</a></div>
               <div className="map hmap" ref={prevRef} role="button" aria-label="Abrir el mapa completo" onClick={() => go("", "mapa")}>
@@ -1490,7 +1569,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
             </div>
           </div>
         </main>
-      ) : (
+      ) : base === "mas" ? masVista() : (
         <main>
           <div className="w">
             <div className="rbar">
