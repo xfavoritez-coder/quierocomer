@@ -489,6 +489,25 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ order: updated });
   }
 
+  // ── Propina a mano (historial del POS) ──────────────────────────────
+  // Override durable de la propina, sobre todo para la propina en EFECTIVO: el webhook
+  // de Toteat no la distingue del vuelto (llega como sobrepago en efectivo = vuelto),
+  // así que no se puede derivar sola. Se guarda en la columna tipManual, que el webhook
+  // NUNCA toca → sobrevive a los re-envíos de Toteat. La propina efectiva del repartidor
+  // (asistenciarestaurante.cl/propinas) pasa a ser tipManual ?? tipAmount.
+  if (body?.action === "setTip") {
+    const order = await prisma.posOrder.findUnique({ where: { id }, select: { restaurantId: true, posStatus: true, tipManual: true, tipAmount: true } });
+    if (!order || order.restaurantId !== restaurantId) return NextResponse.json({ error: "No encontrado" }, { status: 404 });
+    if (order.posStatus === "canceled") return NextResponse.json({ error: "El pedido está anulado" }, { status: 400 });
+    // tip null/"" = quitar el override (vuelve a la propina de Toteat). Número = fijar.
+    const raw = body?.tip;
+    const tip = raw === null || raw === undefined || raw === "" ? null : Math.max(0, Math.round(Number(raw) || 0));
+    if (tip !== null && (!Number.isFinite(tip) || tip > 1_000_000)) return NextResponse.json({ error: "Monto inválido" }, { status: 400 });
+    const updated = await prisma.posOrder.update({ where: { id }, data: { tipManual: tip } });
+    void syncOnlineOrderFromPos(updated).catch(() => {});
+    return NextResponse.json({ order: updated });
+  }
+
   // ── Cortesía de un ítem (invita la casa) ────────────────────────────
   // Marca/desmarca un ítem como cortesía con un motivo; su monto sale del total
   // (totalAmount se recalcula sumando solo los ítems NO cortesía). La boleta

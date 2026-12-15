@@ -30,6 +30,8 @@ export interface PastOrder {
   discountAmount?: number | null
   couponCode?: string | null
   tipAmount?: number | null
+  tipManual?: number | null
+  assignedTo?: string | null
   items: unknown
   createdAt: string
   opsReadyForDeliveryAt?: string | null
@@ -338,6 +340,26 @@ export default function PastOrderDetail({
       onRefresh?.()
     } catch { window.alert('Error de conexión') }
     finally { setMethodBusy(false) }
+  }
+
+  // Propina a mano (sobre todo la EFECTIVA, que no llega sola desde Toteat). Fija el
+  // override durable tipManual; se le acredita al repartidor asignado en sus propinas.
+  const [tipOpen, setTipOpen] = useState(false)
+  const [tipBusy, setTipBusy] = useState(false)
+  const [tipLocal, setTipLocal] = useState<number | null | undefined>(undefined) // undefined=sin cambios locales
+  const [tipInput, setTipInput] = useState('')
+  async function guardarPropina(clear = false) {
+    if (tipBusy) return
+    const val = clear ? null : Math.max(0, Math.round(Number(tipInput.replace(/\D/g, '')) || 0))
+    setTipBusy(true)
+    try {
+      const r = await fetch('/api/panel/ecommerce/pos-orders', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ restaurantId, id: order.id, action: 'setTip', tip: val }) })
+      if (!r.ok) { const d = await r.json().catch(() => ({})); window.alert(d.error || 'No se pudo guardar la propina'); return }
+      setTipLocal(val)
+      setTipOpen(false)
+      onRefresh?.()
+    } catch { window.alert('Error de conexión') }
+    finally { setTipBusy(false) }
   }
 
   async function doRefund(amount?: number) {
@@ -669,12 +691,39 @@ export default function PastOrderDetail({
             </div>
           )}
           <CouponDiscountRow discountAmount={order.discountAmount} couponCode={order.couponCode} totalAmount={order.totalAmount} />
-          {(order.tipAmount ?? 0) > 0 && (
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, color: 'var(--ink-2)' }}>
-              <span>Propina</span>
-              <span style={{ fontFamily: 'var(--mono)' }}>{clp(order.tipAmount!)}</span>
-            </div>
-          )}
+          {(() => {
+            // Propina efectiva: la manual (override durable) manda sobre la de Toteat.
+            const manualVal = tipLocal !== undefined ? tipLocal : (order.tipManual ?? null)
+            const effTip = manualVal ?? (order.tipAmount ?? 0)
+            const isManual = manualVal !== null
+            const canEdit = isDelivery && !canceled
+            if (!canEdit && effTip <= 0) return null
+            const driver = (order.assignedTo || '').trim()
+            return (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 14, color: 'var(--ink-2)' }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>Propina{isManual && <span style={{ ...chip('#6b7280'), fontSize: 10 }}>manual</span>}</span>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+                    <span style={{ fontFamily: 'var(--mono)' }}>{clp(effTip)}</span>
+                    {canEdit && !tipOpen && (
+                      <button onClick={() => { setTipInput(effTip ? String(effTip) : ''); setTipOpen(true) }} style={{ padding: 0, border: 'none', background: 'none', color: '#B45309', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: 2, fontFamily: 'var(--sans)' }}>{effTip > 0 ? 'Editar' : 'Agregar'}</button>
+                    )}
+                  </span>
+                </div>
+                {canEdit && tipOpen && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', background: 'var(--sunk)', padding: '9px 10px', borderRadius: 9 }}>
+                    <span style={{ fontSize: 12, color: 'var(--ink-3)', fontWeight: 600, width: '100%' }}>Propina del repartidor{driver ? <> · <b style={{ color: 'var(--ink-2)' }}>{toName(driver)}</b></> : ''}</span>
+                    <span style={{ fontFamily: 'var(--mono)', color: 'var(--ink-2)', fontSize: 14 }}>$</span>
+                    <input autoFocus inputMode="numeric" value={tipInput ? Number(tipInput.replace(/\D/g, '')).toLocaleString('es-CL') : ''} onChange={e => setTipInput(e.target.value.replace(/\D/g, ''))} placeholder="0" style={{ ...ncInp, width: 120 }} />
+                    <button disabled={tipBusy} onClick={() => guardarPropina(false)} style={{ padding: '8px 14px', borderRadius: 8, border: 'none', background: 'var(--amber)', color: '#1C1917', fontSize: 13, fontWeight: 800, cursor: tipBusy ? 'default' : 'pointer', fontFamily: 'var(--sans)', opacity: tipBusy ? 0.6 : 1 }}>Guardar</button>
+                    {isManual && <button disabled={tipBusy} onClick={() => guardarPropina(true)} style={{ padding: '8px 10px', borderRadius: 8, border: '1px solid var(--line)', background: 'var(--surface)', color: 'var(--ink-2)', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'var(--sans)' }}>Quitar</button>}
+                    <button disabled={tipBusy} onClick={() => setTipOpen(false)} style={{ padding: '8px 10px', borderRadius: 8, border: 'none', background: 'none', color: 'var(--ink-3)', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'var(--sans)' }}>Cancelar</button>
+                    <span style={{ fontSize: 11, color: 'var(--ink-3)', width: '100%', lineHeight: 1.4 }}>Útil para la propina en <b>efectivo</b>, que no llega sola desde Toteat.{driver ? '' : ' Asigna un repartidor al pedido para que se le acredite.'}</span>
+                  </div>
+                )}
+              </div>
+            )
+          })()}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 18, fontWeight: 800, color: canceled ? 'var(--ink-3)' : 'var(--ink)', textDecoration: canceled ? 'line-through' : 'none' }}>
             <span>Total</span>
             <span style={{ fontFamily: 'var(--mono)' }}>{clp(order.totalAmount)}</span>

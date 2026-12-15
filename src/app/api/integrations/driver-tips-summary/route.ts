@@ -64,7 +64,7 @@ export async function GET(req: NextRequest) {
       ...driverWhere,
       createdAt: { gte: start, lte: end },
     },
-    select: { createdAt: true, tipAmount: true, deliveryFee: true, rawPayload: true },
+    select: { createdAt: true, tipAmount: true, tipManual: true, deliveryFee: true, rawPayload: true },
   });
 
   const byDay = new Map<string, { fecha: string; num_pedidos: number; sum_delivery: number; sum_tips: number; sum_resend: number }>();
@@ -77,7 +77,8 @@ export async function GET(req: NextRequest) {
     const cur = byDay.get(fecha) || { fecha, num_pedidos: 0, sum_delivery: 0, sum_tips: 0, sum_resend: 0 };
     cur.num_pedidos += 1;
     cur.sum_delivery += delivery;
-    cur.sum_tips += o.tipAmount || 0;
+    // Propina efectiva: la manual (override durable del POS) manda sobre la de Toteat.
+    cur.sum_tips += (o.tipManual ?? o.tipAmount) || 0;
     cur.sum_resend += resend;
     byDay.set(fecha, cur);
   }

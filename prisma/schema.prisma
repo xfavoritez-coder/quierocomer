@@ -609,6 +609,11 @@ model PosOrder {
   totalAmount    Int    @default(0)
   paidAmount     Int    @default(0)
   tipAmount      Int    @default(0)
+  // Propina ingresada A MANO desde el POS (historial). Es un OVERRIDE: cuando no es
+  // null, manda sobre tipAmount (que Toteat puede sobrescribir en cada webhook). Sirve
+  // para la propina en EFECTIVO, que el webhook de Toteat no distingue del vuelto. El
+  // webhook NUNCA toca esta columna, así el ajuste manual sobrevive a los re-envíos.
+  tipManual      Int?
   changeAmount   Int    @default(0)
   deliveryFee    Int    @default(0)
   discountAmount Int    @default(0)
