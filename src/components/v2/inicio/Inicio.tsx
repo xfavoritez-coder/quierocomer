@@ -1313,7 +1313,11 @@ export function Styles() {
     .q-suc .q-suc-n small.q-suc-t .q-suc-ti{display:inline-block;vertical-align:-2px;margin-right:5px;color:#A8A29E}.q-suc-rn{font-style:normal;color:#A8A29E}.q .q-suc .q-suc-n small.q-suc-t{display:block;margin-top:3px;white-space:normal}.q-suc .q-suc-n .q-suc-t b{display:inline;font-size:inherit;font-weight:700;color:#57534E;margin:0}
     .q-kdv,.q-kdc,.q-kdvc{color:var(--ink3);font-weight:500}.q-kdvc{display:none}
     .q-dl{position:relative;overflow:hidden;background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px 18px;margin:12px 0 14px}
-    .q-dlps{margin-top:12px}.q-dlps.q-dlpm{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}
+    /* Delivery + Ventas por sucursal: 2 columnas solo en pantallas anchas; en celular y tablet una columna, con
+       «Ventas por sucursal» primero (dueño, dic 2026). */
+    .q-dlps{margin-top:12px}
+    @media(min-width:1200px){.q-dlps.q-dlpm{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}}
+    @media(max-width:1199px){.q-dlps.q-dlpm{grid-template-columns:minmax(0,1fr)}.q-dlps.q-dlpm>.q-dlw{order:2}}
     .q-dlps>.q-dlw{min-width:0;display:flex;flex-direction:column}.q-dlps .q-dl{margin:0;flex:1}
     .q-dl-h{display:flex;align-items:center;flex-wrap:wrap;gap:6px 7px;font-size:13.5px;font-weight:600;color:var(--ink2)}.q-dl-h .q-dl-c{margin-left:auto}.q-dl-h svg{color:var(--ink3)}
     .q-dl-st{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));grid-auto-flow:column;gap:10px;margin:12px 0 0}
