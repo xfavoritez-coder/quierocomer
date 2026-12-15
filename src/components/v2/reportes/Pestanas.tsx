@@ -3,6 +3,8 @@
 // Regla del dueño: 3 o 4 números, un gráfico principal y como mucho una tabla o dos cuadros. Sin datos reales → estado vacío.
 import Link from "next/link";
 import dynamic from "next/dynamic";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Stats, fmt } from "@/components/v2/ui";
 import { useAdminSession } from "@/lib/admin/useAdminSession";
 import { Barras, BarrasH, Caja, Delta, SinDatos, diaSem, hoyCL, plata, num, pct, rango, rangoComparar, useJson, ordenTabla, type LoyRep, type MesaFila, type Reporte, type TiendaRep } from "./comun";
@@ -230,7 +232,7 @@ function NuevosRecurrentes({ c }: { c: Ctx }) {
   );
 }
 
-// ── Delivery y repartidores ────────────────────────────────────────────
+// ── Delivery ───────────────────────────────────────────────────────────
 export function DeliveryTab({ c }: { c: Ctx }) {
   const { data, error } = useReporte(c);
   if (!data) return <Cargando error={error} />;
@@ -265,7 +267,13 @@ export function DeliveryTab({ c }: { c: Ctx }) {
 // Pedido por pedido (venía de POS › Reportes › Delivery). Misma API de solo lectura que usa el POS
 // (/api/panel/ecommerce/pos-orders/report → deliveryTimes), con el período y la sucursal de Reportes.
 // Orden por columna en la dirección (?orden=&dir=) y página en ?pag= (25 por página).
-type FilaDelivery = { orderId: string; ref: string; name: string; createdAt: string; deliveryFee: number; prepMin: number | null; transitMin: number | null; totalMin: number | null };
+type FilaDelivery = {
+  orderId: string; ref: string; name: string; phone?: string; addressLine?: string; createdAt: string; deliveryFee: number;
+  totalAmount?: number; paidAmount?: number; tipAmount?: number; vendorName?: string; items?: unknown;
+  readyAt?: string | null; dispatchedAt?: string | null; deliveredAt?: string | null;
+  prepMin: number | null; transitMin: number | null; totalMin: number | null;
+};
+const dirCorta = (a?: string) => (a || "").replace(/,?\s*chile\b/gi, "").replace(/\s{2,}/g, " ").replace(/,\s*$/, "").trim();
 const POR_PAG = 25;
 const horaCL = (iso: string) => new Date(iso).toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Santiago" });
 const ymdCL = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
@@ -284,26 +292,30 @@ function PedidosDelivery({ c }: { c: Ctx }) {
   const entregados = filas.filter((x) => x.totalMin != null).length;
   const variosDias = c.r.from !== c.r.to;
   const ir = (n: number) => c.setSp({ pag: n <= 1 ? null : String(n) });
-  return (
+  // Clic en un pedido: su detalle completo (el mismo modal del POS: lo que pidió, cliente, pago y línea de tiempo).
+  const [abierto, setAbierto] = useState<FilaDelivery | null>(null);
+  return (<>
     <Caja t="Pedido por pedido" className="q-rp-tw" extra={filas.length ? <span className="q-rp-sw">Desliza →</span> : undefined}>
       {error ? <SinDatos t="No se pudo cargar" txt={error} /> : !data ? <div className="q-rp-sd"><div className="q-rp-nr q-rp-nrv" style={{ height: 120, margin: 0 }} /></div> : !filas.length ? (
         <SinDatos t="Sin deliveries en este período" txt="Aquí aparece cada delivery con sus tiempos y lo que se cobró de envío." />
       ) : (<>
         <p className="q-rp-sub">{num(filas.length)} {filas.length === 1 ? "delivery" : "deliveries"} · {num(entregados)} con la entrega marcada{costo > 0 ? ` · ${fmt(costo)} cobrados de envío` : ""}</p>
         <div className="q-rp-sc"><table className="q-rp-t q-rp-dlt">
-          <thead><tr>{o.th("pedido", "Pedido", "fx")}{o.th("prep", "Preparación")}{o.th("transito", "En camino")}{o.th("total", "Total")}{o.th("costo", "Costo delivery")}</tr></thead>
+          <thead><tr>{o.th("pedido", "Pedido", "fx")}<th className="q-rp-dir">Dirección</th>{o.th("prep", "Preparación")}{o.th("transito", "En camino")}{o.th("total", "Total")}{o.th("costo", "Costo delivery")}</tr></thead>
           <tbody>{vista.map((x) => (
-            <tr key={x.orderId}>
+            <tr key={x.orderId} className="q-rp-clic" tabIndex={0} role="button" aria-label={`Ver el detalle del pedido ${x.ref ? `#${x.ref}` : ""}`}
+              onClick={() => setAbierto(x)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setAbierto(x); } }}>
               <td className="fx"><b>{x.ref ? `#${x.ref}` : "Sin número"}</b><small>{variosDias ? `${diaSem(ymdCL(x.createdAt))} · ` : ""}{horaCL(x.createdAt)}</small>{x.name && <span>{x.name}</span>}</td>
+              <td className="q-rp-dir" title={dirCorta(x.addressLine) || undefined}>{dirCorta(x.addressLine) || <span className="q-rp-dir0">Sin dirección</span>}</td>
               <td>{minTxt(x.prepMin)}</td><td>{minTxt(x.transitMin)}</td>
               <td className={x.totalMin != null && x.totalMin > 45 ? "q-warn" : undefined}><b>{minTxt(x.totalMin)}</b></td>
               <td>{x.deliveryFee > 0 ? fmt(x.deliveryFee) : "—"}</td>
             </tr>
           ))}</tbody>
-          <tfoot><tr className="tot"><td className="fx">Total · {num(filas.length)}</td><td /><td /><td /><td>{costo > 0 ? fmt(costo) : "—"}</td></tr></tfoot>
+          <tfoot><tr className="tot"><td className="fx">Total · {num(filas.length)}</td><td /><td /><td /><td /><td>{costo > 0 ? fmt(costo) : "—"}</td></tr></tfoot>
         </table></div>
         <div className="q-rp-pgf">
-          <small>Preparación: de recibido a despachado. En camino: de despachado a entregado. «—»: no quedó marcado. Total sobre 45 min en ámbar.</small>
+          <small>Toca un pedido para ver su detalle. Preparación: de recibido a despachado. En camino: de despachado a entregado. «—»: no quedó marcado. Total sobre 45 min en ámbar.</small>
           {paginas > 1 && (
             <div className="q-rp-ser">
               <button disabled={pag <= 1} onClick={() => ir(pag - 1)}>‹ Anterior</button>
@@ -314,6 +326,43 @@ function PedidosDelivery({ c }: { c: Ctx }) {
         </div>
       </>)}
     </Caja>
+    {abierto && <DetalleDelivery rid={c.rid} fila={abierto} onClose={() => setAbierto(null)} />}
+  </>);
+}
+
+// Detalle de un delivery: el MISMO modal del POS (PastOrderDetail), con el pedido completo leído en
+// /api/panel/reportes-v2/pedido (solo lectura). Si no es un pedido del POS (online sin espejo), se arma con la fila.
+const PastOrderDetail = dynamic(() => import("@/app/pos/components/PastOrderDetail"), { ssr: false, loading: () => <div className="q-rp-pod0" /> });
+type PedidoPos = React.ComponentProps<typeof import("@/app/pos/components/PastOrderDetail").default>["order"];
+function filaAPedido(f: FilaDelivery): PedidoPos {
+  return {
+    id: f.orderId, orderReference: f.ref, customerName: f.name, customerPhone: f.phone || null, addressLine: f.addressLine || null,
+    saleType: "delivery", isDelivery: true, vendorName: f.vendorName || null, posStatus: "done",
+    totalAmount: f.totalAmount || 0, paidAmount: f.paidAmount || 0, deliveryFee: f.deliveryFee || 0, tipAmount: f.tipAmount || 0,
+    items: f.items ?? [], createdAt: f.createdAt, opsReadyForDeliveryAt: f.readyAt ?? null, opsDispatchedAt: f.dispatchedAt ?? null,
+    opsDeliveredAt: f.deliveredAt ?? null, prepMin: f.prepMin, transitMin: f.transitMin, totalMin: f.totalMin,
+  };
+}
+function DetalleDelivery({ rid, fila, onClose }: { rid: string; fila: FilaDelivery; onClose: () => void }) {
+  const [pedido, setPedido] = useState<PedidoPos | null>(null);
+  const cerrar = useRef(onClose); cerrar.current = onClose;
+  useEffect(() => {
+    let vivo = true;
+    fetch(`/api/panel/reportes-v2/pedido?restaurantId=${rid}&id=${encodeURIComponent(fila.orderId)}`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null)).catch(() => null)
+      .then((d) => { if (vivo) setPedido(d?.order ? ({ ...d.order, prepMin: fila.prepMin, transitMin: fila.transitMin, totalMin: fila.totalMin } as PedidoPos) : filaAPedido(fila)); });
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") cerrar.current(); };
+    window.addEventListener("keydown", esc);
+    const prev = document.body.style.overflow; document.body.style.overflow = "hidden";
+    return () => { vivo = false; window.removeEventListener("keydown", esc); document.body.style.overflow = prev; };
+  }, [rid, fila]); // eslint-disable-line react-hooks/exhaustive-deps
+  return createPortal(
+    <div className="q-rp-podb" onClick={onClose}>
+      <div className="q-rp-pod" role="dialog" aria-modal="true" aria-label="Detalle del pedido" onClick={(e) => e.stopPropagation()}>
+        {pedido ? <PastOrderDetail order={pedido} restaurantId={rid} onClose={onClose} mobileClose /> : <div className="q-rp-pod0" />}
+      </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -682,6 +731,10 @@ export function RpOtrosStyles() {
     .q-rp-ser button{padding:5px 11px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--pline);background:#fff;font-weight:600;font-size:12.5px;color:var(--ink2);white-space:nowrap}
     .q-rp-ser button.on{box-shadow:inset 0 0 0 1.5px var(--amber);color:var(--ink)}
     .q-rp-ser button:disabled{opacity:.45;cursor:default}
+    .q-rp-dlt th.q-rp-dir,.q-rp-dlt td.q-rp-dir{text-align:left}.q-rp-dlt td.q-rp-dir{max-width:300px;overflow:hidden;text-overflow:ellipsis;color:var(--ink2)}.q-rp-dir0{color:var(--mute)}.q-rp-clic{cursor:pointer}.q-rp-clic:hover td{background:#FAF9F6}.q-rp-clic:focus-visible{outline:2px solid #FEAC01;outline-offset:-2px}
+    .q-rp-podb{position:fixed;inset:0;z-index:2000;background:rgba(23,22,15,.5);display:flex;align-items:center;justify-content:center;padding:16px}
+    .q-rp-pod{--bg:#F5F4F1;--surface:#fff;--sunk:#FAF9F7;--ink:#17160F;--ink-2:#4C4A44;--ink-3:#6B675F;--ink-4:#9a968d;--line:#D8D4CB;--line-strong:#C4BFB4;--amber:#DE7C00;--amber-press:#B86500;--amber-tint:#FBEED6;--amber-tint-2:#FDF7EC;--jade:#2F8F6B;--jade-tint:#E7F1EC;--slate:#3B6FB0;--slate-tint:#EAF0F8;--r-card:16px;--r-btn:12px;--r-chip:999px;--sans:'Inter',system-ui,sans-serif;--mono:'JetBrains Mono',ui-monospace,monospace;width:100%;max-width:520px;max-height:min(88dvh,820px);background:var(--surface);color:var(--ink);font-family:var(--sans);border-radius:20px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(23,22,15,.25)}
+    .q-rp-pod0{height:320px;margin:18px;border-radius:12px;background:linear-gradient(90deg,#F3F1EC,#FAF9F6,#F3F1EC);background-size:200% 100%;animation:qRpPod 1.2s linear infinite}@keyframes qRpPod{to{background-position:-200% 0}}
     .q-rp-dlt td.fx b{font-weight:700}.q-rp-dlt td.fx span{display:block;color:var(--ink3);font-size:12.5px;max-width:260px;overflow:hidden;text-overflow:ellipsis}
     .q-rp-pgf{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;padding:12px 18px 14px;border-top:1px solid var(--line)}
     .q-rp-pgf small{color:var(--ink3);font-size:12px;line-height:1.45;flex:1;min-width:220px}

@@ -37,7 +37,7 @@ const TABS: [string, string, string][] = [
   ["ventas", "Ventas", "Cuánto vendiste, cuándo y cómo te pagaron."],
   ["platos", "Productos", "Qué productos se venden, cuánto dejan y cuáles mirar."],
   ["clientes", "Clientes", "Quiénes te compran y cuántos vuelven."],
-  ["delivery", "Delivery y repartidores", "Cuánto se demoran tus deliveries y dónde se atrasan."],
+  ["delivery", "Delivery", "Cuánto se demoran tus deliveries y dónde se atrasan."],
   ["tiempos", "Tiempos de entrega", "Cómo cambiaron durante el día los tiempos que ven tus clientes (Delivery, Retiro) y el de solicitar motoristas."],
   ["mesas", "Mesas", "Cómo rinden tus mesas y garzones."],
   ["menu", "Menú digital", "Qué miran tus clientes en el menú digital."],
