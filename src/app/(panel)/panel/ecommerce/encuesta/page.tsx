@@ -4,7 +4,9 @@
 import { pickUi } from "@/components/v2/pick";
 import EncuestaSatisfaccion from "@/components/ecommerce/EncuestaSatisfaccion";
 import SatisfaccionV2 from "@/components/v2/clientes/Satisfaccion";
+import ValoracionQC from "@/components/v2/clientes/ValoracionQC";
 
-function EncuestaTienda() { return <SatisfaccionV2 solo="encuesta" />; }
+// Arriba, aparte: la «Valoración QuieroComer» (la nota que dan quienes piden por QuieroComer; solo lectura).
+function EncuestaTienda() { return <><ValoracionQC /><SatisfaccionV2 solo="encuesta" /></>; }
 
 export default pickUi(EncuestaSatisfaccion, EncuestaTienda);

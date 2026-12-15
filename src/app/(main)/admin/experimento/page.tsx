@@ -5,6 +5,7 @@
 // pausa, y se puede fijar una ganadora para que todos la vean.
 import { useCallback, useEffect, useState } from "react";
 import FotosAntojos from "./FotosAntojos";
+import ValoracionesQC from "./ValoracionesQC";
 
 type V = "a" | "b" | "c" | "d";
 type Stat = { variante: V; visitas: number; clics: number; registros: number };
@@ -145,6 +146,7 @@ export default function ExperimentoPage() {
       </div>
 
       <div style={{ marginTop: 16 }}><FotosAntojos /></div>
+      <div style={{ marginTop: 16 }}><ValoracionesQC /></div>
 
       {confirmar && <div className="ex-cap" onClick={() => !guardando && setConfirmar(null)}>
         <div className="ex-mod" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>

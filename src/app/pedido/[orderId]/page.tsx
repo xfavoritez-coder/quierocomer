@@ -348,6 +348,20 @@ export default function PedidoPage({ params }: { params: Promise<{ orderId: stri
   // Compra para Meta (dic 2026): el retorno de Webpay salta directo acá, sin pasar por /checkout (donde se
   // disparaba el Purchase del navegador). Se dispara aquí una sola vez por pedido, con el mismo eventID que
   // usa la Conversions API (order-<id>) para que Meta no la cuente doble.
+  // QuieroComer (dic 2026): si este pedido se armó desde QuieroComer (/demo), se avisa una vez para que
+  // le llegue la encuesta de QuieroComer por correo. Solo lee una marca del navegador; nunca bloquea nada.
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem("qc-mk-origen");
+      if (!raw || localStorage.getItem(`qc-mk-origen:${orderId}`)) return;
+      const o = JSON.parse(raw) as Record<string, number>;
+      const ls = Object.entries(o).filter(([, t]) => Date.now() - Number(t) < 3 * 3600e3).map(([k]) => k);
+      if (!ls.length) return;
+      localStorage.setItem(`qc-mk-origen:${orderId}`, "1");
+      fetch("/api/public/mk-origen", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ o: orderId, l: ls }), keepalive: true }).catch(() => {});
+    } catch { /* sin almacenamiento */ }
+  }, [orderId]);
+
   const compraEnviada = useRef(false);
   const [vieneDePago] = useState(() => { try { return new URLSearchParams(window.location.search).get("pagado") === "1"; } catch { return false; } });
   useEffect(() => {

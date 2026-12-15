@@ -22,7 +22,7 @@ type GAny = any;
 type Mode = "despacho" | "retiro" | "local";
 type Tab = "platos" | "locales";
 type Vista = "inicio" | "res" | "mapa";
-type Place = { n: string; lat: number; lng: number };
+type Place = { n: string; lat: number; lng: number; gps?: boolean }; // gps: vino de «Usar mi ubicación»
 type Modal =
   | { k: "where" }
   | { k: "local"; id: string }
@@ -239,6 +239,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   const [tmpMode, setTmpMode] = useState<Mode>("despacho");
   const [tmpPlace, setTmpPlace] = useState<Place>(COMUNAS[0]);
   const [geoErr, setGeoErr] = useState<string | null>(null);
+  const [geoBusy, setGeoBusy] = useState(false);
   // Pantalla angosta (celular): en el mapa completo los pines muestran solo el logo para no taparse.
   const [narrow, setNarrow] = useState(false);
   useEffect(() => {
@@ -408,6 +409,8 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     // Mismo formato que persiste la tienda (zustand persist, versión 0).
     guardar("qc-ecommerce-cart", { state: { items, deliveryType: mode === "retiro" ? "pickup" : "delivery", deliverySelected: false, restaurantId: l.id, deliveryAddress: null }, version: 0 });
     setSent((s) => ({ ...s, [lid]: Date.now() }));
+    // Marca para la página del pedido: este pedido viene desde QuieroComer (encuesta de QuieroComer por correo).
+    { const o = leer<Record<string, number>>("qc-mk-origen", {}); o[l.id] = Date.now(); guardar("qc-mk-origen", Object.fromEntries(Object.entries(o).filter(([, t]) => Date.now() - t < 3 * 3600e3))); }
     const otros = cartIds.filter((k) => k !== lid).map((k) => loc(k).n);
     window.open(`/ecommerce/${l.slug}/checkout`, "_blank");
     setToast(`Abrimos el pago de ${l.n} en otra pestaña.${otros.length ? ` Cuando termines, vuelve aquí para pedir en ${otros.join(" y ")}.` : ""}`);
@@ -772,7 +775,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     if (!cands.length) return null;
     const c = cands[Math.floor(Date.now() / 864e5) % cands.length];
     const ds = [...c.ds].sort((a, b) => Number(b.hero) - Number(a.hero) || (pop[b.id] || 0) - (pop[a.id] || 0)).slice(0, 10);
-    return { l: c.l, ds };
+    return { l: c.l, ds, n: data.platos.filter((d) => d.l === c.l!.id && !d.so).length };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data.platos, data.pop, L]);
   const [hist, setHist] = useState<string[]>([]);
@@ -1028,36 +1031,68 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     );
   };
 
-  const whereModal = () => (
-    <div className="mbd" style={{ paddingTop: 24 }}>
-      <h2 style={{ paddingRight: 40 }}>¿Cómo quieres tu comida?</h2>
-      <div style={{ display: "grid", gap: 8, marginTop: 14 }}>
-        {MODES.map(([k, n, i, sub]) => (
-          <button key={k} className={`opt${tmpMode === k ? " on" : ""}`} onClick={() => setTmpMode(k)}>
-            <span className="oi"><Ic n={i} s={20} /></span><span style={{ flex: 1, minWidth: 0 }}><b>{n}</b><span className="mut" style={{ display: "block", fontSize: 12.5 }}>{sub}</span></span><span className="rd" />
+  // «¿Cómo quieres tu comida?» (dic 2026, más compacto): 3 modos lado a lado con su ícono relleno, dirección con
+  // botón de ubicación dentro, comunas en una fila deslizable y el botón «Listo» siempre visible abajo.
+  const whereModal = () => {
+    const sub = MODES.find((m) => m[0] === tmpMode)?.[3] || "";
+    const usarUbic = () => {
+      setGeoErr(null);
+      if (!navigator.geolocation) { setGeoErr("Tu navegador no comparte ubicación."); return; }
+      setGeoBusy(true);
+      navigator.geolocation.getCurrentPosition(async (p) => {
+        const lat = p.coords.latitude, lng = p.coords.longitude;
+        setTmpPlace({ n: "Mi ubicación", lat, lng, gps: true });
+        // Dirección aproximada de ese punto: se escribe en «Escribe tu dirección» y queda como nombre del lugar.
+        try {
+          const r = await fetch(`/api/geo/reverse?lat=${lat}&lng=${lng}`).then((x) => (x.ok ? x.json() : null));
+          const partes = String(r?.display_name || "").split(",").map((x) => x.trim()).filter(Boolean);
+          const dir = partes.slice(0, 2).join(", ");
+          if (dir) {
+            if (acRef.current) acRef.current.value = dir;
+            setTmpPlace({ n: partes[0] || "Mi ubicación", lat, lng, gps: true });
+          }
+        } catch { /* queda «Mi ubicación» */ }
+        setGeoBusy(false);
+      }, () => { setGeoBusy(false); setGeoErr("No pudimos obtener tu ubicación. Elige tu comuna."); }, { timeout: 9000, maximumAge: 300000, enableHighAccuracy: true });
+    };
+    const miUb = !!tmpPlace.gps || tmpPlace.n === "Mi ubicación";
+    const otraDir = !miUb && !COMUNAS.some((c) => c.n === tmpPlace.n);
+    return (
+      <div className="mbd wm" style={{ paddingTop: 24 }}>
+        <h2 style={{ paddingRight: 40 }}>¿Cómo quieres tu comida?</h2>
+        <div className="wm-modos" role="radiogroup" aria-label="Cómo quieres tu comida">
+          {MODES.map(([k, n, i]) => (
+            <button key={k} role="radio" aria-checked={tmpMode === k} className={`wm-m${tmpMode === k ? " on" : ""}`} onClick={() => setTmpMode(k)}>
+              <span className="wm-i"><ModoIc n={i} s={24} c={tmpMode === k ? "#FEAC01" : "#A8A29E"} /></span>
+              <b>{n}</b>
+            </button>
+          ))}
+        </div>
+        <div className="wm-sub">{sub}</div>
+
+        <div className="wm-t">{tmpMode === "despacho" ? "¿Dónde estás?" : "¿Desde dónde buscas?"}</div>
+        <div className="wm-dir">
+          {data.mapsKey ? (
+            <div className="fsr wm-in"><Ic n="search" s={18} c="#A8A29E" /><input ref={acRef} placeholder="Escribe tu dirección" aria-label="Escribe tu dirección" autoComplete="off" /></div>
+          ) : null}
+          <button className={`wm-gps${miUb ? " on" : ""}`} onClick={usarUbic} aria-label="Usar mi ubicación actual">
+            <Ic n={miUb ? "check" : "loc"} s={18} c={miUb ? "#A86E00" : "#57534E"} w={2.3} /><span>{geoBusy ? "Buscando…" : miUb ? "Tu ubicación" : "Usar mi ubicación"}</span>
           </button>
-        ))}
+        </div>
+        {otraDir ? <div className="okline"><PinF /> {tmpPlace.n}</div> : null}
+        {geoErr ? <div className="nc" style={{ marginTop: 6 }}>{geoErr}</div> : null}
+        <div className="wm-t2">O elige tu comuna</div>
+        <div className="wm-com">
+          {COMUNAS.map((c) => <button key={c.n} className={`chip${tmpPlace.n === c.n && !tmpPlace.gps ? " on" : ""}`} onClick={() => { setTmpPlace(c); if (acRef.current) acRef.current.value = ""; }}>{c.n}</button>)}
+        </div>
+        <div className="wm-ft">
+          <button className="btn" onClick={() => { setMode(tmpMode); setPlace(tmpPlace); setModal(null); }}>
+            Listo · {MODES.find((m) => m[0] === tmpMode)?.[1]} {tmpMode === "local" ? "cerca de" : tmpMode === "retiro" ? "cerca de" : "a"} {tmpPlace.n === "Mi ubicación" ? "tu ubicación" : tmpPlace.n}
+          </button>
+        </div>
       </div>
-      <div style={{ fontWeight: 800, marginTop: 18 }}>{tmpMode === "despacho" ? "¿Dónde estás?" : "¿Desde dónde buscas?"}</div>
-      {data.mapsKey ? (
-        <div className="fsr"><Ic n="search" s={18} c="#A8A29E" /><input ref={acRef} placeholder="Escribe tu dirección" aria-label="Escribe tu dirección" autoComplete="off" /></div>
-      ) : null}
-      {tmpPlace.n !== "Mi ubicación" && !COMUNAS.some((c) => c.n === tmpPlace.n) ? <div className="okline"><PinF /> {tmpPlace.n}</div> : null}
-      <button className={`opt${tmpPlace.n === "Mi ubicación" ? " on" : ""}`} style={{ marginTop: 10 }} onClick={() => {
-        setGeoErr(null);
-        if (!navigator.geolocation) { setGeoErr("Tu navegador no comparte ubicación."); return; }
-        navigator.geolocation.getCurrentPosition((p) => setTmpPlace({ n: "Mi ubicación", lat: p.coords.latitude, lng: p.coords.longitude }), () => setGeoErr("No pudimos obtener tu ubicación. Elige tu comuna."), { timeout: 9000, maximumAge: 300000 });
-      }}>
-        <span className="oi"><Ic n="loc" s={20} /></span><span style={{ flex: 1 }}><b>Usar mi ubicación actual</b></span><span className="rd" />
-      </button>
-      {geoErr ? <div className="nc" style={{ marginTop: 6 }}>{geoErr}</div> : null}
-      <div className="chips" style={{ flexWrap: "wrap", marginTop: 10 }}>
-        {COMUNAS.map((c) => <button key={c.n} className={`chip${tmpPlace.n === c.n ? " on" : ""}`} onClick={() => setTmpPlace(c)}>{c.n}</button>)}
-      </div>
-      <div className="mnote" style={{ marginTop: 10 }}>La dirección exacta del despacho la confirmas al pagar, en la tienda del local.</div>
-      <button className="btn" style={{ width: "100%", height: 48, marginTop: 14, fontSize: 15 }} onClick={() => { setMode(tmpMode); setPlace(tmpPlace); setModal(null); }}>Listo</button>
-    </div>
-  );
+    );
+  };
 
   // ── Mapa real (Google) ──
   const minPor = useMemo(() => {
@@ -1358,7 +1393,8 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
                 <div className="sh"><h2>Local destacado<small>Elegido para ti esta semana</small></h2></div>
                 <div className="dest">
                   <div className="dest-bn" onClick={() => openLocal(destacado.l.id)}>
-                    {destacado.l.cover ? <img className="c" src={img(destacado.l.cover, 900)} alt="" loading="lazy" /> : null}
+                    {destacado.l.cover || destacado.ds[0]?.im ? <img className="c" src={img(destacado.l.cover || destacado.ds[0].im, 828)} alt="" loading="lazy"
+                      onError={(e) => { const im = e.currentTarget, alt = img(destacado.ds[0]?.im, 828); if (alt && im.dataset.f !== "1") { im.dataset.f = "1"; im.src = alt; } else im.style.display = "none"; }} /> : null}
                     <span className="dest-tg">Destacado</span>
                   </div>
                   <div className="dest-hd" onClick={() => openLocal(destacado.l.id)}>
@@ -1369,7 +1405,10 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
                     </div>
                   </div>
                   <Carrusel cls="rail" n={destacado.ds.length} foto>{destacado.ds.map((d) => dcard(d, 0, false))}</Carrusel>
-                  <button className="btn dest-b" onClick={() => openLocal(destacado.l.id)}>Ver toda la carta <Ic n="right" s={16} c="#fff" w={2.6} /></button>
+                  <div className="dest-ft">
+                    <div className="dest-tx"><b>{destacado.n} platos en su carta</b><small className="ell">{destacado.l.cats.slice(0, 3).join(" · ") || destacado.l.com || ""}</small></div>
+                    <button className="btn dest-b" onClick={() => openLocal(destacado.l.id)}>Ver toda la carta <Ic n="right" s={16} c="#fff" w={2.6} /></button>
+                  </div>
                 </div>
               </div>
             ) : null}
