@@ -6,6 +6,7 @@ import { estadoCrm, estadoVisible, type CrmNota } from "@/lib/ventas/crm";
 import CrmAcciones from "./CrmAcciones";
 import BorrarCliente, { RestaurarCliente } from "./BorrarCliente";
 import ReintentarCarta from "./ReintentarCarta";
+import CorreoCrm from "./CorreoCrm";
 import { motivoCarta } from "@/lib/ventas/motivo-carta";
 import { ubicacionLead } from "@/lib/ventas/crm-ubicacion";
 import { aplicarDireccionesPendientes } from "@/lib/ventas/direcciones-pendientes";
@@ -146,7 +147,7 @@ export default async function CrmLeadPage({ params, searchParams }: { params: Pr
         <div className="crm-cab-acc">
           {lead.whatsapp && <a className="ventas-btn ghost" href={`https://wa.me/${telIntl(lead.whatsapp)}`} target="_blank" rel="noreferrer">WhatsApp</a>}
           {lead.whatsapp && <a className="ventas-btn ghost" href={`tel:+${telIntl(lead.whatsapp)}`}>Llamar</a>}
-          {correo && <a className="ventas-btn ghost" href={`mailto:${correo}`}>Correo</a>}
+          {correo && <CorreoCrm id={lead.id} para={correo} local={lead.localName || ""} nombre={dueno.split(" ")[0] || ""} vendedor={seller.name || ""} carta={restaurant?.isActive ? `https://quierocomer.com/qr/${restaurant.slug}` : ""} />}
           {restaurant?.isActive && <a className="ventas-btn ghost" href={`/qr/${restaurant.slug}`} target="_blank" rel="noreferrer">Ver su carta ↗</a>}
           {propio && <Link className="ventas-btn ghost" href={`/ventas/${lead.id}`}>Ficha de terreno →</Link>}
         </div>
