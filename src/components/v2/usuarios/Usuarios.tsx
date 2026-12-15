@@ -172,7 +172,7 @@ export default function Usuarios() {
       <Box className="u-help"><span className="u-bulb">💡</span><div><b>¿Alguien se fue del local?</b> Suspende su acceso en vez de eliminarlo: sus ventas y movimientos de caja quedan guardados con su nombre.</div></Box>
 
       {d && (abierto === "invitar" || fila) && (
-        <PanelPersona key={abierto!} fila={fila} datos={d} rid={rid} onClose={() => abrir(null)} onListo={(t) => { avisar(t); cargar(); }} onReenviar={reenviar} />
+        <PanelPersona key={abierto!} fila={fila} datos={d} rid={rid} esDueno={miRol === "OWNER"} onClose={() => abrir(null)} onListo={(t) => { avisar(t); cargar(); }} onReenviar={reenviar} />
       )}
       <Toast text={toast} />
     </div>
@@ -188,8 +188,8 @@ const Estado = ({ e }: { e: Fila["estado"] }) =>
   e === "PENDING" ? <span className="u-st u-st-p">Invitación pendiente</span> : e === "SUSPENDED" ? <span className="u-st u-st-s">Suspendido</span> : <span className="u-st u-st-a">Activo</span>;
 
 // ───────────────────────── Panel de una persona / Invitar ─────────────────────────
-function PanelPersona({ fila, datos, rid, onClose, onListo, onReenviar }: {
-  fila: Fila | null; datos: Datos; rid: string; onClose: () => void; onListo: (t: string) => void; onReenviar: (f: Fila) => void;
+function PanelPersona({ fila, datos, rid, esDueno, onClose, onListo, onReenviar }: {
+  fila: Fila | null; datos: Datos; rid: string; esDueno: boolean; onClose: () => void; onListo: (t: string) => void; onReenviar: (f: Fila) => void;
 }) {
   const nuevo = !fila, duena = !!fila?.duena, p = fila?.p;
   const ini = fila && !duena ? rolDe(p!) : { rol: "cajero" as const, propio: false };
@@ -292,6 +292,17 @@ function PanelPersona({ fila, datos, rid, onClose, onListo, onReenviar }: {
     const r = await put(p!.registros[0].id, { newPassword: nuevaClave });
     if (r.ok) { setNuevaClave(null); onListo("Contraseña cambiada. Entrégasela tú."); } else setError("No se pudo cambiar la contraseña");
   }
+  async function entrarComo() {
+    if (!p) return;
+    setGuardando(true);
+    setError(null);
+    const reg = p.registros.find((r) => r.status === "ACTIVE") || p.registros[0];
+    try {
+      const r = await fetch("/api/panel/impersonate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ memberId: reg.id }) });
+      if (!r.ok) { setError((await r.json().catch(() => ({}))).error || "No se pudo entrar como este usuario"); setGuardando(false); return; }
+      window.location.href = "/panel";
+    } catch { setError("No se pudo entrar como este usuario"); setGuardando(false); }
+  }
   const link = p?.inviteToken ? `${window.location.origin}/panel/invite?token=${p.inviteToken}` : null;
 
   const lead = fila ? <span className="u-av" style={{ background: fila.estado === "PENDING" ? "#B5B0A6" : ROL[fila.rol].color, width: 36, height: 36, fontSize: 12 }}>{initials(fila.nombre)}</span> : undefined;
@@ -355,6 +366,13 @@ function PanelPersona({ fila, datos, rid, onClose, onListo, onReenviar }: {
             {nuevaClave !== null && <div className="u-npw"><input type="text" value={nuevaClave} placeholder="Nueva contraseña: 8 caracteres y un número" onChange={(e) => setNuevaClave(e.target.value)} /><Btn kind="pri" disabled={!passOk(nuevaClave)} onClick={ponerClave}>Guardar contraseña</Btn></div>}
           </>}
           {/* Resumen semanal por correo: ya no se envía, se quitó el interruptor. */}
+        </div>
+      )}
+
+      {esDueno && !nuevo && !duena && fila!.estado === "ACTIVE" && (
+        <div className="q-sec"><h4>Entrar como {fila!.nombre}</h4>
+          <p className="q-hint" style={{ margin: "0 0 10px" }}>Abre el panel tal como lo ve {fila!.nombre}, con sus permisos, para revisar o ayudarle. Podrás volver a tu cuenta cuando quieras.</p>
+          <Btn disabled={guardando} onClick={entrarComo}>Ver el panel como {fila!.nombre}</Btn>
         </div>
       )}
 
