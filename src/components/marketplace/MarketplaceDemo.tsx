@@ -266,8 +266,8 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   const carT = useRef<ReturnType<typeof setTimeout> | null>(null);
   const carAuto = useRef(0); // hasta cuándo el scroll del carrusel es automático (no lo hizo el usuario)
   const volverA = useRef<"inicio" | "res">("inicio");
-  // Lo que esta persona pidió y agregó en este navegador (para «Volver a pedir», «Para ti» y
-  // «Los que pidieron lo mismo»). Solo ids de platos, no sale del navegador.
+  // Lo que esta persona pidió y agregó en este navegador (para «Volver a pedir» y «Para ti»).
+  // Solo ids de platos, no sale del navegador.
   const [pedidos, setPedidos] = useState<{ l: string; t: number; it: { id: string; q: number }[] }[]>([]);
   const [gusto, setGusto] = useState<string[]>([]);
   const cartsRef = useRef<Record<string, CartItem[]>>({});
@@ -903,16 +903,12 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   };
 
   const secciones = useMemo(() => {
-    const pop = data.pop || {}, jun = data.jun || {};
+    const pop = data.pop || {};
     // Volver a pedir: lo que pidió antes, lo más reciente primero.
     const volver: MkPlato[] = [];
     { const vis = new Set<string>(); for (const p of pedidos) for (const x of p.it) { const d = porId.get(x.id); if (d && !vis.has(d.id)) { vis.add(d.id); volver.push(d); } } }
     // Lo más pedido: pedidos reales de la tienda online (máx. 2 por local para que haya variedad).
     const masPedido = variado(data.platos.filter((d) => (pop[d.id] || 0) >= 2 && cerca(d)).sort((a, b) => (pop[b.id] || 0) - (pop[a.id] || 0) || (loc(a.l).km ?? 99) - (loc(b.l).km ?? 99)), 2, 12);
-    // Los que pidieron lo mismo que tú también pidieron: platos que salen en los mismos pedidos reales.
-    const jm = new Map<string, number>();
-    for (const [id, w] of senal) (jun[id] || []).forEach((x, i) => { if (!senal.has(x)) jm.set(x, (jm.get(x) || 0) + w * (1 - i * 0.15)); });
-    const juntos = variado([...jm.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => porId.get(id)).filter((d): d is MkPlato => !!d && cerca(d)), 4, 12);
     // Para ti: platos parecidos a lo que pidió, agregó o buscó. Sin señales, lo mejor cerca.
     const ga = new Map<number, number>(), gc = new Map<string, number>();
     for (const [id, w] of senal) {
@@ -923,7 +919,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     const hw = hist.slice(0, 4);
     hw.forEach((w, i) => { const a = esAnt(w); if (a >= 0) ga.set(a, (ga.get(a) || 0) + 2.5 - i * 0.4); });
     const palabras = hw.filter((w) => esAnt(w) < 0 && w.length >= 3 && !/[\d$]/.test(w) && !/^(ofertas?|vegan[oa]s?|vegetarian[oa]s?)$/.test(w));
-    const usados = new Set([...volver.map((d) => d.id), ...juntos.map((d) => d.id)]);
+    const usados = new Set(volver.map((d) => d.id));
     const puntos = (d: MkPlato) => Math.min(pop[d.id] || 0, 10) * 0.5 + (d.hero ? 1.5 : 0) + (canOrder(d.l) ? 3 : 0) - Math.min(loc(d.l).km ?? 20, 20) * 0.15;
     const afin = (d: MkPlato) => {
       let x = (ga.get(antIdx.get(d.id) ?? -1) || 0) * 2 + (gc.get(norm(d.cat)) || 0);
@@ -942,7 +938,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     const baratos = unoPorLocal(byOrder(data.platos.filter((d) => d.p < 9000 && d.p >= 1500 && cerca(d) && !/bebida|jugo|agua|gaseosa|cerveza|vino/.test(norm(d.cat + " " + d.n)))));
     const dulces = unoPorLocal(byOrder(data.platos.filter((d) => cerca(d) && ANTOJOS[9][2].test(norm(d.n + " " + d.cat)))));
     const ofertas = unoPorLocal(byOrder(data.platos.filter((d) => d.op && loc(d.l).cli && cerca(d))));
-    return { volver: volver.slice(0, 12), masPedido, juntos, paraTi, personal, baratos, dulces, ofertas };
+    return { volver: volver.slice(0, 12), masPedido, paraTi, personal, baratos, dulces, ofertas };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, L, mode, porId, antIdx, senal, pedidos, hist]);
   const ofertas = secciones.ofertas;
@@ -1541,7 +1537,6 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
                 </div>
               </div>
             ) : null}
-            {secciones.juntos.length >= 2 ? seccion("mk-juntos", "Los que pidieron lo mismo que tú también pidieron", "Según pedidos reales en QuieroComer", secciones.juntos) : null}
             {secciones.masPedido.length >= 4 ? seccion("mk-mas", "Lo más pedido", "", secciones.masPedido, () => abrirVista("mas"), true) : null}
 
             <div className="sec"><div className="sh"><h2>Cerca de ti<small>{mode === "local" ? "Para ir ahora, ordenados por distancia" : mode === "retiro" ? "Para retirar camino a casa" : "Ordenados por distancia"}</small></h2><a onClick={() => go("", "mapa")}>Ver mapa</a></div>
