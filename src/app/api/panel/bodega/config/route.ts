@@ -34,6 +34,7 @@ function out(b: any) {
     mostrarVistaGaleria: b?.mostrarVistaGaleria ?? false,
     camposObligatorios: b?.camposObligatorios ?? false,
     nombreFormato: NOMBRE_FORMATOS.includes(b?.nombreFormato) ? b.nombreFormato : "free",
+    precioConRendimientoEnBodega: b?.precioConRendimientoEnBodega ?? false,
     retiroMotivos: Array.isArray(b?.retiroMotivos) ? b.retiroMotivos : [],
     // Locales que comparten esta bodega (las ventas de todos descuentan del mismo stock).
     locales: (b?.restaurants || []).map((r: any) => r.ecommerceStoreConfig?.branchName || r.name),
@@ -47,7 +48,7 @@ export async function GET(req: NextRequest) {
   if (!(await assertOwnership(req, restaurantId))) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
 
   const bodegaId = await ensureOwnBodega(restaurantId);
-  const bodega = await prisma.bodega.findUnique({ where: { id: bodegaId }, select: { ingresoManualEnabled: true, mostrarPreciosConIva: true, conteoCiego: true, recordatorioConteo: true, avisoMinimo: true, mostrarUnidadEnNombre: true, ingresoConIva: true, mostrarPresentacionEnNombre: true, mostrarVistaGaleria: true, retiroMotivos: true, camposObligatorios: true, nombreFormato: true, restaurants: { select: { name: true, ecommerceStoreConfig: true } } } });
+  const bodega = await prisma.bodega.findUnique({ where: { id: bodegaId }, select: { ingresoManualEnabled: true, mostrarPreciosConIva: true, conteoCiego: true, recordatorioConteo: true, avisoMinimo: true, mostrarUnidadEnNombre: true, ingresoConIva: true, mostrarPresentacionEnNombre: true, mostrarVistaGaleria: true, retiroMotivos: true, camposObligatorios: true, nombreFormato: true, precioConRendimientoEnBodega: true, restaurants: { select: { name: true, ecommerceStoreConfig: true } } } });
   // Descuento automático por venta (por bodega; apagado por defecto). Ver descuentoConfig.ts.
   const desc = await leerDescuentoAuto(bodegaId);
   return NextResponse.json({ ...out(bodega), descuentoVentaAuto: desc.activo, descuentoDisponible: desc.disponible });
@@ -71,6 +72,7 @@ export async function PUT(req: NextRequest) {
   if (typeof body?.mostrarPresentacionEnNombre === "boolean") data.mostrarPresentacionEnNombre = body.mostrarPresentacionEnNombre;
   if (typeof body?.mostrarVistaGaleria === "boolean") data.mostrarVistaGaleria = body.mostrarVistaGaleria;
   if (typeof body?.camposObligatorios === "boolean") data.camposObligatorios = body.camposObligatorios;
+  if (typeof body?.precioConRendimientoEnBodega === "boolean") data.precioConRendimientoEnBodega = body.precioConRendimientoEnBodega;
   if (body?.nombreFormato !== undefined) {
     if (!NOMBRE_FORMATOS.includes(String(body.nombreFormato))) return NextResponse.json({ error: "Formato de nombre inválido" }, { status: 400 });
     data.nombreFormato = String(body.nombreFormato);
@@ -107,7 +109,7 @@ export async function PUT(req: NextRequest) {
 
   const bodega = await prisma.bodega.update({
     where: { id: bodegaId }, data,
-    select: { ingresoManualEnabled: true, mostrarPreciosConIva: true, conteoCiego: true, recordatorioConteo: true, avisoMinimo: true, mostrarUnidadEnNombre: true, ingresoConIva: true, mostrarPresentacionEnNombre: true, mostrarVistaGaleria: true, camposObligatorios: true, nombreFormato: true, retiroMotivos: true },
+    select: { ingresoManualEnabled: true, mostrarPreciosConIva: true, conteoCiego: true, recordatorioConteo: true, avisoMinimo: true, mostrarUnidadEnNombre: true, ingresoConIva: true, mostrarPresentacionEnNombre: true, mostrarVistaGaleria: true, camposObligatorios: true, nombreFormato: true, precioConRendimientoEnBodega: true, retiroMotivos: true },
   });
   const desc = await leerDescuentoAuto(bodegaId);
   return NextResponse.json({
@@ -122,6 +124,7 @@ export async function PUT(req: NextRequest) {
     mostrarVistaGaleria: bodega.mostrarVistaGaleria,
     camposObligatorios: bodega.camposObligatorios,
     nombreFormato: bodega.nombreFormato,
+    precioConRendimientoEnBodega: bodega.precioConRendimientoEnBodega,
     retiroMotivos: bodega.retiroMotivos,
     descuentoVentaAuto: desc.activo,
   });

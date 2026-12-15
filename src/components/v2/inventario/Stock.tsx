@@ -120,11 +120,14 @@ export default function StockV2() {
   const [insumos, setInsumos] = useState<Insumo[] | null>(null);
   const [inactivos, setInactivos] = useState<Insumo[] | null>(null);
   const [familias, setFamilias] = useState<Familia[]>([]);
-  const [cfg, setCfg] = useState({ ingresoManual: true, conIva: true, unidadEnNombre: false, presentacionEnNombre: false, ingresoConIva: false, galeria: false, camposObligatorios: false, retiroMotivos: [] as string[] });
+  const [cfg, setCfg] = useState({ ingresoManual: true, conIva: true, unidadEnNombre: false, presentacionEnNombre: false, ingresoConIva: false, galeria: false, camposObligatorios: false, rendBodega: false, retiroMotivos: [] as string[] });
   const [toast, setToast] = useState<string | null>(null);
   const [alc, setAlc] = useState<Record<string, AlcanzaInfo>>({});
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(null), 2800); };
   const f = cfg.conIva ? 1 : 1 / 1.19;
+  // Precio por unidad/kg a mostrar: con rendimiento aplicado (costo real) si está activado en Configuración.
+  const precioBase = (it: { precioConIva: number | null; rendimiento: number | null }): number | null =>
+    it.precioConIva == null ? null : (cfg.rendBodega && it.rendimiento && it.rendimiento > 0 ? it.precioConIva / (it.rendimiento / 100) : it.precioConIva);
 
   const load = useCallback(() => {
     if (!restaurantId) return;
@@ -144,7 +147,7 @@ export default function StockV2() {
   useEffect(() => {
     if (!restaurantId) return;
     fetch(`/api/panel/bodega/config?restaurantId=${restaurantId}`).then((r) => r.json())
-      .then((d) => setCfg({ ingresoManual: d.ingresoManualEnabled !== false, conIva: d.mostrarPreciosConIva !== false, unidadEnNombre: d.mostrarUnidadEnNombre === true, presentacionEnNombre: d.mostrarPresentacionEnNombre === true, ingresoConIva: d.ingresoConIva === true, galeria: d.mostrarVistaGaleria === true, camposObligatorios: d.camposObligatorios === true, retiroMotivos: Array.isArray(d.retiroMotivos) ? d.retiroMotivos : [] })).catch(() => {});
+      .then((d) => setCfg({ ingresoManual: d.ingresoManualEnabled !== false, conIva: d.mostrarPreciosConIva !== false, unidadEnNombre: d.mostrarUnidadEnNombre === true, presentacionEnNombre: d.mostrarPresentacionEnNombre === true, ingresoConIva: d.ingresoConIva === true, galeria: d.mostrarVistaGaleria === true, camposObligatorios: d.camposObligatorios === true, rendBodega: d.precioConRendimientoEnBodega === true, retiroMotivos: Array.isArray(d.retiroMotivos) ? d.retiroMotivos : [] })).catch(() => {});
   }, [restaurantId]);
   const reloadAll = () => { load(); if (inactivos !== null) loadInactivos(); };
 
@@ -216,8 +219,8 @@ export default function StockV2() {
                     <small className="q-cfam">{it.familia || "Sin familia"}{ver === "inactivos" ? " · inactivo" : ""}</small>
                     <span className="q-cql"><b className={lw ? "q-dn" : ""}>Quedan {qty(it.stockActual)} {u(it.unidadBase)}</b>{alcTxt(alc[it.id]) ? <small className={alcBajo(alc[it.id]) ? "q-dn" : ""}>{alcTxt(alc[it.id])}</small> : mn != null ? <small>mín. {fm && fm.insumos > 1 ? "familia " : ""}{qty(mn)}</small> : <small>sin mínimo</small>}</span>
                     {mn != null && <span className={`q-ibar${lw ? " lo" : ""}`}><i style={{ width: `${Math.min(100, (Math.max(0, ref) / top) * 100)}%` }} /><u style={{ left: `${(mn / top) * 100}%` }} /></span>}
-                    <span className="q-cpr"><b>{fmt((it.valorStock || 0) * f)}</b><small>{it.precioConIva != null ? `${fmt(it.precioConIva * f)}/${u(it.unidadBase)}` : "sin precio"}</small></span>
-                    {(() => { const ppm = tienePres(it) ? precioPorMedida(it.precioConIva != null ? it.precioConIva * f : null, it.contenidoPorUnidad, it.unidadContenido) : null; return ppm && <small className="q-cpm">{fmt(ppm.valor)}/{ppm.label}</small>; })()}
+                    <span className="q-cpr"><b>{fmt((it.valorStock || 0) * f)}</b><small>{(() => { const pb = precioBase(it); return pb != null ? `${fmt(pb * f)}/${u(it.unidadBase)}` : "sin precio"; })()}</small></span>
+                    {(() => { const pb = precioBase(it); const ppm = tienePres(it) ? precioPorMedida(pb != null ? pb * f : null, it.contenidoPorUnidad, it.unidadContenido) : null; return ppm && <small className="q-cpm">{fmt(ppm.valor)}/{ppm.label}</small>; })()}
                   </button>
                 );
               })}</div>
@@ -235,7 +238,7 @@ export default function StockV2() {
                     <span className="q-ibl"><b className={lw ? "q-dn" : ""}>Quedan {qty(it.stockActual)} {u(it.unidadBase)}</b>{alcTxt(alc[it.id]) ? <small className={alcBajo(alc[it.id]) ? "q-dn" : ""}>{alcTxt(alc[it.id])}</small> : mn != null ? <small>mín. {fm && fm.insumos > 1 ? "familia " : ""}{qty(mn)}</small> : <small>sin mínimo</small>}</span>
                     {mn != null && <span className={`q-ibar${lw ? " lo" : ""}`}><i style={{ width: `${Math.min(100, (Math.max(0, ref) / top) * 100)}%` }} /><u style={{ left: `${(mn / top) * 100}%` }} /></span>}
                   </span>
-                  <span className="q-iq"><b>{fmt((it.valorStock || 0) * f)}</b><small>{it.precioConIva != null ? `${fmt(it.precioConIva * f)}/${u(it.unidadBase)}` : "sin precio"}</small></span>
+                  <span className="q-iq"><b>{fmt((it.valorStock || 0) * f)}</b><small>{(() => { const pb = precioBase(it); return pb != null ? `${fmt(pb * f)}/${u(it.unidadBase)}` : "sin precio"; })()}</small></span>
                 </button>
               );
             })}</Box>
