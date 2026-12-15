@@ -1132,7 +1132,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
               <div className="sec" id="mk-antojos"><div className="sh"><h2>¿Qué se te antoja?</h2><a onClick={() => go("")}>Ver todo</a></div>
                 <Carrusel cls="cats" n={antojos.length}>{antojos.map((a) => (
                   <button key={a.k} className="cat" onClick={() => go(a.k)}><img src={img(a.im, 384)} alt="" loading="lazy" /><span>{a.n}<small>{a.c} {a.c === 1 ? "plato" : "platos"}</small></span></button>
-                ))}</Carrusel>
+                )).concat(<button key="__todos" type="button" className="cat cat-fin" onClick={() => go("")} aria-label="Ver todos los platos"><i><Ic n="right" s={22} c="#A86E00" w={2.6} /></i><b>Ver todos</b><small>Sigue viendo más platos</small></button>)}</Carrusel>
               </div>
             ) : null}
 
