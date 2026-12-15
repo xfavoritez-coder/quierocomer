@@ -3,6 +3,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { CRM_ESTADOS, CRM_GRUPOS, ESTADOS_COMO_NUEVO, estadoCrm } from "@/lib/ventas/crm";
 import { sincronizarLocalesSinLead } from "@/lib/ventas/crm-sync";
+import { aplicarDireccionesPendientes } from "@/lib/ventas/direcciones-pendientes";
 import FiltrosAuto from "./FiltrosAuto";
 import { leadContact } from "@/lib/ventas/leads";
 import { getCurrentSeller } from "@/lib/ventas/session";
@@ -29,6 +30,7 @@ function finDeHoy() {
 export default async function CrmPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
   await sincronizarLocalesSinLead(); // suma al CRM los locales registrados directo en el panel
+  await aplicarDireccionesPendientes();
   const ver = one(sp.ver) || "todos";
   const q = one(sp.q).trim().slice(0, 80);
   const origen = one(sp.origen);

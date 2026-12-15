@@ -5,6 +5,7 @@ import { getCurrentSeller } from "@/lib/ventas/session";
 import { CRM_ESTADOS, ESTADOS_COMO_NUEVO, estadoCrm } from "@/lib/ventas/crm";
 import { CRM_CON_CONTACTO } from "@/lib/ventas/crm-clientes";
 import { ubicacionLead } from "@/lib/ventas/crm-ubicacion";
+import { aplicarDireccionesPendientes } from "@/lib/ventas/direcciones-pendientes";
 import FiltrosAuto from "../FiltrosAuto";
 import MapaTodos from "./MapaTodos";
 import UbicarGoogle from "./UbicarGoogle";
@@ -22,6 +23,7 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) 
 export default async function CrmMapaPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
   const seller = await getCurrentSeller();
+  await aplicarDireccionesPendientes();
   const q = one(sp.q).trim().slice(0, 80);
   const estado = one(sp.estado);
   const where: Prisma.LeadWhereInput = {

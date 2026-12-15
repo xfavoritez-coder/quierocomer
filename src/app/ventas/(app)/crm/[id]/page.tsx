@@ -8,8 +8,8 @@ import BorrarCliente, { RestaurarCliente } from "./BorrarCliente";
 import ReintentarCarta from "./ReintentarCarta";
 import { motivoCarta } from "@/lib/ventas/motivo-carta";
 import { ubicacionLead } from "@/lib/ventas/crm-ubicacion";
+import { aplicarDireccionesPendientes } from "@/lib/ventas/direcciones-pendientes";
 import DireccionCrm from "./DireccionCrm";
-import MapaCrm from "./MapaCrm";
 import { NIVEL_QC, PLAN_QC, PRODUCTOS_QC, clientesQC, etiquetaQC } from "@/lib/ventas/crm-clientes";
 
 export const dynamic = "force-dynamic";
@@ -40,25 +40,14 @@ const CARTA: Record<string, { label: string; color: string }> = {
   FAILED: { label: "No se pudo leer", color: "#DC2626" },
 };
 
-// Íconos de la ficha (trazo, 16 px).
-const IC: Record<string, React.ReactNode> = {
-  pin: <><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" /></>,
-  persona: <><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></>,
-  fono: <path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" />,
-  correo: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></>,
-  llegada: <><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" /><path d="m10 17 5-5-5-5M15 12H3" /></>,
-  fecha: <><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></>,
-  carta: <><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M14 3v6h6M8 13h8M8 17h5" /></>,
-  cuenta: <><circle cx="12" cy="12" r="9" /><path d="m8 12 3 3 5-6" /></>,
-};
-function Fila({ ic, k, children }: { ic: string; k: string; children: React.ReactNode }) {
-  return (
-    <div className="cf-row">
-      <span className="cf-ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{IC[ic]}</svg></span>
-      <div className="cf-t"><small>{k}</small><div className="v">{children}</div></div>
-    </div>
-  );
+// Fila de la ficha: etiqueta a la izquierda, dato a la derecha, separadas por una línea fina.
+function Fila({ k, children }: { k: string; children: React.ReactNode }) {
+  return <div className="cf-row"><span className="cf-k">{k}</span><span className="cf-v">{children}</span></div>;
 }
+// «raghuveer singa chawhan» → «Raghuveer Singa Chawhan» (solo si viene en minúsculas; si ya trae mayúsculas, se respeta).
+const nombrePropio = (s: string) => /(^|\s)[a-záéíóúñ]/.test(s)
+  ? s.replace(/\S+/g, (w, i: number) => i > 0 && /^(de|del|la|las|los|y|e|da|van|von)$/i.test(w) ? w.toLowerCase() : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+  : s;
 
 // «← CRM» vuelve a la lista con los filtros con que se entró, o al mapa / a los borrados.
 const volverOk = (v: string) => v.startsWith("/ventas/crm") && (!v.startsWith("/ventas/crm/") || /^\/ventas\/crm\/(mapa|borrados)(\?|$)/.test(v));
@@ -66,6 +55,7 @@ const volverOk = (v: string) => v.startsWith("/ventas/crm") && (!v.startsWith("/
 // Ficha del local en el CRM: datos, estado, seguimiento, notas y toda su actividad.
 export default async function CrmLeadPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ volver?: string | string[] }> }) {
   const { id } = await params;
+  await aplicarDireccionesPendientes();
   // «← CRM» vuelve a la lista con los mismos filtros con que se entró (dueño, dic 2026).
   const v = (await searchParams).volver;
   const seller = (await getCurrentSeller())!;
@@ -99,7 +89,7 @@ export default async function CrmLeadPage({ params, searchParams }: { params: Pr
   const ubic = ubicacionLead(lead.crmNotes, restaurant);
   const direccion = ubic.texto, dirLat = ubic.lat, dirLng = ubic.lng;
   const nombre = lead.localName || restaurant?.name || "Local sin nombre";
-  const dueno = lead.ownerName && !/ import$/i.test(lead.ownerName) ? lead.ownerName : "";
+  const dueno = lead.ownerName && !/ import$/i.test(lead.ownerName) ? nombrePropio(lead.ownerName.trim()) : "";
   const todasNotas = (lead.crmNotes ?? []) as CrmNota[];
   const llego = lead.sellerId ? `Terreno${lead.seller ? ` · ${lead.seller.name}` : ""}`
     : lead.captureSource === "marketplace" || todasNotas.some((n) => n?.kind === "marketplace") ? "Formulario del Marketplace"
@@ -109,6 +99,10 @@ export default async function CrmLeadPage({ params, searchParams }: { params: Pr
   const carta = CARTA[lead.cartaStatus] ?? { label: lead.cartaStatus.toLowerCase(), color: "#78716C" };
   const cuenta = qc ? NIVEL_QC[qc.nivel].label : lead.activatedAt ? "Cuenta activada" : lead.convertedToOwnerId ? "Cuenta creada, sin activar" : "Sin cuenta";
   const borradoEl = borrado ? ((lead.crmStatusHistory ?? []) as { status?: string; ts?: string; by?: string }[]).filter((h) => h?.status === "eliminado" && h.ts).pop() : undefined;
+  const tz = "America/Santiago";
+  // «15 dic 2026 · 14:02»
+  const fecha = (d: Date) => `${d.toLocaleDateString("es-CL", { day: "numeric", month: "short", year: "numeric", timeZone: tz }).replace(/\./g, "")} · ${d.toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: tz })}`;
+  const fallo = lead.cartaStatus === "FAILED" && !borrado && !!(lead.cartaUrl || lead.cartaFileUrl);
   const fmt = (d: Date | string) => new Date(d).toLocaleString("es-CL", { day: "2-digit", month: "short", year: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Santiago" });
   const propio = !!lead.sellerId && (seller.role === "ADMIN" || lead.sellerId === seller.id);
 
@@ -175,37 +169,37 @@ export default async function CrmLeadPage({ params, searchParams }: { params: Pr
                 : <span className="cf-av" aria-hidden="true">{nombre.trim().charAt(0).toUpperCase() || "?"}</span>}
               <div style={{ minWidth: 0 }}>
                 <b>{nombre}</b>
-                <small>{[lead.cuisine, lead.commune || lead.city].filter(Boolean).join(" · ") || "Ficha del local"}</small>
+                <small>{[lead.cuisine, lead.commune || lead.city].filter(Boolean).join(" · ") || "Datos del local"}</small>
               </div>
             </div>
 
-            <div className="cf-sec">El local</div>
-            <Fila ic="pin" k="Dirección"><DireccionCrm id={lead.id} texto={direccion} lat={dirLat} lng={dirLng} /></Fila>
-            {dirLat != null && dirLng != null ? <div style={{ marginTop: -4 }}><MapaCrm lat={dirLat} lng={dirLng} /></div> : null}
+            <DireccionCrm id={lead.id} texto={direccion} lat={dirLat} lng={dirLng} />
 
             <div className="cf-sec">Dueño</div>
-            <Fila ic="persona" k="Nombre">{dueno || <span className="cf-0">Sin nombre</span>}</Fila>
-            <Fila ic="fono" k="WhatsApp">{lead.whatsapp ? <a href={`https://wa.me/${telIntl(lead.whatsapp)}`} target="_blank" rel="noreferrer">{telLindo(lead.whatsapp)}</a> : <span className="cf-0">Sin teléfono</span>}</Fila>
-            <Fila ic="correo" k="Correo">{correo ? <a href={`mailto:${correo}`}>{correo}</a> : <span className="cf-0">Sin correo</span>}</Fila>
+            <Fila k="Nombre">{dueno || <span className="cf-0">Sin nombre</span>}</Fila>
+            <Fila k="WhatsApp">{lead.whatsapp ? <a href={`https://wa.me/${telIntl(lead.whatsapp)}`} target="_blank" rel="noreferrer">{telLindo(lead.whatsapp)}</a> : <span className="cf-0">Sin teléfono</span>}</Fila>
+            <Fila k="Correo">{correo ? <a href={`mailto:${correo}`}>{correo}</a> : <span className="cf-0">Sin correo</span>}</Fila>
 
             <div className="cf-sec">Registro</div>
-            <Fila ic="llegada" k="Llegó por">{llego}</Fila>
-            <Fila ic="fecha" k="Fecha">{fmt(lead.createdAt)}</Fila>
-            <Fila ic="carta" k="Carta">
+            <Fila k="Llegó por">{llego}</Fila>
+            <Fila k="Fecha">{fecha(lead.createdAt)}</Fila>
+            <Fila k="Carta">
               {sinCarta ? <span className="cf-0">No subió carta</span> : (
                 <span className="cf-carta">
-                  <span className="crm-pill" style={{ color: carta.color, background: `${carta.color}1A`, justifySelf: "start" }}>{carta.label}</span>
+                  <span className="crm-pill" style={{ color: carta.color, background: `${carta.color}14` }}>{carta.label}</span>
                   {lead.cartaUrl ? <a href={lead.cartaUrl} target="_blank" rel="noreferrer">{lead.cartaType === "LINK" ? "Ver link" : "Ver archivo"} ↗</a> : lead.cartaType === "PHOTO" ? <span>Fotos</span> : null}
                 </span>
               )}
-              {lead.cartaStatus === "FAILED" && !borrado && (lead.cartaUrl || lead.cartaFileUrl) && (
-                <span style={{ display: "grid", gap: 4, marginTop: 6 }}>
-                  {motivoCarta(lead.errorLog) && <small className="cf-err">Motivo: {motivoCarta(lead.errorLog)}</small>}
-                  <ReintentarCarta id={lead.id} />
-                </span>
-              )}
             </Fila>
-            <Fila ic="cuenta" k="Cuenta en QuieroComer">{cuenta}</Fila>
+            <Fila k="Cuenta">{cuenta}</Fila>
+
+            {fallo && (
+              <div className="cf-fallo">
+                <b>No pudimos leer su carta</b>
+                <p>{motivoCarta(lead.errorLog) || "El lector no logró sacar los platos de su carta."} Vuelve a intentarlo: si sale bien, el dueño recibe su carta lista por correo.</p>
+                <ReintentarCarta id={lead.id} />
+              </div>
+            )}
           </div>
           {qc && (
             <div className={`crm-card crm-qc ${NIVEL_QC[qc.nivel].cls}`}>

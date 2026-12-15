@@ -24,11 +24,17 @@ export default function ReintentarCarta({ id }: { id: string }) {
     router.refresh();
   };
 
-  if (estado === "procesando") return <small className="cf-err" style={{ color: "var(--ink-2)" }}>Leyendo la carta de nuevo… puede tardar unos minutos.</small>;
+  const leyendo = estado === "procesando";
   return (
-    <span style={{ display: "grid", gap: 4, justifyItems: "start" }}>
-      {estado === "error" && <small className="cf-err">Volvió a fallar: {error}</small>}
-      <button type="button" onClick={reintentar} style={{ background: "none", border: 0, padding: 0, font: "inherit", fontWeight: 700, color: "var(--brown)", cursor: "pointer", whiteSpace: "nowrap" }}>Reintentar ↻</button>
-    </span>
+    <>
+      {estado === "error" && <p className="cf-fallo-err">Volvió a fallar: {error}</p>}
+      <div className="cf-fallo-acc">
+        <button type="button" className="cf-reint" onClick={reintentar} disabled={leyendo}>
+          {leyendo ? <span className="cf-spin" aria-hidden="true" /> : <span aria-hidden="true">↻</span>}
+          {leyendo ? "Leyendo la carta…" : "Reintentar"}
+        </button>
+        {leyendo && <small>Puede tardar unos minutos</small>}
+      </div>
+    </>
   );
 }
