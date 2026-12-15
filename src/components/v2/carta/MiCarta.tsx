@@ -20,7 +20,9 @@ type Estado = "disponible" | "agotado" | "oculto";
 type Prod = { id: string; name: string; foto: string | null; price: number; discountPrice: number | null; categoryId: string; codigo: string | null; updatedAt: string; position: number; tags: string[]; isSpicy: boolean; isGlutenFree: boolean; dishDiet: string; nuevo: boolean; estado: Estado; canales: Record<Canal, boolean>; soloApp?: boolean; canalesSinSoloApp?: Record<Canal, boolean>; precios: { uber: number | null; pedidosya: number | null; app?: number | null } };
 type Cat = { id: string; name: string; activa: boolean };
 type Data = { colorTienda?: string; canalesActivos: Canal[]; categorias: Cat[]; productos: Prod[] };
-type Det = { id: string; name: string; description: string | null; detailedDescription?: string | null; categoryId: string; price: number; discountPrice: number | null; uberEatsPrice: number | null; appPrice?: number | null; photos: string[]; isPhotoReferential: boolean; tags: string[]; newBadge: boolean; isSpicy: boolean; isGlutenFree: boolean; isLactoseFree: boolean; dishDiet: string; ingredients: string | null; toteatProductId: string | null; modifierTemplates: { id: string; name: string; groups: { id: string }[] }[]; sugeridos: { id: string; name: string }[]; translations: { lang: string; isManual: boolean }[]; alergenos: Record<string, string[]> };
+type Det = { id: string; name: string; description: string | null; detailedDescription?: string | null; categoryId: string; price: number; discountPrice: number | null; uberEatsPrice: number | null; appPrice?: number | null; photos: string[]; isPhotoReferential: boolean; tags: string[]; newBadge: boolean; isSpicy: boolean; isGlutenFree: boolean; isLactoseFree: boolean; dishDiet: string; ingredients: string | null; toteatProductId: string | null; modifierTemplates: { id: string; name: string; groups: { id: string }[] }[]; sugeridos: { id: string; name: string }[]; translations: { lang: string; isManual: boolean }[]; alergenos: Record<string, string[]>; hermanos?: Hermano[] };
+/** El mismo producto en otra sucursal de la marca (mismo nombre). */
+type Hermano = { id: string; restaurantId: string; sucursal: string; price: number | null; name: string };
 
 const CL: Record<Canal, string> = { menu: "Menú digital", tienda: "Tienda", app: "App", whatsapp: "WhatsApp", pos: "POS", uber: "Uber", pedidosya: "PedidosYa" };
 // App = la app móvil de tu tienda (solo si el local tiene el módulo App). Regla de visibilidad en lib/carta/canales (visibleEnApp).
@@ -386,6 +388,16 @@ function Editor({ id, rid, data, onClose, onSaved, onDup, onDel }: { id: string;
   const [subiendo, setSubiendo] = useState(false);
   const [arrastrando, setArrastrando] = useState(false);
   const [error, setError] = useState("");
+  // «Aplicar también en» (dueño, dic 2026): sucursales marcadas para copiar los cambios. Si la última vez se aplicó a
+  // todas, vuelve a venir marcado (se recuerda en este navegador).
+  const [aplicar, setAplicar] = useState<Set<string>>(new Set());
+  const [copiarPrecio, setCopiarPrecio] = useState(false);
+  const hermanos = det?.hermanos || [];
+  useEffect(() => {
+    if (!hermanos.length) return;
+    let todas = false; try { todas = localStorage.getItem("qc_aplicar_suc") === "todas"; } catch {}
+    setAplicar(todas ? new Set(hermanos.map((h) => h.id)) : new Set());
+  }, [det?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (nuevo) return;
@@ -453,9 +465,33 @@ function Editor({ id, rid, data, onClose, onSaved, onDup, onDel }: { id: string;
       for (const x of antesS) if (!ahoraS.has(x)) await req("DELETE", x);
       for (const x of ahoraS) if (!antesS.has(x)) await req("POST", x);
     }
+    // Copiar a las otras sucursales marcadas: solo lo que cambió en esta edición (foto, nombre, descripción, qué incluye,
+    // ingredientes, características) y el precio si se pidió. Se usa el mismo guardado de siempre en cada una (permisos,
+    // traducción y carta al día). Nunca categoría, estado, dónde se ve, destacado, códigos ni stock.
+    let msg = nuevo ? "Producto creado" : "Cambios guardados";
+    const elegidas = hermanos.filter((h) => aplicar.has(h.id));
+    if (!nuevo && det && elegidas.length) {
+      const c: Record<string, unknown> = {};
+      if (body.name !== det.name) c.name = body.name;
+      if ((body.description || null) !== (det.description || null)) c.description = body.description;
+      if ((body.detailedDescription || null) !== (det.detailedDescription || null)) c.detailedDescription = body.detailedDescription;
+      if (JSON.stringify(body.photos) !== JSON.stringify(det.photos || [])) { c.photos = body.photos; c.isPhotoReferential = body.isPhotoReferential; }
+      if ((body.ingredients || null) !== (det.ingredients || null)) c.ingredients = body.ingredients;
+      if (body.newBadge !== det.newBadge) c.newBadge = body.newBadge;
+      for (const k of ["dishDiet", "isSpicy", "isGlutenFree", "isLactoseFree"] as const) if (body[k] !== det[k]) c[k] = body[k];
+      if (copiarPrecio) { c.price = body.price; c.discountPrice = body.discountPrice; }
+      try { localStorage.setItem("qc_aplicar_suc", elegidas.length === hermanos.length ? "todas" : ""); } catch {}
+      if (Object.keys(c).length) {
+        const rs = await Promise.all(elegidas.map((h) => fetch(`/api/admin/dishes/${h.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(c) }).then((x) => x.ok).catch(() => false)));
+        elegidas.forEach((h) => detCache.delete(h.id));
+        const mal = elegidas.filter((_, i) => !rs[i]).map((h) => h.sucursal);
+        if (mal.length) { setSaving(false); detCache.delete(dishId); onSaved(`Guardado aquí, pero no se pudo copiar a ${mal.join(" y ")}`); onClose(); return; }
+        msg = `Cambios guardados aquí y en ${elegidas.length === 1 ? elegidas[0].sucursal : `${elegidas.length} sucursales más`}`;
+      }
+    }
     setSaving(false);
     if (dishId) detCache.delete(dishId);
-    onSaved(nuevo ? "Producto creado" : "Cambios guardados");
+    onSaved(msg);
     onClose();
   };
 
@@ -499,6 +535,22 @@ function Editor({ id, rid, data, onClose, onSaved, onDup, onDel }: { id: string;
             <small className="q-hint">{soloApp ? (vis.app ? "Solo aparece y se puede pedir desde la app. No sale en el menú digital, la tienda web, WhatsApp, el POS ni Uber." : "Es «Solo en la app» pero está oculto en la app: hoy no sale en ningún lado.") : "Exclusivo de la app: no sale en ningún otro canal. Sirve para premiar a quien descarga tu app."}</small>
           </div>}
         </div>
+        {hermanos.length > 0 && <div className="q-sec q-hm">
+          <h4>También en otras sucursales</h4>
+          <p className="q-hint" style={{ margin: "0 0 10px" }}>Al guardar, copia lo que cambies en foto, nombre, descripción, «qué incluye», ingredientes y características a:</p>
+          <div className="q-hm-l">
+            {hermanos.map((h) => { const on = aplicar.has(h.id); return (
+              <button key={h.id} type="button" aria-pressed={on} className={on ? "on" : ""} onClick={() => setAplicar((a) => { const n = new Set(a); if (n.has(h.id)) n.delete(h.id); else n.add(h.id); return n; })}>
+                <i aria-hidden>{on ? <Check size={13} strokeWidth={3} /> : null}</i>{h.sucursal}
+              </button>); })}
+            {hermanos.length > 1 && <button type="button" className="q-hm-t" onClick={() => setAplicar(aplicar.size === hermanos.length ? new Set() : new Set(hermanos.map((h) => h.id)))}>{aplicar.size === hermanos.length ? "Ninguna" : "Todas"}</button>}
+          </div>
+          {aplicar.size > 0 && <div className="q-hm-p">
+            <Switch on={copiarPrecio} onChange={setCopiarPrecio} label="Copiar también el precio" />
+            <small className="q-hint">{(() => { const ps = hermanos.filter((h) => aplicar.has(h.id)); const dist = ps.filter((h) => h.price !== num(f.price)); return dist.length ? `Hoy: ${dist.map((h) => `${h.sucursal} ${h.price != null ? fmt(h.price) : "sin precio"}`).join(" · ")}` : "Hoy tienen el mismo precio."; })()}</small>
+          </div>}
+          <small className="q-hint">Estado, dónde se ve, categoría, destacado y códigos quedan como están en cada sucursal.</small>
+        </div>}
         <div className="q-sec">
           {/* Foto (dueño, dic 2026): un solo recuadro para subir (clic o arrastrar); sin el check «Foto referencial».
               isPhotoReferential se sigue guardando con el valor que ya tenía el producto. */}
@@ -676,6 +728,13 @@ function Styles() {
     .q-tgs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
     .q-tgs button{display:inline-flex;align-items:center;gap:6px;padding:7px 12px 7px 9px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--pline);font-weight:600;font-size:13px;color:var(--ink2);background:#fff;border:0;font-family:inherit;cursor:pointer}
     .q-tgs button.on{background:var(--amber-tint);box-shadow:inset 0 0 0 1.5px #FEAC01;color:#8A5A00}
+    .q-hm-l{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+    .q-hm-l button{display:inline-flex;align-items:center;gap:7px;padding:7px 13px 7px 8px;border-radius:999px;border:1px solid var(--pline);background:#fff;font:600 13px/1.2 inherit;font-family:inherit;color:#57534E;cursor:pointer;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+    .q-hm-l button i{width:18px;height:18px;border-radius:6px;border:1.5px solid #D6D3D1;display:grid;place-items:center;flex:none;background:#fff;color:#fff}
+    .q-hm-l button.on{background:#FFF4D6;border-color:#F7DD9A;color:#A86E00}
+    .q-hm-l button.on i{background:#A86E00;border-color:#A86E00}
+    .q-hm-l .q-hm-t{border:0;background:none;padding:7px 6px;color:#A86E00;font-weight:700}
+    .q-hm-p{display:grid;gap:4px;margin:0 0 8px}
     .q-tgs button i{font-style:normal;font-size:15px;line-height:1;filter:grayscale(1);opacity:.55;transition:filter .15s,opacity .15s}
     .q-tgs button.on i,.q-tgs button:hover i{filter:none;opacity:1}
     .q-alg{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--ink2)}
