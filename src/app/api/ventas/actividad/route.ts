@@ -84,7 +84,8 @@ export async function GET(req: NextRequest) {
       const h = String(d.h || "");
       const dest = k === "llamada" ? h.replace(/^tel:/, "") : k === "whatsapp" ? (h.match(/(?:wa\.me\/|phone=)(\+?\d+)/)?.[1] || "") : k === "correo" ? h.replace(/^mailto:/, "").split("?")[0] : h.replace(/^https?:\/\//, "").slice(0, 80);
       push({ at, sellerId: sid, tipo: k, texto: `${txt}${dest ? ` · ${dest}` : ""}`, leadId: lid, lead, extra: d.l ? `«${d.l}»` : undefined });
-    } else if (a.action === "ventas_fin") push({ at, sellerId: sid, tipo: "fin", texto: "Cerró o dejó Ventas en segundo plano" });
+    }
+    // «Cerró o dejó Ventas en segundo plano» ya no se muestra (dueño, dic 2026: «no me interesa»). Se sigue guardando.
   }
 
   const CAP: Record<string, string> = { inicio: "Inicio", carta: "Carta", loyalty: "Fidelización", ecommerce: "Tienda online", pos: "POS", planes: "Planes" };

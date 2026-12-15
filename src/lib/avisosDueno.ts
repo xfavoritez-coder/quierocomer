@@ -20,13 +20,15 @@ const NOMBRE_MODULO: Record<string, string> = {
   "recuperacion-de-clientes": "Campañas y recuperación", "carta-inteligente": "Carta inteligente",
 };
 
-type Aviso = {
+export type Aviso = {
   id: string; tipo: "prueba" | "registro" | "pago" | "solicitud"; at: Date;
   titulo: string; local: string; filas: [string, string][]; monto?: number; href: string;
   /** Comuna del local (dueño, dic 2026: «que diga la comuna»), bajo el nombre. */
   lugar?: string;
   /** Servicios contratados, en lista ordenada (planes primero, luego los extras). */
   servicios?: { nombre: string; plan: boolean }[];
+  /** Texto del botón (por defecto «Ver en el superadmin»). */
+  boton?: string;
 };
 
 const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] as string));
@@ -76,7 +78,7 @@ export function correoAviso(a: Aviso): string {
       <tr><td style="padding:9px 0;border-top:1px solid #F0EEE9;font-size:13px;color:#A8A29E">Cuándo</td>
       <td style="padding:9px 0;border-top:1px solid #F0EEE9;font-size:14px;color:#57534E">${esc(hora(a.at))}</td></tr>
     </table>
-    <a href="${a.href}" style="display:inline-block;margin-top:22px;padding:11px 18px;border-radius:10px;background:#FEAC01;color:#fff;font-size:14px;font-weight:700;text-decoration:none">Ver en el superadmin</a>
+    <a href="${a.href}" style="display:inline-block;margin-top:22px;padding:11px 18px;border-radius:10px;background:#FEAC01;color:#fff;font-size:14px;font-weight:700;text-decoration:none">${esc(a.boton || "Ver en el superadmin")}</a>
   </td></tr>
   <tr><td style="padding:14px 4px 0;font-size:11px;color:#A8A29E">Aviso automático de QuieroComer.</td></tr>
 </table></td></tr></table></body></html>`;

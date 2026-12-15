@@ -1,8 +1,29 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { rateLimit, getClientIp } from "@/lib/rateLimit";
 import { addLeadEvent } from "@/lib/ventas/leads";
 import { normalizePhone } from "@/lib/normalizePhone";
+import { sendAdminEmail } from "@/lib/email/sendAdminEmail";
+import { correoAviso } from "@/lib/avisosDueno";
+
+// Aviso por correo de cada local nuevo del Marketplace (dueño, dic 2026), con sus datos. Se manda después de
+// responder al formulario (after), así no lo hace más lento; si falla, el registro igual queda en el CRM.
+const AVISO_MK = ["xfavoritez@gmail.com", "ventas@quierocomer.com"];
+function avisarMarketplace(leadId: string, d: { local: string; nombre: string; whatsapp: string; email: string; comuna: string; direccion: string; extra: string; carta: boolean }) {
+  after(async () => {
+    const html = correoAviso({
+      id: leadId, tipo: "registro", at: new Date(), local: d.local, lugar: d.comuna || undefined,
+      titulo: "Se registró en el Marketplace (quierocomer.com/marketplace) y quiere publicar su local.",
+      filas: [["Dueño", d.nombre], ["WhatsApp", `+56 ${d.whatsapp}`], ["Correo", d.email], ["Dirección", d.direccion], ["Comuna", d.comuna],
+        ["Subió su carta", d.carta ? "Sí" : "No"], ["Comentario", d.extra]],
+      href: `https://quierocomer.com/ventas/crm/${leadId}`, boton: "Ver en el CRM",
+    });
+    for (const to of AVISO_MK) {
+      await sendAdminEmail({ to, subject: `🏪 Nuevo local en el Marketplace: ${d.local}${d.comuna ? ` (${d.comuna})` : ""}`, html, purpose: "aviso_marketplace" })
+        .catch((e) => console.error("[marketplace-lead aviso]", to, e));
+    }
+  });
+}
 
 // Formulario de /marketplace (dic 2026): el local queda en el CRM como «nuevo» para que ventas lo contacte.
 // - Sin carta: se crea un Lead propio (captureSource «marketplace», cartaStatus READY sin local: ningún proceso
@@ -50,6 +71,7 @@ export async function POST(req: NextRequest) {
       if (l && l.email.toLowerCase() === email && Date.now() - l.createdAt.getTime() < 3 * 3600e3) {
         await prisma.lead.update({ where: { id: l.id }, data: { crmNotes: { push: [nota, ...notaDir] }, ...(comuna && !l.commune ? { commune: comuna } : {}) } });
         await addLeadEvent(l.id, "marketplace_form", "owner", null, { payload: { carta: true } });
+        avisarMarketplace(l.id, { local, nombre, whatsapp, email, comuna, direccion, extra, carta: true });
         return NextResponse.json({ ok: true });
       }
     }
@@ -74,6 +96,7 @@ export async function POST(req: NextRequest) {
       select: { id: true },
     });
     await addLeadEvent(lead.id, "marketplace_form", "owner", null, { payload: { carta: false } });
+    avisarMarketplace(lead.id, { local, nombre, whatsapp, email, comuna, direccion, extra, carta: false });
     return NextResponse.json({ ok: true });
   } catch (e) {
     console.error("[marketplace-lead]", e);
