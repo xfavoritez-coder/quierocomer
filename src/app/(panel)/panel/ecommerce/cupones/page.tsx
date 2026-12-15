@@ -150,7 +150,7 @@ export default function CouponsPage() {
                     <div style={{ marginTop: 4 }}>
                       <Check label="🎉 Solo en la primera compra" on={c.firstOrderOnly} onClick={() => upd(c.id, { firstOrderOnly: !c.firstOrderOnly })} />
                       <p style={{ fontFamily: FB, fontSize: "0.72rem", color: "var(--adm-text3)", margin: "4px 0 0" }}>
-                        {c.firstOrderOnly ? "Solo lo pueden usar clientes nuevos: se rechaza si el teléfono ya tiene un pedido online en esta sucursal." : "Lo puede usar cualquier cliente, nuevo o recurrente."}
+                        {c.firstOrderOnly ? "Solo lo pueden usar clientes nuevos: se rechaza si el teléfono o el correo ya tienen un pedido online en esta sucursal." : "Lo puede usar cualquier cliente, nuevo o recurrente."}
                       </p>
                     </div>
 

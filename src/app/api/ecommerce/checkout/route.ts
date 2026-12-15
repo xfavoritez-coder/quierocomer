@@ -292,7 +292,7 @@ export async function POST(req: NextRequest) {
           let okUses = true;
           if (found.maxUses) okUses = (await prisma.ecommerceCouponUse.count({ where: { restaurantId: restaurant.id, couponCode: found.code } })) < found.maxUses;
           if (okUses && found.maxUsesPerUser) okUses = (await prisma.ecommerceCouponUse.count({ where: { restaurantId: restaurant.id, couponCode: found.code, customerPhone: String(customerPhone).trim() } })) < found.maxUsesPerUser;
-          if (okUses && found.firstOrderOnly && (await customerHasPriorOrders(restaurant.id, customerPhone))) {
+          if (okUses && found.firstOrderOnly && (await customerHasPriorOrders(restaurant.id, customerPhone, customerEmail))) {
             couponError = "Este cupón solo aplica en tu primera compra 🎉";
           } else if (!okUses) {
             couponError = "Este cupón ya alcanzó su límite de usos";
