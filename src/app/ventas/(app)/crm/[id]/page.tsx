@@ -4,6 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentSeller } from "@/lib/ventas/session";
 import { estadoCrm, estadoVisible, type CrmNota } from "@/lib/ventas/crm";
 import CrmAcciones from "./CrmAcciones";
+import BorrarCliente, { RestaurarCliente } from "./BorrarCliente";
+import { ubicacionLead } from "@/lib/ventas/crm-ubicacion";
 import DireccionCrm from "./DireccionCrm";
 import MapaCrm from "./MapaCrm";
 import { NIVEL_QC, PLAN_QC, PRODUCTOS_QC, clientesQC, etiquetaQC } from "@/lib/ventas/crm-clientes";
@@ -25,13 +27,45 @@ const EVENTOS: Record<string, string> = {
 };
 
 const telIntl = (t: string) => { const d = t.replace(/\D/g, ""); return d.length === 9 && d.startsWith("9") ? "56" + d : d; };
+// +56 9 6176 2204
+const telLindo = (t: string) => { const d = telIntl(t); return d.length === 11 && d.startsWith("569") ? `+56 9 ${d.slice(3, 7)} ${d.slice(7)}` : t; };
+
+const CARTA: Record<string, { label: string; color: string }> = {
+  PENDING: { label: "Pendiente", color: "#78716C" },
+  PROCESSING: { label: "Procesando", color: "#2563EB" },
+  READY: { label: "Lista", color: "#15803D" },
+  DELIVERED: { label: "Entregada", color: "#15803D" },
+  FAILED: { label: "No se pudo leer", color: "#DC2626" },
+};
+
+// Íconos de la ficha (trazo, 16 px).
+const IC: Record<string, React.ReactNode> = {
+  pin: <><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" /></>,
+  persona: <><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></>,
+  fono: <path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" />,
+  correo: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></>,
+  llegada: <><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" /><path d="m10 17 5-5-5-5M15 12H3" /></>,
+  fecha: <><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></>,
+  carta: <><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M14 3v6h6M8 13h8M8 17h5" /></>,
+  cuenta: <><circle cx="12" cy="12" r="9" /><path d="m8 12 3 3 5-6" /></>,
+};
+function Fila({ ic, k, children }: { ic: string; k: string; children: React.ReactNode }) {
+  return (
+    <div className="cf-row">
+      <span className="cf-ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{IC[ic]}</svg></span>
+      <div className="cf-t"><small>{k}</small><div className="v">{children}</div></div>
+    </div>
+  );
+}
+
+// «← CRM» vuelve a la lista con los filtros con que se entró, o al mapa / a los borrados.
+const volverOk = (v: string) => v.startsWith("/ventas/crm") && (!v.startsWith("/ventas/crm/") || /^\/ventas\/crm\/(mapa|borrados)(\?|$)/.test(v));
 
 // Ficha del local en el CRM: datos, estado, seguimiento, notas y toda su actividad.
 export default async function CrmLeadPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ volver?: string | string[] }> }) {
   const { id } = await params;
   // «← CRM» vuelve a la lista con los mismos filtros con que se entró (dueño, dic 2026).
   const v = (await searchParams).volver;
-  const volver = typeof v === "string" && v.startsWith("/ventas/crm") && !v.startsWith("/ventas/crm/") ? v : "/ventas/crm";
   const seller = (await getCurrentSeller())!;
   const lead = await prisma.lead.findUnique({
     where: { id },
@@ -43,22 +77,36 @@ export default async function CrmLeadPage({ params, searchParams }: { params: Pr
       leadEvents: { orderBy: { createdAt: "desc" }, take: 60, select: { id: true, type: true, chapter: true, actor: true, payload: true, createdAt: true } },
     },
   });
-  if (!lead || lead.captureSource === "example" || lead.crmStatus === "eliminado") notFound();
+  // Los borrados («Borrar cliente») solo los ven los administradores, desde «Borrados», para poder restaurarlos.
+  const borrado = lead?.crmStatus === "eliminado";
+  if (!lead || lead.captureSource === "example" || (borrado && seller.role !== "ADMIN")) notFound();
+  const volver = borrado ? "/ventas/crm/borrados" : typeof v === "string" && volverOk(v) ? v : "/ventas/crm";
 
-  const restaurant = lead.generatedSlug ? await prisma.restaurant.findUnique({ where: { slug: lead.generatedSlug }, select: { slug: true, name: true, isActive: true, isDemo: true } }) : null;
+  const restaurant = lead.generatedSlug ? await prisma.restaurant.findUnique({ where: { slug: lead.generatedSlug }, select: { slug: true, name: true, isActive: true, isDemo: true, logoUrl: true, address: true, lat: true, lng: true } }) : null;
   const qc = (await clientesQC([lead])).get(lead.id) || null;
   // Ya paga un plan: queda con el estado «Cliente QuieroComer» (igual que en la lista del CRM).
-  if (qc?.nivel === "cliente" && lead.crmStatus !== "cliente_qc") {
+  if (qc?.nivel === "cliente" && lead.crmStatus !== "cliente_qc" && !borrado) {
     await prisma.lead.update({ where: { id: lead.id }, data: { crmStatus: "cliente_qc" } }).catch(() => null);
     lead.crmStatus = "cliente_qc";
   }
   const st = estadoCrm(lead.crmStatus);
   const notas = ((lead.crmNotes ?? []) as CrmNota[]).filter((n) => n && n.text).sort((a, b) => (b.ts || "").localeCompare(a.ts || ""));
   const correo = lead.email || notas.find((n) => n.kind === "email")?.value || "";
-  // Dirección: la nota «address» más reciente (terreno, formulario del Marketplace o editada aquí), con su ubicación.
-  const dirNota = notas.find((n) => n.kind === "address" && n.value) as (CrmNota & { lat?: unknown; lng?: unknown }) | undefined;
-  const direccion = (dirNota?.value || "").replace(/,\s*Chile$/i, "");
-  const dirLat = typeof dirNota?.lat === "number" ? dirNota.lat : null, dirLng = typeof dirNota?.lng === "number" ? dirNota.lng : null;
+  // Dirección: la nota «address» más reciente (terreno, formulario del Marketplace, editada aquí o buscada en Google),
+  // con su ubicación; si no tiene, la del local de QuieroComer al que está ligado.
+  const ubic = ubicacionLead(lead.crmNotes, restaurant);
+  const direccion = ubic.texto, dirLat = ubic.lat, dirLng = ubic.lng;
+  const nombre = lead.localName || restaurant?.name || "Local sin nombre";
+  const dueno = lead.ownerName && !/ import$/i.test(lead.ownerName) ? lead.ownerName : "";
+  const todasNotas = (lead.crmNotes ?? []) as CrmNota[];
+  const llego = lead.sellerId ? `Terreno${lead.seller ? ` · ${lead.seller.name}` : ""}`
+    : lead.captureSource === "marketplace" || todasNotas.some((n) => n?.kind === "marketplace") ? "Formulario del Marketplace"
+    : lead.captureSource === "panel" ? "Se registró en el panel"
+    : "Subió su carta en la web";
+  const sinCarta = !lead.cartaUrl && lead.cartaType !== "PHOTO" && (lead.captureSource === "marketplace" || lead.captureSource === "panel" || !!lead.sellerId);
+  const carta = CARTA[lead.cartaStatus] ?? { label: lead.cartaStatus.toLowerCase(), color: "#78716C" };
+  const cuenta = qc ? NIVEL_QC[qc.nivel].label : lead.activatedAt ? "Cuenta activada" : lead.convertedToOwnerId ? "Cuenta creada, sin activar" : "Sin cuenta";
+  const borradoEl = borrado ? ((lead.crmStatusHistory ?? []) as { status?: string; ts?: string; by?: string }[]).filter((h) => h?.status === "eliminado" && h.ts).pop() : undefined;
   const fmt = (d: Date | string) => new Date(d).toLocaleString("es-CL", { day: "2-digit", month: "short", year: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Santiago" });
   const propio = !!lead.sellerId && (seller.role === "ADMIN" || lead.sellerId === seller.id);
 
@@ -80,13 +128,14 @@ export default async function CrmLeadPage({ params, searchParams }: { params: Pr
 
   return (
     <div className="vx" style={{ display: "grid", gap: 16 }}>
-      <Link href={volver} style={{ color: "var(--ink-2)", fontSize: 14, textDecoration: "none" }}>← CRM</Link>
+      <Link href={volver} style={{ color: "var(--ink-2)", fontSize: 14, textDecoration: "none" }}>{borrado ? "← Borrados" : "← CRM"}</Link>
+      {borrado && <RestaurarCliente id={lead.id} cuando={borradoEl?.ts ? `Lo borró ${borradoEl.by || "alguien"} el ${new Date(borradoEl.ts).toLocaleDateString("es-CL", { day: "numeric", month: "long", year: "numeric", timeZone: "America/Santiago" })}. ` : ""} />}
 
       <div className="crm-card" style={{ display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap" }}>
         <div style={{ flex: "1 1 240px", minWidth: 0 }}>
-          <h1 style={{ fontSize: 26 }}>{lead.localName || restaurant?.name || "Local sin nombre"}{qc && qc.nivel === "prueba" && <span className={`crm-badge ${NIVEL_QC[qc.nivel].cls}`} style={{ fontSize: 12, verticalAlign: 5 }}>{etiquetaQC(qc)}</span>}</h1>
+          <h1 style={{ fontSize: 26 }}>{nombre}{qc && qc.nivel === "prueba" && <span className={`crm-badge ${NIVEL_QC[qc.nivel].cls}`} style={{ fontSize: 12, verticalAlign: 5 }}>{etiquetaQC(qc)}</span>}</h1>
           <div style={{ color: "var(--ink-2)", fontSize: 14, marginTop: 4 }}>
-            {[lead.ownerName && `Contacto: ${lead.ownerName}`, lead.cuisine, lead.commune || lead.city, lead.sellerId ? `Terreno${lead.seller ? ` · ${lead.seller.name}` : ""}` : lead.captureSource === "panel" ? "Registro en el panel" : "Registro web"].filter(Boolean).join(" · ")}
+            {[dueno && `Contacto: ${dueno}`, lead.cuisine, lead.commune || lead.city, llego].filter(Boolean).join(" · ")}
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
             {lead.whatsapp && <a className="ventas-btn ghost" style={{ padding: "8px 12px", fontSize: 14 }} href={`https://wa.me/${telIntl(lead.whatsapp)}`} target="_blank" rel="noreferrer">WhatsApp</a>}
@@ -100,9 +149,8 @@ export default async function CrmLeadPage({ params, searchParams }: { params: Pr
       </div>
 
       <div className="crm-grid">
-        <div style={{ display: "grid", gap: 16, minWidth: 0 }}>
-          <CrmAcciones id={lead.id} nombre={lead.localName} estado={estadoVisible(lead.crmStatus)} seguimiento={lead.crmFollowUpAt?.toISOString() ?? null}
-            puedeBorrar={!qc && lead.crmStatus !== "cliente_qc" && (seller.role === "ADMIN" || (!!lead.sellerId && lead.sellerId === seller.id))} />
+        <div className="crm-col" style={{ display: "grid", gap: 16, minWidth: 0 }}>
+          {!borrado && <CrmAcciones id={lead.id} estado={estadoVisible(lead.crmStatus)} seguimiento={lead.crmFollowUpAt?.toISOString() ?? null} />}
 
           <div className="crm-card">
             <h2>Notas y mensajes</h2>
@@ -116,7 +164,41 @@ export default async function CrmLeadPage({ params, searchParams }: { params: Pr
           </div>
         </div>
 
-        <div style={{ display: "grid", gap: 16, minWidth: 0 }}>
+        <div className="crm-col" style={{ display: "grid", gap: 16, minWidth: 0 }}>
+          <div className="crm-card crm-ficha">
+            <div className="cf-hd">
+              {restaurant?.logoUrl
+                // eslint-disable-next-line @next/next/no-img-element
+                ? <img className="cf-av" src={restaurant.logoUrl} alt="" />
+                : <span className="cf-av" aria-hidden="true">{nombre.trim().charAt(0).toUpperCase() || "?"}</span>}
+              <div style={{ minWidth: 0 }}>
+                <b>{nombre}</b>
+                <small>{[lead.cuisine, lead.commune || lead.city].filter(Boolean).join(" · ") || "Ficha del local"}</small>
+              </div>
+            </div>
+
+            <div className="cf-sec">El local</div>
+            <Fila ic="pin" k="Dirección"><DireccionCrm id={lead.id} texto={direccion} lat={dirLat} lng={dirLng} /></Fila>
+            {dirLat != null && dirLng != null ? <div style={{ marginTop: -4 }}><MapaCrm lat={dirLat} lng={dirLng} /></div> : null}
+
+            <div className="cf-sec">Dueño</div>
+            <Fila ic="persona" k="Nombre">{dueno || <span className="cf-0">Sin nombre</span>}</Fila>
+            <Fila ic="fono" k="WhatsApp">{lead.whatsapp ? <a href={`https://wa.me/${telIntl(lead.whatsapp)}`} target="_blank" rel="noreferrer">{telLindo(lead.whatsapp)}</a> : <span className="cf-0">Sin teléfono</span>}</Fila>
+            <Fila ic="correo" k="Correo">{correo ? <a href={`mailto:${correo}`}>{correo}</a> : <span className="cf-0">Sin correo</span>}</Fila>
+
+            <div className="cf-sec">Registro</div>
+            <Fila ic="llegada" k="Llegó por">{llego}</Fila>
+            <Fila ic="fecha" k="Fecha">{fmt(lead.createdAt)}</Fila>
+            <Fila ic="carta" k="Carta">
+              {sinCarta ? <span className="cf-0">No subió carta</span> : (
+                <span className="cf-carta">
+                  <span className="crm-pill" style={{ color: carta.color, background: `${carta.color}1A`, justifySelf: "start" }}>{carta.label}</span>
+                  {lead.cartaUrl ? <a href={lead.cartaUrl} target="_blank" rel="noreferrer">{lead.cartaType === "LINK" ? "Ver link" : "Ver archivo"} ↗</a> : lead.cartaType === "PHOTO" ? <span>Fotos</span> : null}
+                </span>
+              )}
+            </Fila>
+            <Fila ic="cuenta" k="Cuenta en QuieroComer">{cuenta}</Fila>
+          </div>
           {qc && (
             <div className={`crm-card crm-qc ${NIVEL_QC[qc.nivel].cls}`}>
               <h2>{qc.nivel === "cliente" ? "Ya es cliente de QuieroComer" : qc.nivel === "prueba" ? "Está probando QuieroComer" : "Tiene cuenta en QuieroComer"}</h2>
@@ -145,19 +227,6 @@ export default async function CrmLeadPage({ params, searchParams }: { params: Pr
             </div>
           )}
           <div className="crm-card">
-            <h2>Datos</h2>
-            <dl className="crm-kv" style={{ margin: 0 }}>
-              <dt>Teléfono</dt><dd>{lead.whatsapp || "—"}</dd>
-              <dt>Correo</dt><dd>{correo || "—"}</dd>
-              <dt>Dirección</dt><dd><DireccionCrm id={lead.id} texto={direccion} lat={dirLat} lng={dirLng} /></dd>
-              <dt>Ciudad</dt><dd>{lead.commune || lead.city || "—"}</dd>
-              <dt>Registro</dt><dd>{fmt(lead.createdAt)}</dd>
-              <dt>Carta</dt><dd>{lead.cartaUrl ? <a href={lead.cartaUrl} target="_blank" rel="noreferrer">{lead.cartaType === "LINK" ? "Link" : "Archivo"} ↗</a> : lead.cartaType === "PHOTO" ? "Fotos" : "—"} · {lead.cartaStatus.toLowerCase()}</dd>
-              <dt>Cuenta</dt><dd>{qc ? NIVEL_QC[qc.nivel].label : lead.activatedAt ? "Activada" : lead.convertedToOwnerId ? "Creada" : "Sin cuenta"}</dd>
-            </dl>
-            {dirLat != null && dirLng != null ? <MapaCrm lat={dirLat} lng={dirLng} /> : null}
-          </div>
-          <div className="crm-card">
             <h2>Actividad</h2>
             <ul className="crm-tl">
               {hitos.map((h, i) => (
@@ -167,6 +236,8 @@ export default async function CrmLeadPage({ params, searchParams }: { params: Pr
           </div>
         </div>
       </div>
+
+      {!borrado && !qc && lead.crmStatus !== "cliente_qc" && (seller.role === "ADMIN" || (!!lead.sellerId && lead.sellerId === seller.id)) && <BorrarCliente id={lead.id} nombre={nombre} />}
     </div>
   );
 }

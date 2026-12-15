@@ -5,6 +5,7 @@ import { CRM_ESTADOS, CRM_GRUPOS, ESTADOS_COMO_NUEVO, estadoCrm } from "@/lib/ve
 import { sincronizarLocalesSinLead } from "@/lib/ventas/crm-sync";
 import FiltrosAuto from "./FiltrosAuto";
 import { leadContact } from "@/lib/ventas/leads";
+import { getCurrentSeller } from "@/lib/ventas/session";
 import { CRM_CON_CONTACTO, NIVEL_QC, PRODUCTOS_QC, clientesQC, etiquetaQC, nivelesQC, type ProductoQC } from "@/lib/ventas/crm-clientes";
 
 export const dynamic = "force-dynamic";
@@ -70,7 +71,9 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
     ],
   };
 
-  const [porEstado, nSeguir, total, leads] = await Promise.all([
+  const seller = await getCurrentSeller();
+  const esAdmin = seller?.role === "ADMIN";
+  const [porEstado, nSeguir, total, leads, nBorrados] = await Promise.all([
     prisma.lead.groupBy({ by: ["crmStatus"], where: base, _count: { _all: true } }),
     prisma.lead.count({ where: { AND: [base, seguir] } }),
     prisma.lead.count({ where }),
@@ -81,6 +84,8 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
       take: POR_PAGINA,
       select: { id: true, localName: true, ownerName: true, whatsapp: true, email: true, generatedSlug: true, city: true, commune: true, crmStatus: true, crmFollowUpAt: true, createdAt: true, updatedAt: true, convertedToOwnerId: true, activatedAt: true, sellerId: true, captureSource: true, crmNotes: true, seller: { select: { name: true } } },
     }),
+    // «Borrados»: solo los administradores ven el enlace (escondido al final de la lista).
+    esAdmin ? prisma.lead.count({ where: { crmStatus: "eliminado", OR: [{ captureSource: null }, { captureSource: { not: "example" } }] } }) : Promise.resolve(0),
   ]);
 
   const qc = await clientesQC(leads);
@@ -109,6 +114,12 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
         <div>
           <h1>CRM</h1>
           <p>Locales que dejaron su correo o teléfono (web y panel) y los de terreno. <span className="ventas-mono">{cuenta(null)}</span> en total.</p>
+        </div>
+        <div className="crm-hd-b">
+          <Link href={`/ventas/crm/mapa${(() => { const u = new URLSearchParams(); if (q) u.set("q", q); if (estado) u.set("estado", estado); const t = u.toString(); return t ? `?${t}` : ""; })()}`} className="ventas-btn ghost">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z" /><path d="M9 4v14M15 6v14" /></svg>
+            Ver en el mapa
+          </Link>
         </div>
       </div>
 
@@ -179,6 +190,7 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
           {pagina < paginas ? <Link href={href({ p: pagina + 1 })} className="ventas-btn ghost">Siguientes →</Link> : <span />}
         </div>
       )}
+      {esAdmin && nBorrados > 0 && <Link href="/ventas/crm/borrados" className="crm-borrados-lnk">Borrados ({nBorrados})</Link>}
     </div>
   );
 }

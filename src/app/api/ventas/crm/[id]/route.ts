@@ -8,7 +8,7 @@ import { CRM_IDS } from "@/lib/ventas/crm";
 export const runtime = "nodejs";
 
 /** PATCH /api/ventas/crm/[id] — CRM de /ventas: cambia estado, agenda seguimiento o agrega una nota.
- *  Body: { crmStatus?: string, crmFollowUpAt?: string | null, note?: string, address?: { texto, lat?, lng?, placeId?, comuna? } }
+ *  Body: { crmStatus?: string, crmFollowUpAt?: string | null, note?: string, address?: { texto, lat?, lng?, placeId?, comuna? }, restaurar?: true }
  *  Usa los mismos campos que /leads (crmStatus, crmStatusHistory, crmNotes, crmFollowUpAt) y deja registro en LeadEvent. */
 /** DELETE /api/ventas/crm/[id] — «Borrar cliente» desde la ficha (dueño, dic 2026). No se borra el registro (tiene
  *  actividad, mensajes y el sincronizador volvería a crearlo): queda con estado «eliminado», sin seguimiento, y deja de
@@ -33,11 +33,21 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const seller = await getSellerFromRequest(req);
   if (!seller) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   const { id } = await params;
-  const lead = await prisma.lead.findUnique({ where: { id }, select: { id: true, crmStatus: true, captureSource: true, commune: true } });
+  const lead = await prisma.lead.findUnique({ where: { id }, select: { id: true, crmStatus: true, captureSource: true, commune: true, crmStatusHistory: true } });
   if (!lead || lead.captureSource === "example") return NextResponse.json({ error: "No encontrado" }, { status: 404 });
 
   const b = await req.json().catch(() => ({}));
   const ts = new Date().toISOString();
+
+  // «Restaurar al CRM» (solo ADMIN, desde «Borrados»): vuelve al último estado que tenía antes de borrarse.
+  if (b.restaurar === true) {
+    if (seller.role !== "ADMIN") return NextResponse.json({ error: "Solo un administrador puede restaurar" }, { status: 403 });
+    if (lead.crmStatus !== "eliminado") return NextResponse.json({ ok: true, crmStatus: lead.crmStatus });
+    const antes = ((lead.crmStatusHistory ?? []) as { status?: string }[]).map((h) => h?.status).filter((s): s is string => !!s && CRM_IDS.has(s)).pop() || "nuevo";
+    await prisma.lead.update({ where: { id }, data: { crmStatus: antes, crmStatusHistory: { push: { status: antes, ts, by: seller.name, restaurado: true } } } });
+    await addLeadEvent(id, "status_changed", "seller", seller.id, { payload: { from: "eliminado", to: antes, via: "crm-restaurar" } }).catch(() => {});
+    return NextResponse.json({ ok: true, crmStatus: antes });
+  }
   const data: { crmStatus?: string; crmStatusHistory?: { push: object }; crmFollowUpAt?: Date | null; crmNotes?: { push: object[] }; commune?: string } = {};
 
   if (b.crmStatus !== undefined) {
