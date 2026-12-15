@@ -232,7 +232,7 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
       g("clientes", "Clientes", Users, ver.clientes ? [{ label: "Todos los clientes", href: `${base}/clientes` }] : []),
       // Campañas y recuperación (dueño, dic 2026): un módulo propio, al nivel de Clientes y Loyalty. Junta Recuperación
       // (antes en Tienda online), Campañas (antes en Clientes) y las Automáticas. Sin el módulo, lleva a su vitrina.
-      ver.clientes ? g("campanas", "Campañas y recuperación", Megaphone, [
+      ver.clientes ? g("campanas", "Campañas", Megaphone, [
         { label: "Resumen", href: `${base}/campanas` },
         { label: "Recuperación", href: `${base}/campanas/recuperacion` },
         { label: "Campañas", href: `${base}/campanas/lista` },
