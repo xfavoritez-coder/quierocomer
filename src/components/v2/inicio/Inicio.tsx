@@ -67,7 +67,7 @@ const ymd = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: 
 const minCl = () => { const p = new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(new Date()); return (parseInt(p.find((x) => x.type === "hour")?.value || "0", 10) % 24) * 60 + parseInt(p.find((x) => x.type === "minute")?.value || "0", 10); };
 const hourCl = () => { const h = parseInt(new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour: "2-digit", hour12: false }).format(new Date()), 10); return h === 24 ? 0 : h; };
 // «App» = pedidos desde la app propia del local (ej. Hand Roll), aparte de la tienda web.
-const CANAL: Record<string, string> = { Mesa: "Mesas", "Venta rapida": "Venta rápida", "Venta rápida": "Venta rápida", Web: "Tienda online", "Tienda online": "Tienda online", App: "App", "Apps de delivery": "Apps de delivery", Retiro: "Retiro", Delivery: "Delivery" };
+const CANAL: Record<string, string> = { Mesa: "Mesas", "Venta rapida": "Venta rápida", "Venta rápida": "Venta rápida", Web: "Tienda online", "Tienda online": "Tienda online", App: "App", "Apps de delivery": "Apps de delivery", Retiro: "Retiro", Delivery: "Delivery manual" }; // «Delivery» = el tomado en el POS (teléfono, WhatsApp o en el local), no la tienda online (dueño, dic 2026)
 const diaDe = (ymdStr: string) => new Date(ymdStr + "T12:00:00Z").toLocaleDateString("es-CL", { timeZone: "UTC", weekday: "long" });
 const masD = (ymdStr: string, n: number) => { const d = new Date(ymdStr + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 type Periodo = "hoy" | "ayer" | "semana" | "mes";
@@ -371,7 +371,7 @@ function NumVivo({ v }: { v: string }) {
     const de = prev.current; prev.current = n;
     const quieto = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     if (de == null || de === n || quieto) { setVis(n); return; }
-    let raf = 0; const t0 = performance.now(), dur = Math.min(1400, 700 + Math.abs(n - de) / 50);
+    let raf = 0; const t0 = performance.now(), dur = Math.min(650, 380 + Math.abs(n - de) / 500); // rápido (dueño, dic 2026)
     const paso = (t: number) => {
       const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
       setVis(Math.round(de + (n - de) * e));
@@ -1073,7 +1073,8 @@ export default function InicioV2() {
           </div>}
         </div>;
   })();
-  const ladoDl = porSuc ? attBox : dlBox ? cmtBox : null;
+  // Con una sucursal, Delivery va solo a lo ancho (dueño, dic 2026); con varias, al lado de «Ventas por sucursal».
+  const ladoDl = porSuc ? attBox : null;
 
   return (
     <div className="q"><V2Styles /><Styles />
@@ -1180,9 +1181,8 @@ export default function InicioV2() {
           }} />;
       })()}
       </div>
-      {/* Delivery al lado de «Ventas por sucursal» (varias sucursales) o de «Últimas valoraciones» (una sucursal), en
-          dos columnas en el computador (dueño, dic 2026). En el celular van uno debajo del otro. El gráfico «Ventas
-          por hora / por día» salió del Inicio: sigue en Reportes › Ventas. */}
+      {/* Varias sucursales: Delivery al lado de «Ventas por sucursal», en dos columnas en el computador. Una sucursal:
+          Delivery solo, a lo ancho (dueño, dic 2026). El gráfico «Ventas por hora / por día» salió del Inicio. */}
       {dlBox ? (
         <div className={ladoDl ? `q-i2 q-dlps${porSuc ? " q-dlpm" : ""}` : undefined}>
           <div className={`q-dlw${cargando ? " q-dim" : ""}`}>{dlBox}</div>
@@ -1190,12 +1190,18 @@ export default function InicioV2() {
         </div>
       ) : porSuc && attBox}
       {(canales.length > 0 || top.length > 0 || cargando) && <div className={`q-i2${cargando ? " q-dim" : ""}`}>
-        <Box title="Ventas por canal" mas={{ href: repUrl("ventas") }}>{canales.length ? <Bars rows={canales} /> : <p className="q-note" style={{ margin: "0 18px 16px" }}>{periodo === "hoy" ? "Aún no hay ventas hoy." : `Sin ventas ${P.corto}.`}</p>}</Box>
-        <Box title={top.length ? undefined : `Lo más vendido ${P.corto}`} mas={{ href: repUrl("platos") }}>{top.length ? <TopVentas titulo={`Lo más vendido ${P.corto}`} rows={top} porCanal={hoy.productsBy} /> : <p className="q-note" style={{ margin: "0 18px 16px" }}>{periodo === "hoy" ? "Aún no hay ventas hoy." : `Sin ventas ${P.corto}.`}</p>}</Box>
+        {/* Una sucursal: primero «Lo más vendido» y después «Ventas por canal» (dueño, dic 2026). */}
+        {porSuc ? <>
+          <Box title="Ventas por canal" mas={{ href: repUrl("ventas") }}>{canales.length ? <Bars rows={canales} /> : <p className="q-note" style={{ margin: "0 18px 16px" }}>{periodo === "hoy" ? "Aún no hay ventas hoy." : `Sin ventas ${P.corto}.`}</p>}</Box>
+          <Box title={top.length ? undefined : `Lo más vendido ${P.corto}`} mas={{ href: repUrl("platos") }}>{top.length ? <TopVentas titulo={`Lo más vendido ${P.corto}`} rows={top} porCanal={hoy.productsBy} /> : <p className="q-note" style={{ margin: "0 18px 16px" }}>{periodo === "hoy" ? "Aún no hay ventas hoy." : `Sin ventas ${P.corto}.`}</p>}</Box>
+        </> : <>
+          <Box title={top.length ? undefined : `Lo más vendido ${P.corto}`} mas={{ href: repUrl("platos") }}>{top.length ? <TopVentas titulo={`Lo más vendido ${P.corto}`} rows={top} porCanal={hoy.productsBy} /> : <p className="q-note" style={{ margin: "0 18px 16px" }}>{periodo === "hoy" ? "Aún no hay ventas hoy." : `Sin ventas ${P.corto}.`}</p>}</Box>
+          <Box title="Ventas por canal" mas={{ href: repUrl("ventas") }}>{canales.length ? <Bars rows={canales} /> : <p className="q-note" style={{ margin: "0 18px 16px" }}>{periodo === "hoy" ? "Aún no hay ventas hoy." : `Sin ventas ${P.corto}.`}</p>}</Box>
+        </>}
       </div>}
-      {/* Orden (dueño, dic 2026): ventas → últimas valoraciones → carta digital → los otros módulos.
-          Con una sucursal y delivery, en el computador las valoraciones van al lado de Delivery; en el celular, aquí. */}
-      {porSuc || !dlBox ? cmtBox : cmtBox && <div className="q-mo">{cmtBox}</div>}
+      {/* Orden (dueño, dic 2026): ventas → delivery → lo más vendido → ventas por canal → últimas valoraciones → carta
+          digital → los otros módulos. */}
+      {cmtBox}
       {cartaBox}
       {wspBox}
       {loyBox}
