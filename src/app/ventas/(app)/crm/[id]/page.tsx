@@ -95,7 +95,6 @@ export default async function CrmLeadPage({ params, searchParams }: { params: Pr
   const archivos = (lead.cartaFileUrl || "").split(",").map((u) => u.trim()).filter((u) => /^https?:\/\//.test(u));
   const esFoto = (u: string) => lead.cartaType === "PHOTO" || /\.(jpe?g|png|webp|gif|heic|avif)(\?|$)/i.test(u);
   const fotos = archivos.filter(esFoto), docs = archivos.filter((u) => !esFoto(u));
-  const dominio = (() => { try { return lead.cartaUrl ? new URL(lead.cartaUrl).hostname.replace(/^www\./, "") : ""; } catch { return lead.cartaUrl || ""; } })();
   const lista = !!restaurant && (lead.cartaStatus === "READY" || lead.cartaStatus === "DELIVERED");
   const borradoEl = borrado ? ((lead.crmStatusHistory ?? []) as { status?: string; ts?: string; by?: string }[]).filter((h) => h?.status === "eliminado" && h.ts).pop() : undefined;
   const tz = "America/Santiago";
@@ -187,38 +186,24 @@ export default async function CrmLeadPage({ params, searchParams }: { params: Pr
             <Fila k="Cuenta">{cuenta}</Fila>
 
             <div className="cf-sec">Carta</div>
-            {sinCarta && !archivos.length ? <p className="cf-nocarta">No subió carta.</p> : (
-              <div className="cf-cartas">
-                {lead.cartaUrl ? (
-                  <a className="cf-cl" href={lead.cartaUrl} target="_blank" rel="noreferrer">
-                    <small>Lo que subió</small><b>{dominio || "Su link"}</b><span>Ver link ↗</span>
-                  </a>
-                ) : fotos.length ? (
-                  <a className="cf-cl" href={fotos[0]} target="_blank" rel="noreferrer">
-                    <small>Lo que subió</small>
-                    <span className="cf-fotos">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      {fotos.slice(0, 3).map((f) => <img key={f} src={f} alt="" loading="lazy" />)}
-                      {fotos.length > 3 && <em>+{fotos.length - 3}</em>}
-                    </span>
-                    <span>{fotos.length === 1 ? "Ver foto ↗" : `Ver ${fotos.length} fotos ↗`}</span>
-                  </a>
-                ) : docs.length ? (
-                  <a className="cf-cl" href={docs[0]} target="_blank" rel="noreferrer">
-                    <small>Lo que subió</small><b>{docs.length === 1 ? "Un archivo" : `${docs.length} archivos`}</b><span>Ver archivo ↗</span>
-                  </a>
-                ) : null}
-                {lista ? (
-                  <a className="cf-cl qc" href={`/qr/${restaurant!.slug}`} target="_blank" rel="noreferrer">
-                    <small>En QuieroComer</small><b>Así quedó</b><span>Ver su carta ↗</span>
-                  </a>
-                ) : (
-                  <div className={`cf-cl off${lead.cartaStatus === "FAILED" ? " mal" : ""}`}>
-                    <small>En QuieroComer</small>
-                    <b>{lead.cartaStatus === "FAILED" ? "No se pudo leer" : lead.cartaStatus === "PROCESSING" ? "Leyéndola…" : "Todavía no"}</b>
-                  </div>
-                )}
-              </div>
+            <Fila k="Carta que subió">
+              {lead.cartaUrl ? <a href={lead.cartaUrl} target="_blank" rel="noreferrer">Ver link ↗</a>
+                : fotos.length || docs.length ? (
+                  <span className="cf-links">
+                    {[...fotos, ...docs].map((u, i, t) => (
+                      <a key={u} href={u} target="_blank" rel="noreferrer">
+                        {t.length === 1 ? (fotos.length ? "Ver foto ↗" : "Ver archivo ↗") : `${fotos.includes(u) ? "Foto" : "Archivo"} ${i + 1} ↗`}
+                      </a>
+                    ))}
+                  </span>
+                ) : <span className="cf-0">No subió carta</span>}
+            </Fila>
+            {!(sinCarta && !archivos.length) && (
+              <Fila k="Su carta en QuieroComer">
+                {lista ? <a href={`/qr/${restaurant!.slug}`} target="_blank" rel="noreferrer">Ver carta ↗</a>
+                  : lead.cartaStatus === "FAILED" ? <span className="cf-mal">No se pudo leer</span>
+                  : <span className="cf-0">{lead.cartaStatus === "PROCESSING" ? "Leyéndola…" : "Todavía no"}</span>}
+              </Fila>
             )}
 
             {fallo && (
