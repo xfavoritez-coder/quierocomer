@@ -10,8 +10,9 @@ export const dynamic = "force-dynamic";
  *
  * Datos para los widgets nativos (Home Screen) de la app Hand Roll — Android e iOS.
  * PÚBLICOS (catálogo + estado abierto/cerrado), sin login ni datos del cliente.
- * Reutiliza el motor del storefront (getEcommerceStorefront), que ya aplica el filtro
- * de día (Chile) y calcula el precio tachado + el estado de apertura.
+ * Se consulta con `fromApp: true` (igual que la app nativa): aplica precio exclusivo
+ * de app e identifica los platos "solo app" (category_id === "app-exclusive") para
+ * poder mostrar el sello "EXCLUSIVA EN LA APP" sólo cuando es verdad.
  *
  * Fuente de ofertas (en orden):
  *  1) OFERTAS DEL DÍA: platos con una oferta de la sección "Ofertas" del panel
@@ -19,20 +20,25 @@ export const dynamic = "force-dynamic";
  *  2) FALLBACK (si hoy no hay oferta del día): los platos de la carta con descuento,
  *     ordenados por el MAYOR % de descuento.
  *
- * `titulo` es un mensaje DINÁMICO según la hora de Chile y si el local está abierto:
- *   antes de abrir → "Hoy abrimos a las HH:MM"
- *   almuerzo (–15h) → "Promoción de almuerzo"
- *   media tarde (15–19h) → "¿Antojo de sushi?"
- *   cena (19h–) → "Promoción destacada del día"
- *   cerrado → "Descubre las promos de mañana"
- * (Los estados "pedido activo" y "volver a pedir favorito" requieren identidad del
- *  cliente en el widget — sesión compartida + endpoint autenticado — y NO se cubren aquí.)
+ * Campos extra para la cabecera del widget:
+ *  - estado: abierto | antes_abrir | cerrado (color del punto en el widget).
+ *  - estadoTexto: "Abierto" | "Abre HH:MM" | "Cerrado".
+ *  - titulo: mensaje dinámico por hora de Chile (almuerzo / antojo / destacada / mañana).
+ *  - local: { nombre, logo } del local.
  */
 
 type Estado = "abierto" | "antes_abrir" | "cerrado";
 
-function mensajeDinamico(estado: Estado, horaChile: number, opensAt: string | null): string {
-  if (estado === "antes_abrir") return opensAt ? `Hoy abrimos a las ${opensAt}` : "Pronto abrimos";
+const APP_EXCLUSIVE_ID = "app-exclusive"; // marca de category_id para platos solo-app
+
+function estadoTexto(estado: Estado, opensAt: string | null): string {
+  if (estado === "abierto") return "Abierto";
+  if (estado === "antes_abrir") return opensAt ? `Abre ${opensAt}` : "Abre pronto";
+  return "Cerrado";
+}
+
+function mensajeDinamico(estado: Estado, horaChile: number): string {
+  if (estado === "antes_abrir") return "Ofertas de hoy"; // el chip ya dice "Abre HH:MM"
   if (estado === "cerrado") return "Descubre las promos de mañana";
   // Abierto → según la hora de Chile.
   if (horaChile < 15) return "Promoción de almuerzo";
@@ -42,7 +48,7 @@ function mensajeDinamico(estado: Estado, horaChile: number, opensAt: string | nu
 
 export async function GET(req: NextRequest) {
   const slug = (req.nextUrl.searchParams.get("slug") || "hand-roll").trim();
-  const data = await getEcommerceStorefront(slug);
+  const data = await getEcommerceStorefront(slug, { fromApp: true });
   if (!data) return NextResponse.json({ error: "no encontrado" }, { status: 404 });
 
   // Platos visibles con descuento (precio tachado), con su % de descuento.
@@ -72,6 +78,7 @@ export async function GET(req: NextRequest) {
     precioAntes: Math.round(p.original_price!),
     imagen: p.image_url || null,
     promoId: p.promo_id ?? null,
+    exclusiva: p.category_id === APP_EXCLUSIVE_ID, // "EXCLUSIVA EN LA APP"
   }));
 
   // Estado abierto/cerrado + mensaje dinámico (hora de Chile).
@@ -80,14 +87,14 @@ export async function GET(req: NextRequest) {
   const wall = chileWallString(); // "YYYY-MM-DDTHH:MM"
   const horaChile = parseInt(wall.slice(11, 13), 10) || 0;
   const estado: Estado = os.open ? "abierto" : os.opensAt ? "antes_abrir" : "cerrado";
-  const titulo = mensajeDinamico(estado, horaChile, os.opensAt);
 
   return NextResponse.json(
     {
       ofertas,
       fuente,
-      titulo,
       estado,
+      estadoTexto: estadoTexto(estado, os.opensAt),
+      titulo: mensajeDinamico(estado, horaChile),
       opensAt: os.opensAt,
       local: { nombre: t.name, logo: t.logoUrl },
       actualizado: new Date().toISOString(),
