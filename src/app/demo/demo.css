@@ -109,6 +109,11 @@
 .mk .dc h4{font-weight:700;font-size:13.5px;line-height:1.25;margin-top:8px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .mk .dc .pr{font-weight:800;font-size:14.5px;margin-top:3px}
 .mk .dc .lc{font-size:12px;color:var(--t2);margin-top:1px}
+.mk .dc .pub{display:flex;align-items:center;gap:7px;margin-bottom:7px;min-width:0}
+.mk .dc .pub .logo,.mk .dc .pub .lgi{width:28px;height:28px}
+.mk .dc .pub>span{flex:1;min-width:0}
+.mk .dc .pub b{display:block;font-size:12.5px;font-weight:700;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mk .dc .pub small{display:block;font-size:11px;color:var(--t2);line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mk .lcd{width:270px;border:1px solid var(--b);border-radius:18px;overflow:hidden;background:#fff;cursor:pointer}
 .mk .lcd .bn{position:relative;height:120px}
 .mk .lcd .bn img.c{width:100%;height:100%}

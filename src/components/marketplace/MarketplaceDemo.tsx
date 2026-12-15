@@ -507,7 +507,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
       <i onClick={() => dec(d)}><Ic n="minus" s={14} c={cls === "qt" ? "#fff" : "#A86E00"} w={2.8} /></i><b>{qty(d)}</b><i onClick={() => inc(d)}><Ic n="plus" s={14} c={cls === "qt" ? "#fff" : "#A86E00"} w={2.8} /></i>
     </div>
   );
-  const dcard = (d: MkPlato, rk = 0) => {
+  const dcard = (d: MkPlato, rk = 0, pub = true) => {
     const l = loc(d.l);
     let act: React.ReactNode = null;
     if (canOrder(d.l)) act = d.so ? <span className="scb">Agotado</span> : qty(d) && d.oq === 0 ? stepper(d, "qt") : <div className="add" onClick={(e) => { e.stopPropagation(); inc(d); }}><Ic n="plus" s={18} c="#fff" w={2.8} /></div>;
@@ -515,11 +515,12 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     const pc = pct(d);
     return (
       <div key={d.id} className="dc" onClick={() => openLocal(d.l)}>
+        {pub ? <div className="pub">{logo(l, 28)}<span><b>{l.n}</b><small>{[l.com, l.km != null ? kmTxt(l.km) : ""].filter(Boolean).join(" · ") || "\u00a0"}</small></span></div> : null}
         <div className={`ph${pc >= 5 ? " hd" : ""}`}><img src={img(d.im)} alt="" loading="lazy" />{pc >= 5 ? <span className="dsc">-{pc}%</span> : null}{act}{vegB(d)}</div>
         {rk ? <div className="rk">{rk}º más pedido</div> : null}
         <h4>{d.n}</h4>
         <div className={`pr${d.op ? " of" : ""}`}>{$$(d.p)}{d.op ? <s className="op">{$$(d.op)}</s> : null}</div>
-        <div className="lc ell">{l.n}{l.km != null ? ` · ${kmTxt(l.km)}` : ""}</div>
+        {pub ? null : <div className="lc ell">{l.km != null ? kmTxt(l.km) : ""}</div>}
       </div>
     );
   };
@@ -1279,7 +1280,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
                     return (
                       <div className="grp" key={k}>
                         <div className="grh" onClick={() => openLocal(k)}>{logo(l, 44)}<div style={{ minWidth: 0 }}><div className="nm"><h3 className="ell">{l.n}</h3>{stB(k)}{l.veg ? <span className="veg"><Leaf />Vegano</span> : null}</div>{meta(k)}</div></div>
-                        <div className="rail">{ds.map((d) => dcard(d))}</div>
+                        <div className="rail">{ds.map((d) => dcard(d, 0, false))}</div>
                         {!l.cli && mode !== "local" ? (
                           <div className="acts"><a className="gh" href={mapsUrl(l)} target="_blank" rel="noopener noreferrer"><Ic n="nav" s={15} /> Cómo llegar</a><button className="gh" onClick={() => openLocal(k)}><Ic n="book" s={15} /> Ver carta</button></div>
                         ) : <a className="lnk" onClick={() => openLocal(k)} style={{ display: "inline-flex", alignItems: "center", gap: 4, marginTop: 8 }}>Ver toda la carta <Ic n="right" s={14} c="#A86E00" w={2.6} /></a>}
