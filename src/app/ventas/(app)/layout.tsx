@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentSeller } from "@/lib/ventas/session";
 import NavLinks from "./NavLinks";
+import RastreoVentas from "../RastreoVentas";
 
 export const dynamic = "force-dynamic";
 
@@ -31,6 +32,7 @@ export default async function VentasAppLayout({ children }: { children: React.Re
         </div>
       </header>
       <main className="ventas-main">{children}</main>
+      <RastreoVentas />
     </>
   );
 }

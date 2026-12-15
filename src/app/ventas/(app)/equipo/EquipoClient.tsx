@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import ActividadVentas from "./ActividadVentas";
 
 type Row = { id: string; name: string; email: string; role: "ADMIN" | "SELLER"; active: boolean; leads: number; lastLoginAt: string | null };
 
@@ -44,6 +45,8 @@ export default function EquipoClient({ meId, initial }: { meId: string; initial:
   return (
     <div style={{ display: "grid", gap: 18 }}>
       <h1 style={{ fontSize: 24, fontWeight: 800, margin: 0 }}>Mi equipo</h1>
+
+      <ActividadVentas />
 
       <ShowcaseAdmin />
 
