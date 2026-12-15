@@ -55,6 +55,8 @@ const P: Record<string, string> = {
 function Ic({ n, s = 18, c = "currentColor", w = 2 }: { n: string; s?: number; c?: string; w?: number }) {
   return <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" style={{ flex: "none" }} dangerouslySetInnerHTML={{ __html: P[n] }} />;
 }
+// Llamita de «Más pedido» (pastilla de vidrio sobre la foto y pastilla ámbar suave en resultados por antojo).
+const Fire = ({ s = 12 }: { s?: number }) => <svg width={s} height={s} viewBox="0 0 24 24" style={{ flex: "none" }} aria-hidden="true"><path fill="#FEAC01" d="M12.6 2.2c.4 3 2.8 4.6 4.2 6.9 2.1 3.4.9 9.2-4.6 10.4-4.8.6-8.2-3-7.5-7.2.3-2.1 1.5-3.6 2.8-4.6.1 1.7.9 3 2.1 3.5-.6-3.5.8-6.6 3-9z" /></svg>;
 const Leaf = () => <svg className="lf" width="12" height="12" viewBox="0 0 24 24" style={{ flex: "none" }}><path fill="#16A34A" d="M21 3C10 3 4 8.5 4 16.5c0 1.3.2 2.5.5 3.5.8-3.6 3.6-7.6 9.5-10.5-4.6 3.4-7 7.3-7.8 11 1 .3 2 .5 3.1.5C17 21 21 14 21 3z" /></svg>;
 // Íconos rellenos de un solo color para el modo (moto, bolsa, persona caminando) del círculo del encabezado.
 const ICF: Record<string, string> = {
@@ -463,9 +465,13 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     else if (orden === "caro") out.sort((a, b) => b.p - a.p || km(a) - km(b));
     else if (orden === "valor") out.sort((a, b) => nota(b) - nota(a) || (loc(b.l).qv?.[1] ?? 0) - (loc(a.l).qv?.[1] ?? 0) || rank(a) - rank(b) || km(a) - km(b));
     else out.sort((a, b) => rank(a) - rank(b) || km(a) - km(b));
-    return { list: out, max, veg, vgt };
+    // Si la búsqueda es un antojo («sushi», «pizza»…), los 3 platos más pedidos de esos resultados llevan «Más pedido en Sushi».
+    const ant = words.length === 1 ? ANTOJOS.find(([, k]) => st(k) === st(words[0])) : undefined;
+    const top: Record<string, string> = {};
+    if (ant) { const pop = data.pop || {}; out.filter((d) => (pop[d.id] || 0) >= 2).sort((a, b) => (pop[b.id] || 0) - (pop[a.id] || 0)).slice(0, 3).forEach((d) => { top[d.id] = ant[0]; }); }
+    return { list: out, max, veg, vgt, top };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, f, mode, data.platos, L, KW, orden]);
+  }, [q, f, mode, data.platos, data.pop, L, KW, orden]);
 
   // Cambia de vista dejando una entrada en el historial (el «atrás» del celular vuelve aquí).
   const abrirVista = (v: "res" | "mapa") => {
@@ -645,8 +651,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     return (
       <div key={d.id} className="dc" onClick={() => verPlato(d)}>
         {pub ? <div className="pub" onClick={(e) => { e.stopPropagation(); openLocal(d.l); }}>{logo(l, 28)}<span><b>{l.n}</b><small>{[l.com, l.km != null ? kmTxt(l.km) : ""].filter(Boolean).join(" · ") || "\u00a0"}</small></span></div> : null}
-        <div className={`ph${pc >= 5 ? " hd" : ""}`}><img src={img(d.im)} alt="" loading="lazy" />{pc >= 5 ? <span className="dsc">-{pc}%</span> : null}{act}{vegB(d)}</div>
-        {rk ? <div className="rk">{rk}º más pedido</div> : null}
+        <div className={`ph${pc >= 5 ? " hd" : ""}${rk ? " rkp" : ""}`}><img src={img(d.im)} alt="" loading="lazy" />{pc >= 5 ? <span className="dsc">-{pc}%</span> : null}{rk ? <span className="mpd"><Fire s={13} />{rk === 1 ? "Más pedido" : `${rk}º más pedido`}</span> : null}{act}{vegB(d)}</div>
         <h4>{d.n}</h4>
         <div className={`pr${d.op ? " of" : ""}`}>{$$(d.p)}{d.op ? <s className="op">{$$(d.op)}</s> : null}</div>
         {pub ? pideLn(l) : <div className="lc ell">{l.km != null ? kmTxt(l.km) : ""}</div>}
@@ -671,6 +676,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
         <div className={`ph${pc >= 5 ? " hd" : ""}`} onClick={() => verPlato(d)}><img src={img(d.im)} alt="" loading="lazy" />{pc >= 5 ? <span className="dsc">-{pc}%</span> : null}{vegB(d)}</div>
         <div className="i">
           <h4 onClick={() => verPlato(d)} style={{ cursor: "pointer" }}>{d.n}</h4>
+          {res.top[d.id] ? <span className="mpc"><Fire s={12} />Más pedido en {res.top[d.id]}</span> : null}
           {d.ds ? <div className="ds">{d.ds}</div> : null}
           <div className="lcl" onClick={() => openLocal(d.l)}>{logo(l, 22)}<span className="lcl-t"><b className="ell">{l.n}</b><small className="ell">{[l.com, l.km != null ? kmTxt(l.km) : ""].filter(Boolean).join(" · ")}</small></span></div>
           {pideLn(l)}

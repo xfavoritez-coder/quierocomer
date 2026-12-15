@@ -11,11 +11,11 @@ const inter = Inter({ subsets: ["latin"], display: "swap", variable: "--f-inter"
 
 export const metadata: Metadata = {
   title: "Marketplace QuieroComer · Muy pronto",
-  description: "Tus platos, donde la gente decide qué comer. Publica tu local en el Marketplace de QuieroComer.",
+  description: "Tu local y tus platos, donde la gente encontrará qué comer. Publica tu local en el Marketplace de QuieroComer.",
   robots: { index: false, follow: false },
   openGraph: {
     title: "Marketplace QuieroComer · Muy pronto",
-    description: "Tus platos, donde la gente decide qué comer. Publica tu local antes del lanzamiento.",
+    description: "Tu local y tus platos, donde la gente encontrará qué comer. Publica tu local antes del lanzamiento.",
     url: "https://quierocomer.com/marketplace",
     siteName: "QuieroComer",
     locale: "es_CL",
