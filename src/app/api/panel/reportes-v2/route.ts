@@ -220,7 +220,7 @@ export async function GET(req: NextRequest) {
         t: v.t, canal: v.canal,
         mesa: v.mesa?.label || "", garzon: v.mesa?.garzon || "", comensales: v.mesa?.covers ?? null,
         neto: v.neto, propina: v.propina, descuento: v.descuento, total: v.neto + v.propina,
-        pago: v.pago, cliente: v.nombre || "",
+        pago: v.pago, pagos: v.pagos, cliente: v.nombre || "",
       }));
       return NextResponse.json({ desde: from, hasta: to, detalle });
     } catch (e) {

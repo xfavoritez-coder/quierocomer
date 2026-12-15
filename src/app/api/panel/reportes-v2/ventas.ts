@@ -35,7 +35,7 @@ export type Opcion = { v: string; g: string };
 export type Item = { name: string; qty: number; rev: number; opciones: Opcion[] };
 export type Venta = {
   id: string; t: number; ymd: string; hora: number; canal: Canal; neto: number; propina: number; descuento: number;
-  pago: string; items: Item[]; email: string; phone: string; nombre: string;
+  pago: string; pagos: { metodo: string; monto: number }[]; items: Item[]; email: string; phone: string; nombre: string;
   mesa: { label: string; covers: number | null; garzon: string | null; minutos: number | null } | null;
   delivery: { prep: number | null; transit: number | null; total: number | null } | null;
 };
@@ -79,6 +79,22 @@ const pagoDe = (raw: string, webpayTipo?: string | null): string => {
   if (ONLINE_PAY.includes(m)) return m === "webpay" && webpayTipo && WEBPAY_TIPO[webpayTipo.toUpperCase()] ? `${WEBPAY_TIPO[webpayTipo.toUpperCase()]} (online)` : `${PASARELA[m]} (online)`;
   return PAGO[m] || m.charAt(0).toUpperCase() + m.slice(1);
 };
+
+/** Desglose del cobro por medio de pago (para el export «detalle»: una columna por método).
+ *  Usa las partes del cobro en el POS (posPayment.parts = [{method, amount}]), agrupadas por
+ *  método. Si no hay partes (pago online o pedido viejo), cae a un solo medio con el total. */
+function desglosePagos(rp: Record<string, any>, pagoLabel: string, fallbackMonto: number): { metodo: string; monto: number }[] {
+  const parts = Array.isArray(rp?.posPayment?.parts) ? rp.posPayment.parts : [];
+  const byM = new Map<string, number>();
+  for (const p of parts) {
+    const amt = Math.round(Number(p?.amount) || 0);
+    if (amt <= 0) continue;
+    const label = pagoDe(String(p?.method || ""));
+    byM.set(label, (byM.get(label) || 0) + amt);
+  }
+  if (byM.size) return [...byM.entries()].map(([metodo, monto]) => ({ metodo, monto }));
+  return fallbackMonto > 0 ? [{ metodo: pagoLabel, monto: Math.round(fallbackMonto) }] : [];
+}
 
 const fmtYmd = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago", year: "numeric", month: "2-digit", day: "2-digit" });
 const fmtH = new Intl.DateTimeFormat("en-US", { timeZone: "America/Santiago", hour: "2-digit", hour12: false });
@@ -200,6 +216,7 @@ export async function cargarVentas(restaurantId: string, fromYmd: string, toYmd:
       // aparte, restarla bajaba la venta real).
       neto: Math.max(0, totalAmount - (o.deliveryFee || 0) - propinaRestable({ totalAmount, tipAmount: tip, paidAmount: o.paidAmount, rawPayload: o.rawPayload })), propina: tip, descuento: o.discountAmount || 0,
       pago: canal === "apps" ? "En la app de delivery" : pagoDe(String(rp.posPayment?.method || rp.webPayment?.method || ""), ooId ? tipoWebpay.get(ooId) : null),
+      pagos: desglosePagos(rp, canal === "apps" ? "En la app de delivery" : pagoDe(String(rp.posPayment?.method || rp.webPayment?.method || ""), ooId ? tipoWebpay.get(ooId) : null), o.paidAmount || totalAmount || 0),
       items: lineas(items), email: (o.customerEmail || "").trim().toLowerCase(), phone: o.customerPhone || "", nombre: (o.customerName || "").trim(),
       mesa: mesa ? {
         label: (o.tableLabel || "Sin mesa").trim(), covers: covers > 0 ? covers : null, garzon: typeof rp.mesa?.garzon === "string" ? rp.mesa.garzon : rp.mesa?.garzon?.name || null,
@@ -217,6 +234,7 @@ export async function cargarVentas(restaurantId: string, fromYmd: string, toYmd:
     out.push({
       id: o.id, t: o.createdAt.getTime(), ymd: chileYmd(o.createdAt), hora: chileHour(o.createdAt), canal: canalOnlineSolo(o),
       neto: Math.max(0, (o.total || 0) - (o.deliveryFee || 0)), propina: 0, descuento: o.discount || 0, pago: pagoDe(o.paymentMethod || "", o.webpayPaymentType),
+      pagos: [{ metodo: pagoDe(o.paymentMethod || "", o.webpayPaymentType), monto: Math.max(0, Math.round(o.total || 0)) }],
       items: lineas(o.items), email: (o.customerEmail || "").trim().toLowerCase(), phone: o.customerPhone || "", nombre: (o.customerName || "").trim(), mesa: null,
       delivery: null,
     });
@@ -258,6 +276,7 @@ export async function cargarVentas(restaurantId: string, fromYmd: string, toYmd:
           id: `xm-${fo.id}`, t: created, ymd: chileYmd(fo.createdAt), hora: chileHour(fo.createdAt), canal,
           neto: Math.max(0, mineRev - mineTip), propina: mineTip, descuento: 0,
           pago: canal === "apps" ? "En la app de delivery" : pagoDe(String(rp.posPayment?.method || rp.webPayment?.method || "")),
+          pagos: [{ metodo: canal === "apps" ? "En la app de delivery" : pagoDe(String(rp.posPayment?.method || rp.webPayment?.method || "")), monto: Math.max(0, Math.round(mineRev)) }],
           items: lineas(mine), email: (fo.customerEmail || "").trim().toLowerCase(), phone: fo.customerPhone || "", nombre: (fo.customerName || "").trim(),
           mesa: mesa ? {
             label: (fo.tableLabel || "Sin mesa").trim(), covers: covers > 0 ? covers : null,

@@ -258,7 +258,8 @@ export function exportarCsv(pestana: string, r: Rango, say: (t: string) => void)
 /** Exporta el detalle PEDIDO POR PEDIDO (del mismo origen que arma el reporte, así cuadra
  *  con los totales). Útil p.ej. para revisar las propinas de mesa una por una. En la pestaña
  *  Mesas trae solo pedidos de mesa; en el resto, respeta el filtro de canal activo. */
-type DetalleRow = { t: number; canal: string; mesa: string; garzon: string; comensales: number | null; neto: number; propina: number; descuento: number; total: number; pago: string; cliente: string };
+type Pago = { metodo: string; monto: number };
+type DetalleRow = { t: number; canal: string; mesa: string; garzon: string; comensales: number | null; neto: number; propina: number; descuento: number; total: number; pago: string; pagos: Pago[]; cliente: string };
 export async function exportarDetalle(c: Ctx, pestana: string, canal: string | null, say: (t: string) => void) {
   try {
     say("Preparando el detalle…");
@@ -268,11 +269,20 @@ export async function exportarDetalle(c: Ctx, pestana: string, canal: string | n
     if (!rows.length) { say("No hay pedidos en el período para exportar"); return; }
     const canalL = Object.fromEntries(CANALES) as Record<string, string>;
     const fmtDT = (t: number) => new Date(t).toLocaleString("es-CL", { timeZone: "America/Santiago", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
-    const head = ["Fecha y hora", "Canal", "Mesa", "Garzón", "Comensales", "Productos (neto)", "Propina", "Descuento", "Total cobrado", "Pago", "Cliente"];
-    const filas: (string | number)[][] = [head, ...rows.map((v) => [fmtDT(v.t), canalL[v.canal] || v.canal, v.mesa, v.garzon, v.comensales ?? "", v.neto, v.propina, v.descuento, v.total, v.pago, v.cliente])];
-    // Fila de totales al final (para cuadrar de un vistazo).
-    const sum = (k: keyof DetalleRow) => rows.reduce((n, r) => n + (Number(r[k]) || 0), 0);
-    filas.push(["TOTAL", "", "", "", "", sum("neto"), sum("propina"), sum("descuento"), sum("total"), "", `${rows.length} pedidos`]);
+    // Una columna por MÉTODO DE PAGO (orden de aparición). Un pago mixto reparte su monto
+    // en la columna de cada medio; «Total pagado» suma todos.
+    const metodos: string[] = [];
+    for (const r of rows) for (const p of r.pagos || []) if (p.metodo && !metodos.includes(p.metodo)) metodos.push(p.metodo);
+    const montoDe = (r: DetalleRow, m: string) => (r.pagos || []).filter((p) => p.metodo === m).reduce((s, p) => s + (p.monto || 0), 0);
+    const totalPago = (r: DetalleRow) => (r.pagos || []).reduce((s, p) => s + (p.monto || 0), 0);
+    const head = ["Fecha y hora", "Canal", "Mesa", "Garzón", "Comensales", "Productos (neto)", "Propina", "Descuento", ...metodos, "Total pagado", "Cliente"];
+    const filas: (string | number)[][] = [head];
+    for (const r of rows) filas.push([fmtDT(r.t), canalL[r.canal] || r.canal, r.mesa, r.garzon, r.comensales ?? "", r.neto, r.propina, r.descuento,
+      ...metodos.map((m) => { const v = montoDe(r, m); return v > 0 ? v : ""; }), totalPago(r), r.cliente]);
+    // Fila de totales (para cuadrar de un vistazo).
+    const sum = (f: (r: DetalleRow) => number) => rows.reduce((n, r) => n + (Number(f(r)) || 0), 0);
+    filas.push(["TOTAL", "", "", "", "", sum((r) => r.neto), sum((r) => r.propina), sum((r) => r.descuento),
+      ...metodos.map((m) => sum((r) => montoDe(r, m))), sum((r) => totalPago(r)), `${rows.length} pedidos`]);
     const csv = "﻿" + filas.map((f) => f.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a"); a.href = url; a.download = `detalle-${pestana === "mesas" ? "mesas" : "pedidos"}-${c.r.from}-a-${c.r.to}.csv`; a.click(); URL.revokeObjectURL(url);
