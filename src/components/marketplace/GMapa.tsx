@@ -36,7 +36,7 @@ const CUB = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke=
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string);
 
 export default function GMapa({
-  apiKey, center, pins, sel, onSel, onMapClick, interactive = true, zoomCtl, fitKey, fitIds, pad, onFail,
+  apiKey, center, pins, sel, onSel, onMapClick, interactive = true, zoomCtl, fitKey, fitIds, pad, onFail, yo, yoKey = 0,
 }: {
   apiKey: string;
   center: { lat: number; lng: number };
@@ -50,9 +50,11 @@ export default function GMapa({
   fitIds?: string[]; // pines que deben quedar a la vista al encuadrar (si no, los más cercanos)
   pad: Pad;
   onFail?: () => void;
+  yo?: { lat: number; lng: number; acc: number } | null; // tu ubicación real (GPS): punto azul + círculo de precisión
+  yoKey?: number; // cuando cambia, el mapa va a tu ubicación
 }) {
   const box = useRef<HTMLDivElement>(null);
-  const st = useRef<{ g: G; map: G; ov: G; layer: HTMLDivElement; els: Map<string, { el: HTMLDivElement; sig: string }>; me: HTMLDivElement } | null>(null);
+  const st = useRef<{ g: G; map: G; ov: G; layer: HTMLDivElement; els: Map<string, { el: HTMLDivElement; sig: string }>; me: HTMLDivElement; yo: HTMLDivElement; circ: G } | null>(null);
   const cb = useRef({ onSel, onMapClick, onFail });
   cb.current = { onSel, onMapClick, onFail };
   const [ready, setReady] = useState(false);
@@ -80,6 +82,11 @@ export default function GMapa({
         const me = document.createElement("div");
         me.className = "gme";
         layer.appendChild(me);
+        const yoEl = document.createElement("div");
+        yoEl.className = "gyo";
+        yoEl.style.display = "none";
+        layer.appendChild(yoEl);
+        const circ = new g.maps.Circle({ map, clickable: false, strokeColor: "#3B82F6", strokeOpacity: 0.35, strokeWeight: 1, fillColor: "#3B82F6", fillOpacity: 0.12, visible: false });
         class Capa extends g.maps.OverlayView {
           onAdd() { this.getPanes().overlayMouseTarget.appendChild(layer); }
           draw() {
@@ -96,7 +103,7 @@ export default function GMapa({
         ov.setMap(map);
         map.addListener("click", () => cb.current.onMapClick?.());
         g.maps.event.addListenerOnce(map, "tilesloaded", () => { if (alive) setListo(true); });
-        st.current = { g, map, ov, layer, els: new Map(), me };
+        st.current = { g, map, ov, layer, els: new Map(), me, yo: yoEl, circ };
         setReady(true);
       } catch {
         if (alive) cb.current.onFail?.();
@@ -106,7 +113,7 @@ export default function GMapa({
       alive = false;
       w.gm_authFailure = prevAuth;
       const s = st.current;
-      if (s) { s.ov.setMap(null); s.g.maps.event.clearInstanceListeners(s.map); st.current = null; }
+      if (s) { s.circ?.setMap(null); s.ov.setMap(null); s.g.maps.event.clearInstanceListeners(s.map); st.current = null; }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [apiKey]);
@@ -152,6 +159,32 @@ export default function GMapa({
     s.me.dataset.lng = String(center.lng);
     s.ov.draw();
   }, [ready, pins, sel, center]);
+
+  // 2b) Tu ubicación real: punto azul que late + círculo de precisión. Con GPS, se oculta el punto de la dirección elegida
+  //     solo si están prácticamente en el mismo lugar.
+  useEffect(() => {
+    const s = st.current;
+    if (!ready || !s) return;
+    if (!yo) { s.yo.style.display = "none"; s.circ.setVisible(false); s.me.style.display = ""; return; }
+    s.yo.dataset.lat = String(yo.lat);
+    s.yo.dataset.lng = String(yo.lng);
+    s.yo.style.display = "";
+    s.circ.setCenter({ lat: yo.lat, lng: yo.lng });
+    s.circ.setRadius(Math.min(Math.max(yo.acc, 15), 2000));
+    s.circ.setVisible(true);
+    const cerca = Math.abs(yo.lat - center.lat) < 0.0005 && Math.abs(yo.lng - center.lng) < 0.0005;
+    s.me.style.display = cerca ? "none" : "";
+    s.ov.draw();
+  }, [ready, yo, center]);
+
+  // 2c) Ir a tu ubicación (botón del GPS).
+  useEffect(() => {
+    const s = st.current;
+    if (!ready || !s || !yo || !yoKey) return;
+    s.map.panTo({ lat: yo.lat, lng: yo.lng });
+    if ((s.map.getZoom() || 0) < 15) s.map.setZoom(15);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, yoKey]);
 
   // 3) Encuadre: tu ubicación + los locales más cercanos (o los indicados).
   useEffect(() => {

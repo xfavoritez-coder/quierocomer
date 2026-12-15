@@ -11,6 +11,7 @@
 import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getEcommerceStorefront } from "@/lib/ecommerce/storefront-data";
+import { notasLocales } from "./valoraciones";
 import { statsAntojos } from "@/lib/marketplace/antojosFotos";
 
 export type MkFee =
@@ -28,7 +29,8 @@ export interface MkLocal {
   lng: number | null;
   com: string | null; // comuna
   dir: string | null; // dirección
-  r: number | null; // nota de Google
+  r: number | null; // nota de Google (no se muestra: QuieroComer usa su propia valoración)
+  qv?: [number, number]; // valoración QuieroComer: [promedio, cantidad] (encuesta después de pedir aquí)
   cli: boolean; // tiene Tienda online (se le puede pedir aquí)
   veg: boolean; // local 100% vegano
   open: boolean;
@@ -261,8 +263,10 @@ async function construir(): Promise<MkData> {
   for (const [id, xs] of Object.entries(pr.jun)) { if (!hay.has(id)) continue; const ok = xs.filter((x) => hay.has(x)).slice(0, 4); if (ok.length) jun[id] = ok; }
   const fotos: Record<string, [number, number]> = {};
   for (const f of await statsAntojos()) if (hay.has(f.plato)) fotos[f.antojo + "|" + f.plato] = [f.vistas, f.clics];
+  const notas = await notasLocales();
+  for (const l of locales) if (notas[l.id]) l.qv = notas[l.id];
   return { locales, platos, generado: new Date().toISOString(), mapsKey, pop, jun, fotos };
 }
 
 /** Datos del marketplace, cacheados 60 s (abierto/cerrado se refresca cada minuto). */
-export const cargarMarketplace = unstable_cache(construir, ["mk-demo-v4"], { revalidate: 60, tags: ["mk-demo"] });
+export const cargarMarketplace = unstable_cache(construir, ["mk-demo-v5"], { revalidate: 60, tags: ["mk-demo"] });

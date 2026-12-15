@@ -35,6 +35,7 @@ const P: Record<string, string> = {
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
   plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>', chev: '<path d="m6 9 6 6 6-6"/>', right: '<path d="m9 6 6 6-6 6"/>',
   back: '<path d="m15 6-6 6 6 6"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
+  sort: '<path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/>',
   bag: '<path d="M5 8h14l-1 13H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>', bike: '<circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="M6 17h4l3-7h3l2 7M10 10h3"/>',
   walk: '<circle cx="13" cy="4.5" r="2"/><path d="m9 21 2-6 3 3v3M8 11l3-3 3 2 2 3M11 8l-1 6"/>', heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
   nav: '<path d="m3 11 18-8-8 18-2-8z"/>', menu: '<path d="M4 7h16M4 12h16M4 17h16"/>', check: '<path d="m5 12 5 5 9-10"/>',
@@ -54,6 +55,16 @@ function Ic({ n, s = 18, c = "currentColor", w = 2 }: { n: string; s?: number; c
   return <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" style={{ flex: "none" }} dangerouslySetInnerHTML={{ __html: P[n] }} />;
 }
 const Leaf = () => <svg className="lf" width="12" height="12" viewBox="0 0 24 24" style={{ flex: "none" }}><path fill="#16A34A" d="M21 3C10 3 4 8.5 4 16.5c0 1.3.2 2.5.5 3.5.8-3.6 3.6-7.6 9.5-10.5-4.6 3.4-7 7.3-7.8 11 1 .3 2 .5 3.1.5C17 21 21 14 21 3z" /></svg>;
+// Íconos rellenos de un solo color para el modo (moto, bolsa, persona caminando) del círculo del encabezado.
+const ICF: Record<string, string> = {
+  bike: '<circle cx="5.5" cy="17.5" r="3"/><circle cx="18.5" cy="17.5" r="3"/><path d="M14.2 5.5h2.6c.5 0 .9.3 1 .8l1.6 6.9c-1.9.3-3.4 1.8-3.7 3.8H9.5C9.2 14.6 7.6 13 5.6 13H3.5c0-1.7 1.3-3 3-3h3.8l1.3 3.3h3.1L16 7.6h-1.8z"/><rect x="4.5" y="7.6" width="6" height="2" rx="1"/>',
+  bag: '<path d="M8.5 8V6.5a3.5 3.5 0 0 1 7 0V8h2.6c.5 0 .9.4 1 .9l1 11.2c.1.5-.4 1-.9 1H4.8c-.5 0-1-.5-.9-1l1-11.2c.1-.5.5-.9 1-.9zm2 0h3V6.5a1.5 1.5 0 0 0-3 0z"/>',
+  walk: '<circle cx="13.5" cy="4" r="2.3"/><path d="M10.6 7.4c.6-.4 1.4-.5 2.1-.2l1.5.7c.5.2.8.6 1 1.1l1 2.4 2.1.9c.5.2.8.8.5 1.3s-.8.7-1.3.5l-2.4-1c-.3-.1-.5-.3-.6-.6l-.4-1-.8 3.4 2.2 2.2c.2.2.3.4.3.7V21c0 .6-.4 1-1 1s-1-.4-1-1v-2.9l-2.3-2.2-.9 4.4c-.1.5-.6.9-1.2.8s-.9-.7-.8-1.2l1.8-8.4-1.1.6-.8 2.5c-.2.5-.7.8-1.3.6-.5-.2-.8-.7-.6-1.3l.9-2.9c.1-.3.3-.5.5-.6z"/>',
+};
+// Moto deportiva moderna (rellena, un solo color; las líneas blancas son cortes del carenado).
+const MOTO = '<g fill="currentColor" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12.5" cy="29" r="8" fill="none" stroke-width="3"/><circle cx="12.5" cy="29" r="3.3" fill="none" stroke-width="1.3"/><circle cx="12.5" cy="29" r="1.3" stroke="none"/><circle cx="51.5" cy="29" r="8" fill="none" stroke-width="3"/><circle cx="51.5" cy="29" r="3.3" fill="none" stroke-width="1.3"/><circle cx="51.5" cy="29" r="1.3" stroke="none"/><path d="M12.5 29 L29 24" fill="none" stroke-width="3.2"/><path d="M51.5 29 L46 14" fill="none" stroke-width="3"/><path d="M20.5 21.4 L10 19.2" fill="none" stroke-width="2.6"/><path d="M4.5 11.6 L16 14.4 L26 15.2 L25 18.6 L15 18.2 Z" stroke-width="1.2"/><path d="M25 15.4 C27 10.5 32.5 9.4 38 10.2 L43 7.2 L47.2 5.6 C48.4 5.3 49.3 6.6 48.3 7.4 L46.6 8.8 C50.8 10.2 54.2 12.6 56 15.6 C54.4 17.4 51.4 18.6 48.4 18.8 L44.6 23.4 C41 25.6 36 26.6 30.5 26 L26.5 24.8 L23.6 19.8 Z" stroke-width="1.2"/><path d="M40.6 9.6 L45.4 10.6" fill="none" stroke-width="1.6"/></g><g fill="none" stroke="#fff" stroke-linecap="round"><path d="M30 18.4 L44.5 14.2" stroke-width="1.3"/><path d="M28.5 21.6 L40 19.2" stroke-width="1"/></g><ellipse cx="52.6" cy="14.6" rx="1.6" ry="1" fill="#fff"/>';
+const Moto = ({ w = 26, c = "#FEAC01" }: { w?: number; c?: string }) => <svg width={w} height={Math.round(w * 0.625)} viewBox="0 0 64 40" className="moto" style={{ flex: "none", color: c }} aria-hidden dangerouslySetInnerHTML={{ __html: MOTO }} />;
+const IcF = ({ n, s = 20, c = "#FEAC01" }: { n: string; s?: number; c?: string }) => <svg width={s} height={s} viewBox="0 0 24 24" fill={c} style={{ flex: "none" }} aria-hidden dangerouslySetInnerHTML={{ __html: ICF[n] || "" }} />;
 const Star = () => <svg width="13" height="13" viewBox="0 0 24 24" style={{ flex: "none" }}><path fill="#FEAC01" d="m12 2.8 2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z" /></svg>;
 const PinF = () => <svg width="18" height="18" viewBox="0 0 24 24" style={{ flex: "none" }}><path d="M12 22.5s-7.6-6.7-7.6-12.4a7.6 7.6 0 0 1 15.2 0c0 5.7-7.6 12.4-7.6 12.4z" fill="#FEAC01" /><circle cx="12" cy="10" r="2.9" fill="#fff" /></svg>;
 
@@ -200,6 +211,17 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   const [tab, setTab] = useState<Tab>("platos");
   const [f, setF] = useState({ max: 0, veg: false, vgt: false, abierto: false, onl: false });
   const [sel, setSel] = useState<string | null>(null);
+  // Orden de la lista de platos (Recomendados = lo de siempre: primero los que reciben pedidos, luego cercanía).
+  const [orden, setOrden] = useState<"rec" | "cerca" | "barato" | "caro" | "valor">("rec");
+  // Tu ubicación real (GPS) en el mapa: punto azul con su círculo de precisión.
+  const [yo, setYo] = useState<{ lat: number; lng: number; acc: number } | null>(null);
+  const [yoKey, setYoKey] = useState(0);
+  const yoWatch = useRef<number | null>(null);
+  // Encuesta «¿Cómo salió tu pedido?» (valoración propia de QuieroComer).
+  const [valoradas, setValoradas] = useState<Record<string, number>>({});
+  const [vEst, setVEst] = useState(0);
+  const [vCom, setVCom] = useState("");
+  const [vEnv, setVEnv] = useState(false);
   const [carts, setCarts] = useState<Record<string, CartItem[]>>({});
   const [sent, setSent] = useState<Record<string, number>>({});
   const [quiero, setQuiero] = useState<Record<string, boolean>>({});
@@ -248,6 +270,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     setCarts(Object.fromEntries(Object.entries(c.carts || {}).filter(([k, v]) => valid.has(k) && v?.length)));
     setSent(c.sent || {});
     setQuiero(leer("qc-demo-quiero", {}));
+    setValoradas(leer("qc-demo-val", {}));
     const pd = leer<unknown>("qc-demo-pedidos", []), gs = leer<unknown>("qc-demo-gusto", []);
     setPedidos(Array.isArray(pd) ? pd.filter((x) => x && Array.isArray(x.it)).slice(0, 12) : []);
     setGusto(Array.isArray(gs) ? gs.filter((x): x is string => typeof x === "string").slice(0, 30) : []);
@@ -408,6 +431,8 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
       if (of && !d.op) return false;
       if (f.abierto && mode !== "local" && l.cli && !l.open) return false;
       if (f.onl && mode !== "local" && !l.cli) return false;
+      // Locales lejos (más de 40 km de tu ubicación) no salen, salvo que busques ese local por su nombre.
+      if ((l.km ?? 0) > 40 && !(words.length && words.every((w) => norm(l.n).includes(w)))) return false;
       const h0 = norm(d.n + " " + d.cat + " " + d.ds), h = h0 + " " + norm(l.n + " " + (l.com || ""));
       if (sin.some((w) => h0.includes(st(w)))) return false;
       return words.every((w) => {
@@ -418,10 +443,16 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
       });
     });
     const rank = (d: MkPlato) => (canOrder(d.l) ? 0 : loc(d.l).cli ? 1 : 2);
-    out.sort((a, b) => rank(a) - rank(b) || (loc(a.l).km ?? 99) - (loc(b.l).km ?? 99));
+    const km = (d: MkPlato) => loc(d.l).km ?? 99999;
+    const nota = (d: MkPlato) => loc(d.l).qv?.[0] ?? 0;
+    if (orden === "cerca") out.sort((a, b) => km(a) - km(b));
+    else if (orden === "barato") out.sort((a, b) => a.p - b.p || km(a) - km(b));
+    else if (orden === "caro") out.sort((a, b) => b.p - a.p || km(a) - km(b));
+    else if (orden === "valor") out.sort((a, b) => nota(b) - nota(a) || (loc(b.l).qv?.[1] ?? 0) - (loc(a.l).qv?.[1] ?? 0) || rank(a) - rank(b) || km(a) - km(b));
+    else out.sort((a, b) => rank(a) - rank(b) || km(a) - km(b));
     return { list: out, max, veg, vgt };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, f, mode, data.platos, L, KW]);
+  }, [q, f, mode, data.platos, L, KW, orden]);
 
   // Cambia de vista dejando una entrada en el historial (el «atrás» del celular vuelve aquí).
   const abrirVista = (v: "res" | "mapa") => {
@@ -447,6 +478,80 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     if (enHist()) window.history.back();
     else if (volverA.current === "res") setView("res"); else home();
   };
+  // GPS: sigue tu ubicación mientras el mapa está abierto. Si ya diste permiso, parte solo; si no, al tocar el botón.
+  const seguirYo = (pedir: boolean) => {
+    if (typeof navigator === "undefined" || !navigator.geolocation || yoWatch.current != null) return;
+    let primera = pedir;
+    yoWatch.current = navigator.geolocation.watchPosition((p) => {
+      setYo({ lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy || 0 });
+      if (primera) { primera = false; setSel(null); setYoKey((k) => k + 1); }
+    }, () => {
+      if (yoWatch.current != null) navigator.geolocation.clearWatch(yoWatch.current);
+      yoWatch.current = null;
+      if (pedir) setToast("No pudimos ver tu ubicación. Revisa el permiso de ubicación del navegador.");
+    }, { enableHighAccuracy: true, maximumAge: 15000, timeout: 15000 });
+  };
+  const irAMi = () => {
+    if (yo) { setSel(null); setYoKey((k) => k + 1); return; }
+    seguirYo(true);
+  };
+  useEffect(() => {
+    if (view !== "mapa") {
+      if (yoWatch.current != null) { navigator.geolocation?.clearWatch(yoWatch.current); yoWatch.current = null; }
+      return;
+    }
+    try {
+      navigator.permissions?.query({ name: "geolocation" as PermissionName }).then((r) => { if (r.state === "granted") seguirYo(false); }).catch(() => {});
+    } catch { /* navegador sin permisos */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view]);
+
+  // Encuesta de QuieroComer: 30 min después de pedir aquí (hasta 7 días) se pregunta cómo salió.
+  const porValorar = useMemo(() => {
+    const ahora = Date.now();
+    return pedidos.find((p) => ahora - p.t > 30 * 60e3 && ahora - p.t < 7 * 864e5 && valoradas[p.l + "|" + p.t] == null && data.locales.some((l) => l.id === p.l)) || null;
+  }, [pedidos, valoradas, data.locales]);
+  const cerrarValorar = (e: number) => {
+    if (!porValorar) return;
+    const n = { ...valoradas, [porValorar.l + "|" + porValorar.t]: e };
+    setValoradas(n); guardar("qc-demo-val", n); setVEst(0); setVCom("");
+  };
+  const enviarValorar = async () => {
+    if (!porValorar || !vEst || vEnv) return;
+    let g = leer<string>("qc-demo-gid", "");
+    if (!g || !/^[a-z0-9]{6,60}$/i.test(g)) { g = Math.random().toString(36).slice(2) + Date.now().toString(36); guardar("qc-demo-gid", g); }
+    setVEnv(true);
+    const ok = await fetch("/api/public/valoracion", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ l: porValorar.l, g, t: porValorar.t, e: vEst, c: vCom }) }).then((r) => r.ok).catch(() => false);
+    setVEnv(false);
+    if (!ok) { setToast("No pudimos enviar tu opinión. Prueba de nuevo."); return; }
+    cerrarValorar(vEst);
+    setToast("¡Gracias! Tu opinión ayuda a otros a elegir.");
+  };
+  const valorarCard = () => {
+    if (!porValorar) return null;
+    const l = data.locales.find((x) => x.id === porValorar.l)!;
+    const txt = ["", "Muy mal", "Mal", "Más o menos", "Bien", "¡Excelente!"][vEst];
+    return (
+      <div className="vlr">
+        <div className="vlr-h">{logo(l as MkLocal, 36)}<div style={{ minWidth: 0 }}><b>¿Cómo salió tu pedido?</b><small className="ell">{l.n} · {new Date(porValorar.t).toLocaleDateString("es-CL", { weekday: "long", day: "numeric", month: "short" })}</small></div>
+          <button className="vlr-x" onClick={() => cerrarValorar(0)} aria-label="Ahora no"><Ic n="x" s={16} c="#A8A29E" /></button></div>
+        <div className="vlr-s" role="radiogroup" aria-label="Estrellas">
+          {[1, 2, 3, 4, 5].map((n) => (
+            <button key={n} role="radio" aria-checked={vEst === n} aria-label={`${n} estrella${n > 1 ? "s" : ""}`} className={n <= vEst ? "on" : ""} onClick={() => setVEst(n)}>
+              <svg width="30" height="30" viewBox="0 0 24 24"><path d="m12 2.8 2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z" /></svg>
+            </button>
+          ))}
+          <span className="vlr-t">{txt}</span>
+        </div>
+        {vEst ? (
+          <>
+            <textarea value={vCom} onChange={(e) => setVCom(e.target.value)} maxLength={500} rows={2} placeholder={vEst >= 4 ? "¿Qué fue lo mejor? (opcional)" : "¿Qué pasó? (opcional)"} aria-label="Comentario" />
+            <button className="btn" onClick={enviarValorar} disabled={vEnv}>{vEnv ? "Enviando…" : "Enviar"}</button>
+          </>
+        ) : <div className="vlr-n">Tu opinión arma la nota de QuieroComer de cada local.</div>}
+      </div>
+    );
+  };
   const abrirWhere = () => { setMenu(false); setTmpMode(mode); setTmpPlace(place); setGeoErr(null); setModal({ k: "where" }); };
 
   // ── Piezas de UI ──
@@ -457,7 +562,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   const locBtn = (c = "") => (
     <button className={`loc ${c}`} onClick={abrirWhere} aria-label={`${modoTxt} ${short}. Cambiar`}>
       <span className="lpin"><PinF /></span>
-      <span className="lmi"><Ic n={mn[2]} s={17} c="#A86E00" w={2.3} /></span>
+      <span className="lmi">{mn[2] === "bike" ? <Moto w={25} /> : <IcF n={mn[2]} s={19} />}</span>
       <span className="lt"><small>{modoTxt}</small><span className="la">{short}</span></span>
       <Ic n="chev" s={15} c="#A8A29E" w={2.4} /><span className="lsp" /><span className="lm"><Ic n={mn[2]} s={15} c="#FEAC01" w={2.3} />{mn[1]}</span>
     </button>
@@ -484,6 +589,13 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     );
   };
   const vegB = (d: MkPlato) => (d.dt === "VEGAN" ? <span className="veg"><Leaf />Vegano</span> : d.dt === "VEGETARIAN" ? <span className="veg"><Leaf />Vegetariano</span> : null);
+  // «Pide online» (diseño D): bolsita ámbar + «Pide online» + tiempo de entrega (o el estado si está cerrado).
+  const pideLn = (l: MkLocal) => {
+    if (mode === "local" || !l.cli) return null;
+    const est = estadoTxt(l);
+    const t = est || (mode === "retiro" ? (tiempo(l.tPick) ? `Listo en ${tiempo(l.tPick)}` : null) : tiempo(l.tDel));
+    return <div className={`pdl${est ? " off" : ""}`}><i><IcF n="bag" s={11} c="#fff" /></i><b>Pide online</b>{t ? <span>· {t}</span> : null}</div>;
+  };
   const okb = () => <span className="okb"><Ic n="bag" s={12} c="#A86E00" w={2.4} />Pide online</span>;
   const stB = (id: string) => (mode !== "local" && loc(id).cli ? okb() : null);
   const pct = (d: MkPlato) => (d.op && d.op > d.p ? Math.round((1 - d.p / d.op) * 100) : 0);
@@ -491,7 +603,8 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     const l = loc(id);
     const est = estadoTxt(l);
     const parts: React.ReactNode[] = [];
-    if (l.r) parts.push(<span key="r" style={{ display: "inline-flex", alignItems: "center", gap: 3 }}><Star /><b>{l.r.toFixed(1).replace(".", ",")}</b></span>);
+    // Estrellas propias de QuieroComer (encuesta a quienes pidieron aquí); no usamos Google.
+    if (l.qv) parts.push(<span key="r" style={{ display: "inline-flex", alignItems: "center", gap: 3 }}><Star /><b>{l.qv[0].toFixed(1).replace(".", ",")}</b><span style={{ color: "#A8A29E" }}>({l.qv[1]})</span></span>);
     if (l.km != null) parts.push(<span key="k">{kmTxt(l.km)}</span>);
     if (est) parts.push(<span key="e" className="cer">{est}</span>);
     else if (l.cli && mode === "despacho" && tiempo(l.tDel)) parts.push(<span key="t">{tiempo(l.tDel)}</span>);
@@ -520,7 +633,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
         {rk ? <div className="rk">{rk}º más pedido</div> : null}
         <h4>{d.n}</h4>
         <div className={`pr${d.op ? " of" : ""}`}>{$$(d.p)}{d.op ? <s className="op">{$$(d.op)}</s> : null}</div>
-        {pub ? null : <div className="lc ell">{l.km != null ? kmTxt(l.km) : ""}</div>}
+        {pub ? pideLn(l) : <div className="lc ell">{l.km != null ? kmTxt(l.km) : ""}</div>}
       </div>
     );
   };
@@ -534,7 +647,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     let bt: React.ReactNode, extra: React.ReactNode = null;
     if (canOrder(d.l)) bt = d.so ? <span className="scb">Agotado</span> : qty(d) && d.oq === 0 ? stepper(d) : <button className="btn" onClick={() => inc(d)}><Ic n="plus" s={15} c="#fff" w={2.8} /> Agregar</button>;
     else if (mode === "local") bt = <a className="gh" href={mapsUrl(l)} target="_blank" rel="noopener noreferrer"><Ic n="nav" s={14} /> Cómo llegar</a>;
-    else if (l.cli) { bt = <button className="gh" onClick={() => openLocal(l.id)}>Ver local</button>; extra = <div className="nc">{estadoTxt(l)}</div>; }
+    else if (l.cli) { bt = <button className="gh" onClick={() => openLocal(l.id)}>Ver local</button>; }
     else bt = <button className="gh" onClick={() => openLocal(l.id)}><Ic n="book" s={14} /> Ver carta</button>;
     const pc = pct(d);
     return (
@@ -543,7 +656,8 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
         <div className="i">
           <h4>{d.n}</h4>
           {d.ds ? <div className="ds">{d.ds}</div> : null}
-          <div className="lcl" onClick={() => openLocal(d.l)}>{logo(l, 20)}<span className="ell">{l.n} {l.km != null ? <span className="mut" style={{ fontWeight: 500 }}>· {kmTxt(l.km)}</span> : null}</span></div>
+          <div className="lcl" onClick={() => openLocal(d.l)}>{logo(l, 22)}<span className="lcl-t"><b className="ell">{l.n}</b><small className="ell">{[l.com, l.km != null ? kmTxt(l.km) : ""].filter(Boolean).join(" · ")}</small></span></div>
+          {pideLn(l)}
           {extra}
           <div className="bt"><div><div className={`pr${d.op ? " of" : ""}`}>{$$(d.p)}{d.op ? <s className="op">{$$(d.op)}</s> : null}</div></div>{bt}</div>
         </div>
@@ -641,6 +755,21 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   }
   const byOrder = (ds: MkPlato[]) => [...ds].sort((a, b) => (canOrder(a.l) ? 0 : loc(a.l).cli ? 1 : 2) - (canOrder(b.l) ? 0 : loc(b.l).cli ? 1 : 2) || (loc(a.l).km ?? 99) - (loc(b.l).km ?? 99));
   const cerca = (d: MkPlato) => (loc(d.l).km ?? 0) < 40;
+  // Local destacado de la portada: por ahora se elige solo (cerca, recibe pedidos, con fotos y lo que más se pide),
+  // rotando cada día entre los 3 mejores. Más adelante será un espacio pagado.
+  const destacado = useMemo(() => {
+    const pop = data.pop || {};
+    const por = new Map<string, MkPlato[]>();
+    for (const d of data.platos) if (d.im && !d.so) { const a = por.get(d.l) || []; a.push(d); por.set(d.l, a); }
+    const cands = [...por.entries()].map(([id, ds]) => ({ l: loc(id), ds })).filter(({ l, ds }) => l && l.cli && (l.km ?? 0) <= 25 && ds.length >= 4)
+      .map(({ l, ds }) => ({ l, ds, sc: (l.open ? 6 : 0) + ds.reduce((t, d) => t + Math.min(pop[d.id] || 0, 10), 0) * 0.3 + Math.min(ds.length, 20) * 0.2 + (l.qv ? l.qv[0] : 0) - Math.min(l.km ?? 10, 10) * 0.2 }))
+      .sort((a, b) => b.sc - a.sc).slice(0, 3);
+    if (!cands.length) return null;
+    const c = cands[Math.floor(Date.now() / 864e5) % cands.length];
+    const ds = [...c.ds].sort((a, b) => Number(b.hero) - Number(a.hero) || (pop[b.id] || 0) - (pop[a.id] || 0)).slice(0, 10);
+    return { l: c.l, ds };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data.platos, data.pop, L]);
   const [hist, setHist] = useState<string[]>([]);
   useEffect(() => { setHist(leer<string[]>("qc-demo-hist", [])); }, [view]);
   const porId = useMemo(() => new Map(data.platos.map((d) => [d.id, d])), [data.platos]);
@@ -1013,6 +1142,8 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   // El mapa completo se abre ENCIMA de la página (inicio o resultados), que queda montada debajo:
   // al volver no se recarga nada ni parpadea el mapa de inicio.
   const base: "inicio" | "res" = view === "mapa" ? volverA.current : view;
+  // Ícono del carrito siempre visible (se puede pedir a varios locales a la vez). En computador, con platos, se ve el botón grande.
+  const cartIco = mode !== "local" ? <button className={`hb cico${cartIds.length ? " onlym" : ""}`} onClick={() => setModal({ k: "cart" })} aria-label={cartIds.length ? `Ver mis pedidos (${cartIds.length})` : "Ver carrito"}><Ic n="bag" s={21} />{cartIds.length ? <span>{cartIds.length}</span> : null}</button> : null;
   const cartBtn = cartIds.length && mode !== "local" ? <button className="btn cartbtn" onClick={() => setModal({ k: "cart" })}><Ic n="bag" s={16} c="#fff" w={2.4} /> {cartIds.length} pedido{cartIds.length > 1 ? "s" : ""} · {$$(total)}</button> : null;
   const ids = [...new Set(res.list.map((d) => d.l))];
   const mapIds = (q ? ids : [...near.cli.map((l) => l.id), ...near.sc.slice(0, 60).map((l) => l.id)]).filter((id) => {
@@ -1064,7 +1195,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
       <div className="fm-map">
         {!gFail && data.mapsKey ? (
           <GMapa
-            apiKey={data.mapsKey} center={place} pins={pinsDe(mapIds, true)} sel={sel}
+            apiKey={data.mapsKey} center={place} pins={pinsDe(mapIds, true)} sel={sel} yo={yo} yoKey={yoKey}
             onSel={(id) => setSel(id)} onMapClick={() => setSel(null)} zoomCtl={!narrow}
             fitKey={`${place.lat},${place.lng}|${q}|${mode}|${f.onl}|${f.abierto}|${reFit}`} fitIds={q ? mapIds.slice(0, 12) : undefined}
             pad={narrow ? { top: 124, right: 24, bottom: 130, left: 24 } : { top: 84, right: 48, bottom: 40, left: 48 }}
@@ -1080,12 +1211,12 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
             <input value={qIn} onChange={(e) => setQIn(e.target.value)} enterKeyHint="search" placeholder="Busca un plato en el mapa" aria-label="Buscar en el mapa" />
             {q ? <button type="button" aria-label="Borrar búsqueda" onClick={() => go("", "mapa")}><Ic n="x" s={16} c="#78716C" /></button> : null}
           </form>
-          {conCarrito ? <button className="fm-b fm-cart" onClick={() => setModal({ k: "cart" })} aria-label="Ver mis pedidos"><Ic n="bag" s={19} /><span>{cartIds.length}</span></button> : null}
+          {mode !== "local" ? <button className="fm-b fm-cart" onClick={() => setModal({ k: "cart" })} aria-label="Ver mis pedidos"><Ic n="bag" s={19} />{cartIds.length ? <span>{cartIds.length}</span> : null}</button> : null}
         </div>
         <div className="chips">{mapChips}</div>
       </div>
       <div className="fm-locw">{locBtn()}</div>
-      <button className="fm-b fm-me" onClick={() => { setSel(null); setReFit((x) => x + 1); }} aria-label="Volver a mi ubicación"><Ic n="gps" s={20} c="#57534E" /></button>
+      <button className={`fm-b fm-me${yo ? " on" : ""}`} onClick={irAMi} aria-label="Ir a mi ubicación"><Ic n="gps" s={20} c={yo ? "#2563EB" : "#57534E"} /></button>
       <div className="fm-list" ref={carRef} onScroll={onCarScroll}>
         <div className="fm-h">{mapIds.length} {mapIds.length === 1 ? "local" : "locales"}{q ? ` con «${q}»` : ` cerca de ${short}`}</div>
         {mapIds.map((k) => mcard(k))}
@@ -1165,6 +1296,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
               <input value={qIn} onChange={(e) => setQIn(e.target.value)} enterKeyHint="search" placeholder="Plato, ingrediente o local" aria-label="Buscar" />
             </form>
             {locBtn("onlyd rs")}
+            {cartIco}
             {cartBtn}
             <a className="av onlyd" href="/entrar" aria-label="Entrar"><Ic n="user" s={18} c="#78716C" /></a>
           </div>
@@ -1178,6 +1310,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
             </div>
             {locBtn("hl")}
             <div className="hr1">
+              {cartIco}
               {cartBtn}
               <a className="av" href="/entrar" aria-label="Entrar"><Ic n="user" s={18} c="#78716C" /></a>
             </div>
@@ -1188,6 +1321,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
       {base === "inicio" ? (
         <main>
           <div className="w">
+            {valorarCard()}
             <div className="hero"><h1>Descubre qué y<br />dónde <b>comer</b></h1><p>Pides directo al local, sin intermediarios.</p></div>
             <div className="hsearch">
               <form className="big" onSubmit={(e) => { e.preventDefault(); go(qIn); }}>
@@ -1214,6 +1348,26 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
 
             {secciones.volver.length ? seccion("mk-volver", "Volver a pedir", "Lo que ya pediste, a un toque", secciones.volver) : null}
             {secciones.paraTi.length >= 2 ? seccion("mk-parati", "Para ti", secciones.personal ? "Inspirado en lo que pediste y buscaste" : `Lo más rico cerca de ${short}`, secciones.paraTi) : null}
+            {destacado ? (
+              <div className="sec" id="mk-dest">
+                <div className="sh"><h2>Local destacado<small>Elegido para ti esta semana</small></h2></div>
+                <div className="dest">
+                  <div className="dest-bn" onClick={() => openLocal(destacado.l.id)}>
+                    {destacado.l.cover ? <img className="c" src={img(destacado.l.cover, 900)} alt="" loading="lazy" /> : null}
+                    <span className="dest-tg">Destacado</span>
+                  </div>
+                  <div className="dest-hd" onClick={() => openLocal(destacado.l.id)}>
+                    {logo(destacado.l, 58)}
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div className="nm"><h3 className="ell">{destacado.l.n}</h3>{stB(destacado.l.id)}</div>
+                      {meta(destacado.l.id)}
+                    </div>
+                  </div>
+                  <Carrusel cls="rail" n={destacado.ds.length} foto>{destacado.ds.map((d) => dcard(d, 0, false))}</Carrusel>
+                  <button className="btn dest-b" onClick={() => openLocal(destacado.l.id)}>Ver toda la carta <Ic n="right" s={16} c="#fff" w={2.6} /></button>
+                </div>
+              </div>
+            ) : null}
             {secciones.juntos.length >= 2 ? seccion("mk-juntos", "Los que pidieron lo mismo que tú también pidieron", "Según pedidos reales en QuieroComer", secciones.juntos) : null}
             {secciones.masPedido.length >= 4 ? seccion("mk-mas", "Lo más pedido", "Pedidos reales de los últimos 30 días", secciones.masPedido, undefined, true) : null}
 
@@ -1266,7 +1420,21 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
                   {([["platos", `Platos (${res.list.length})`], ["locales", `Por local (${ids.length})`]] as [Tab, string][]).map(([k, n]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{n}</button>)}
                   <button onClick={() => abrirVista("mapa")}><Ic n="map" s={15} /> Mapa</button>
                 </div>
-                <div className="cnt">{q ? `«${q}»` : "Todos los platos"} <span>· {res.list.length} platos en {ids.length} locales</span></div>
+                <div className="cnt-r">
+                  <div className="cnt">{q ? `«${q}»` : "Todos los platos"} <span>· {res.list.length} platos en {ids.length} locales</span></div>
+                  {tab === "platos" ? (
+                    <label className="ord"><Ic n="sort" s={14} c="#A86E00" w={2.4} />
+                      <select value={orden} onChange={(e) => { setOrden(e.target.value as typeof orden); setNVer(48); }} aria-label="Ordenar platos">
+                        <option value="rec">Recomendados</option>
+                        <option value="cerca">Más cerca</option>
+                        <option value="barato">Menor precio</option>
+                        <option value="caro">Mayor precio</option>
+                        <option value="valor">Mejor valorados</option>
+                      </select>
+                      <Ic n="chev" s={13} c="#A86E00" w={2.4} />
+                    </label>
+                  ) : null}
+                </div>
                 {!res.list.length ? (
                   <div className="empty">No encontramos platos con esa búsqueda.<br /><button className="lnk" style={{ marginTop: 8 }} onClick={() => { setF({ max: 0, veg: false, vgt: false, abierto: false, onl: false }); go(""); }}>Ver todos los platos</button></div>
                 ) : tab === "platos" ? (
