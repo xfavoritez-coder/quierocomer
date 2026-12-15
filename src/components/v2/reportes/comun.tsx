@@ -55,6 +55,8 @@ export const addM = (ymd: string, n: number) => {
 export const diasEntre = (a: string, b: string) => Math.round((D(b).getTime() - D(a).getTime()) / 864e5);
 export const diaCorto = (ymd: string) => `${D(ymd).getUTCDate()} ${MES[D(ymd).getUTCMonth()]}`;
 export const diaSem = (ymd: string) => `${DSEM[D(ymd).getUTCDay()]} ${D(ymd).getUTCDate()}`;
+/** Nombre corto de un rango para «vs …»; con el año si no es el año en curso. */
+export const rangoNombre = (a: string, b: string) => `${rangoTxt(a, b)}${b.slice(0, 4) !== hoyCL().slice(0, 4) ? ` ${b.slice(0, 4)}` : ""}`;
 export const rangoTxt = (a: string, b: string) => {
   if (a === b) return diaCorto(a);
   const da = D(a), db = D(b);
@@ -62,7 +64,7 @@ export const rangoTxt = (a: string, b: string) => {
 };
 
 export const PERIODOS: [string, string][] = [["hoy", "Hoy"], ["ayer", "Ayer"], ["esta-semana", "Esta semana"], ["semana-pasada", "Semana pasada"], ["este-mes", "Este mes"], ["mes-pasado", "Mes pasado"], ["personalizado", "Personalizado"]];
-export const COMPARAR: [string, string][] = [["semana-pasada", "Semana pasada"], ["mismo-dia", "Mismo día semana pasada"], ["mes-pasado", "Mes pasado"], ["ano-pasado", "Mismo período año pasado"], ["nada", "No comparar"]];
+export const COMPARAR: [string, string][] = [["semana-pasada", "Semana pasada"], ["mismo-dia", "Mismo día semana pasada"], ["mes-pasado", "Mes pasado"], ["ano-pasado", "Mismo período año pasado"], ["personalizado", "Fechas personalizadas"], ["nada", "No comparar"]];
 export const CANALES: [Canal | "todos", string][] = [["todos", "Todos los canales"], ["mesa", "Mesa"], ["tienda", "Tienda online"], ["app", "App"], ["rapida", "Venta rápida"], ["retiro", "Retiro"], ["ws", "WhatsApp"], ["apps", "Uber Eats y PedidosYa"]];
 
 export type Rango = { from: string; to: string; nombre: string; fechas: string };
@@ -92,10 +94,22 @@ export function rango(periodo: string, desde: string | null, hasta: string | nul
 // del rango, sin comparar (se puede elegir una comparación a mano).
 export const compararDefecto = (periodo: string) => (periodo === "hoy" || periodo === "ayer" ? "mismo-dia" : periodo === "este-mes" || periodo === "mes-pasado" ? "mes-pasado" : periodo === "personalizado" ? "nada" : "semana-pasada");
 /** Rango de comparación, recortado a los días que ya pasaron del período actual (comparación justa). */
-export function rangoComparar(r: Rango, cmp: string): { from: string; to: string } | null {
+// Fechas personalizadas (dueño, dic 2026): el rango que elijas en «Comparar con» (?cdesde=&chasta=). Si aún no hay
+// fechas, se propone el mismo largo justo antes del período.
+export function rangoComparar(r: Rango, cmp: string, cdesde?: string | null, chasta?: string | null): { from: string; to: string } | null {
   if (cmp === "nada") return null;
   const hoy = hoyCL();
   const hastaReal = r.to > hoy ? (r.from > hoy ? r.from : hoy) : r.to;
+  if (cmp === "personalizado") {
+    const ok = (x?: string | null): x is string => !!x && /^\d{4}-\d{2}-\d{2}$/.test(x);
+    if (ok(cdesde) && ok(chasta)) {
+      let from = cdesde <= chasta ? cdesde : chasta; const to = cdesde <= chasta ? chasta : cdesde;
+      if (diasEntre(from, to) > 366) from = addD(to, -366);
+      return { from, to };
+    }
+    const largo = diasEntre(r.from, hastaReal);
+    return { from: addD(r.from, -largo - 1), to: addD(r.from, -1) };
+  }
   const mover = (x: string) => (cmp === "mes-pasado" ? addM(x, -1) : cmp === "ano-pasado" ? addM(x, -12) : addD(x, -7));
   return { from: mover(r.from), to: mover(hastaReal) };
 }

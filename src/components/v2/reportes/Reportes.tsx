@@ -11,7 +11,7 @@ import { useAdminSession } from "@/lib/admin/useAdminSession";
 import { useVistaSucursal } from "@/components/v2/vistaSucursal";
 import { Btn, Stats, Toast, V2Styles, fmt, Girando } from "@/components/v2/ui";
 import {
-  addD, Barras, BarrasH, CANALES, COMPARAR, Caja, Delta, PERIODOS, SinDatos, compararDefecto, diaCorto, diaSem, hoyCL, plata, num, pct, rango, rangoComparar, rangoTxt, useJson, ordenTabla,
+  addD, Barras, BarrasH, CANALES, COMPARAR, Caja, Delta, PERIODOS, SinDatos, compararDefecto, diaCorto, diaSem, hoyCL, plata, num, pct, rango, rangoComparar, rangoNombre, rangoTxt, useJson, ordenTabla,
   type Agg, type Canal, type MenuRep, type Rango, type Reporte,
 } from "./comun";
 import { ClientesTab, DeliveryTab, FinanzasTab, LoyaltyTab, MenuTab, MesasTab, SugerenciasTab, TiendaTab, RpOtrosStyles } from "./Pestanas";
@@ -109,12 +109,17 @@ export default function ReportesV2({ ambito }: { ambito?: "tienda" } = {}) {
   const periodo = PERIODOS.some((p) => p[0] === sp.get("periodo")) ? (sp.get("periodo") as string) : "esta-semana";
   const r = useMemo(() => rango(periodo, sp.get("desde"), sp.get("hasta")), [periodo, sp]);
   const cmpKey = COMPARAR.some((c) => c[0] === sp.get("comparar")) ? (sp.get("comparar") as string) : compararDefecto(periodo);
-  const cmp = useMemo(() => rangoComparar(r, cmpKey), [r, cmpKey]);
+  const cmp = useMemo(() => rangoComparar(r, cmpKey, sp.get("cdesde"), sp.get("chasta")), [r, cmpKey, sp]);
+  // Elegir comparación: «Fechas personalizadas» parte con el mismo largo justo antes del período (se puede cambiar).
+  const elegirCmp = (k: string) => {
+    if (k === "personalizado") { const d = rangoComparar(r, "personalizado"); setSp({ comparar: k, cdesde: d?.from || null, chasta: d?.to || null }); }
+    else setSp({ comparar: k === compararDefecto(periodo) ? null : k, cdesde: null, chasta: null });
+  };
   const canal = (CANALES.some((c) => c[0] === sp.get("canal") && c[0] !== "todos") ? sp.get("canal") : enTienda && sp.get("canal") !== "todos" ? "tienda" : null) as Canal | null;
   // En Tienda online lo normal es el canal tienda (no se escribe) y «todos» sí se escribe.
   const canalParam = (v: string) => enTienda ? (v === "tienda" ? null : v) : (v === "todos" ? null : v);
   const canalNombre = (CANALES.find((c) => c[0] === (canal || "todos")) as [string, string])[1];
-  const cmpNombre = cmpKey === "nada" ? null : (COMPARAR.find((c) => c[0] === cmpKey) as [string, string])[1];
+  const cmpNombre = cmpKey === "nada" ? null : cmpKey === "personalizado" ? (cmp ? rangoNombre(cmp.from, cmp.to) : null) : (COMPARAR.find((c) => c[0] === cmpKey) as [string, string])[1];
 
   const est = useJson<{ loyalty: boolean }>(rid && !ids ? `/api/panel/reportes-v2/modulos?restaurantId=${rid}&que=estado&from=${r.from}&to=${r.to}` : null);
   const mods: Mods = {
@@ -158,14 +163,14 @@ export default function ReportesV2({ ambito }: { ambito?: "tienda" } = {}) {
             <Clock /><b>{r.nombre}</b><span className="q-rp-dt">{r.fechas}</span><ChevronDown />
             <select value={periodo} onChange={(e) => {
               const v = e.target.value;
-              if (v === "personalizado") setSp({ periodo: v, desde: r.from, hasta: r.to, comparar: null });
-              else setSp({ periodo: v === "esta-semana" ? null : v, desde: null, hasta: null, comparar: null });
+              if (v === "personalizado") setSp({ periodo: v, desde: r.from, hasta: r.to, comparar: null, cdesde: null, chasta: null });
+              else setSp({ periodo: v === "esta-semana" ? null : v, desde: null, hasta: null, comparar: null, cdesde: null, chasta: null });
             }} aria-label="Período">{PERIODOS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
           </label>
           {!movil && (<>
             <label className="q-rp-sel">
               <span>{cmpNombre ? `vs ${cmpNombre}` : "Sin comparar"}</span><ChevronDown />
-              <select value={cmpKey} onChange={(e) => setSp({ comparar: e.target.value === compararDefecto(periodo) ? null : e.target.value })} aria-label="Comparar con">
+              <select value={cmpKey} onChange={(e) => elegirCmp(e.target.value)} aria-label="Comparar con">
                 {COMPARAR.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
               </select>
             </label>
@@ -180,10 +185,17 @@ export default function ReportesV2({ ambito }: { ambito?: "tienda" } = {}) {
           {movil && <button className="q-rp-ic" onClick={() => setSp({ filtros: "1" })} aria-label="Más filtros"><SlidersHorizontal />{filtrosActivos && <i />}</button>}
           <Exportar movil={movil} onCsv={() => exportarCsv(pestana, r, say)} />
         </div>
-        {periodo === "personalizado" && (
+        {(periodo === "personalizado" || (cmpKey === "personalizado" && cmp)) && (
           <div className="q-rp-cus">
-            <label>Desde<input type="date" value={r.from} max={r.to} onChange={(e) => e.target.value && setSp({ desde: e.target.value })} /></label>
-            <label>Hasta<input type="date" value={r.to} min={r.from} onChange={(e) => e.target.value && setSp({ hasta: e.target.value })} /></label>
+            {periodo === "personalizado" && <div className="q-rp-cusg">
+              <label>Desde<input type="date" value={r.from} max={r.to} onChange={(e) => e.target.value && setSp({ desde: e.target.value })} /></label>
+              <label>Hasta<input type="date" value={r.to} min={r.from} onChange={(e) => e.target.value && setSp({ hasta: e.target.value })} /></label>
+            </div>}
+            {cmpKey === "personalizado" && cmp && <div className="q-rp-cusg q-rp-cusc">
+              <span className="q-rp-cust">Comparar con</span>
+              <label>Desde<input type="date" value={cmp.from} max={cmp.to} onChange={(e) => e.target.value && setSp({ cdesde: e.target.value, chasta: cmp.to })} /></label>
+              <label>Hasta<input type="date" value={cmp.to} min={cmp.from} onChange={(e) => e.target.value && setSp({ cdesde: cmp.from, chasta: e.target.value })} /></label>
+            </div>}
           </div>
         )}
       </>)}
@@ -207,7 +219,7 @@ export default function ReportesV2({ ambito }: { ambito?: "tienda" } = {}) {
           <div className="q-rp-sh" role="dialog" aria-modal="true" aria-label="Filtros del reporte">
             <div className="q-rp-shh"><b>Filtros del reporte</b><button className="q-btn q-ghost q-ico" onClick={() => setSp({ filtros: null })} aria-label="Cerrar"><X /></button></div>
             <div className="q-eb">Comparar con</div>
-            <div className="q-rp-opts">{COMPARAR.map(([k, l]) => <button key={k} className={cmpKey === k ? "on" : ""} onClick={() => setSp({ comparar: k === compararDefecto(periodo) ? null : k })}>{l}</button>)}</div>
+            <div className="q-rp-opts">{COMPARAR.map(([k, l]) => <button key={k} className={cmpKey === k ? "on" : ""} onClick={() => elegirCmp(k)}>{l}</button>)}</div>
             {vende && <><div className="q-eb">Canal</div>
             <div className="q-rp-opts">{CANALES.map(([k, l]) => <button key={k} className={(canal || "todos") === k ? "on" : ""} onClick={() => setSp({ canal: canalParam(k) })}>{l}</button>)}</div></>}
             <div className="q-rp-shf"><Btn kind="pri" onClick={() => setSp({ filtros: null })}>Ver reporte</Btn></div>
@@ -591,7 +603,8 @@ export function RpStyles() {
     .q-rp-menu{position:absolute;right:0;top:calc(100% + 6px);background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 30px rgba(23,22,15,.14);padding:6px;min-width:210px;z-index:20;display:flex;flex-direction:column}
     .q-rp-menu button{display:flex;align-items:center;gap:9px;padding:9px 10px;border-radius:8px;font-weight:600;font-size:13.5px;color:var(--ink2);text-align:left}
     .q-rp-menu button:hover{background:var(--hover)}.q-rp-menu svg{width:16px;height:16px}
-    .q-rp-cus{display:flex;gap:10px;margin:-4px 0 12px;flex-wrap:wrap}
+    .q-rp-cus{display:flex;gap:10px 22px;margin:-4px 0 12px;flex-wrap:wrap}.q-rp-cusg{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+    .q-rp-cust{font-size:12px;font-weight:700;color:#A86E00;background:#FFF4D6;border:1px solid #F7DD9A;border-radius:999px;padding:4px 10px;white-space:nowrap}
     .q-rp-cus label{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--ink3)}
     .q-rp-cus input{font:inherit;padding:8px 10px;border:1px solid var(--pline);border-radius:10px;background:#fff;color:var(--ink)}
     .q-rp-cmpm{font-size:12.5px;color:var(--ink3);margin:-4px 2px 12px}
