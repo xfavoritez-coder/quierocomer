@@ -253,7 +253,7 @@ export default function RecetasV2() {
             </>)}
 
           {pestana === "preparaciones" && (!preps.length
-            ? <Box><Empty title="Aún no hay preparaciones" text="Una salsa, unos garbanzos cocidos: lo que haces por tanda y usas en varios platos."
+            ? <Box><Empty title="Aún no hay preparaciones" text="Una salsa, unos garbanzos cocidos: lo que haces por lote y usas en varios platos."
                 action={<Btn kind="pri" onClick={() => go({ preparacion: "nueva" })}><Plus />Nueva preparación</Btn>} /></Box>
             : <>
               <div className="rc2-list" hidden={!!t && !preps.some((p) => calza(insById.get(p.insumoId)?.nombre))}>
@@ -266,7 +266,7 @@ export default function RecetasV2() {
                     <div key={p.id} className="rc2-row rc2-prow" role="button" tabIndex={0} onClick={() => go({ preparacion: p.id, plato: null, producir: null })}
                       onKeyDown={(e) => { if (e.key === "Enter") go({ preparacion: p.id }); }}>
                       <Thumb name={i.nombre} prep />
-                      <span className="rc2-nm"><b>{i.nombre}</b><small>Rinde {fq(p.rinde, i.unidadBase)} por tanda · {plural(p.lineas.length, "ingrediente")}{anid && <> · <em className="rc2-iv">usa otra preparación</em></>}</small></span>
+                      <span className="rc2-nm"><b>{i.nombre}</b><small>Rinde {fq(p.rinde, i.unidadBase)} por lote · {plural(p.lineas.length, "ingrediente")}{anid && <> · <em className="rc2-iv">usa otra preparación</em></>}</small></span>
                       <span className="rc2-cst is-hay"><small>Hay</small><b className={i.stockActual < 0 ? "rc2-dn" : ""}>{fq(i.stockActual, i.unidadBase)}</b></span>
                       <span className="rc2-cst rc2-d"><small>Costo</small><b>{c.sinPrecio ? "—" : `${fmt(c.valor)}/${u(i.unidadBase)}`}</b></span>
                       <Btn className="rc2-sm" onClick={(e) => { e.stopPropagation(); go({ producir: p.id, preparacion: null, plato: null }); }}>Producir</Btn>
@@ -274,7 +274,7 @@ export default function RecetasV2() {
                   );
                 })}
               </div>
-              <p className="rc2-hint">Una preparación se hace por tanda (una olla, una bandeja). Puede llevar otra preparación: el hummus usa garbanzos cocidos y salsa tahini. Si cambia el precio de un insumo, se actualizan todas las que lo usan.</p>
+              <p className="rc2-hint">Una preparación se hace por lote (una olla, una bandeja). Puede llevar otra preparación: el hummus usa garbanzos cocidos y salsa tahini. Si cambia el precio de un insumo, se actualizan todas las que lo usan.</p>
             </>)}
 
           {pestana === "por-revisar" && (revisar.length
@@ -617,7 +617,7 @@ function PanelPrep({ restaurantId, prep, preps, insumos, platos, recetas, prepBy
       if (r.modo === "tal_cual" && r.insumoId === prep.insumoId) out.push({ n: p.nombre, q: "1 por venta" });
       r.lineas.filter((l) => l.insumoId === prep.insumoId).forEach((l) => out.push({ n: p.nombre, q: `${fq(l.cantidad, l.unidad)} por ${l.tipo === "envase" ? "pedido para llevar" : "plato"}` }));
     }
-    for (const o of preps) if (o.id !== prep.id) o.lineas.filter((l) => l.insumoId === prep.insumoId).forEach((l) => out.push({ n: insById.get(o.insumoId)?.nombre || "", q: `${fq(l.cantidad, l.unidad)} por tanda`, prep: true }));
+    for (const o of preps) if (o.id !== prep.id) o.lineas.filter((l) => l.insumoId === prep.insumoId).forEach((l) => out.push({ n: insById.get(o.insumoId)?.nombre || "", q: `${fq(l.cantidad, l.unidad)} por lote`, prep: true }));
     return out;
   }, [prep, recetas, platos, preps, insById]);
 
@@ -658,8 +658,8 @@ function PanelPrep({ restaurantId, prep, preps, insumos, platos, recetas, prepBy
         <small className="rc2-ph">Una olla, una bandeja, un lote. Ej: la salsa se hace de a 2 litros.</small>
       </div>
       <div className="rc2-sec">
-        <h4>Ingredientes <small>por tanda</small></h4>
-        <Lineas lineas={ls} setLineas={setLs} insById={insById} prepByIns={prepByIns} calc={calc} pie="Costo de la tanda" />
+        <h4>Ingredientes <small>por lote</small></h4>
+        <Lineas lineas={ls} setLineas={setLs} insById={insById} prepByIns={prepByIns} calc={calc} pie="Costo del lote" />
         <Buscador placeholder="Agregar insumo o preparación…" opciones={opciones} insById={insById} prepByIns={prepByIns} calc={calc}
           onPick={(i) => { if (!ls.some((l) => l.insumoId === i.id)) setLs([...ls, nuevaLinea(i)]); }} />
         {ls.length > 0 && num(rinde) > 0 && (
@@ -708,7 +708,7 @@ function PanelProducir({ restaurantId, prep, insById, onClose, onSaved }: {
     <Panel open onClose={onClose} title={`Producir ${yo.nombre}`}>
       {err && <div className="q-err" style={{ marginTop: 16 }}>{err}</div>}
       <div className="rc2-pq">
-        <span>¿Cuántas tandas?</span>
+        <span>¿Cuántos lotes?</span>
         <div className="rc2-stp">
           <button type="button" aria-label="Menos" disabled={n <= 1} onClick={() => setN(Math.max(1, n - 1))}><Minus /></button>
           <b>{n}</b>
@@ -726,7 +726,7 @@ function PanelProducir({ restaurantId, prep, insById, onClose, onSaved }: {
       {filas.some((f) => !f.ok) && <small className="rc2-ph">Si algo no alcanza, se descuenta lo que hay. Corrígelo después con una compra o un conteo.</small>}
       <div className="rc2-acts rc2-pqa">
         <Btn onClick={onClose}>Cancelar</Btn>
-        <Btn kind="pri" disabled={saving || !prep.lineas.length} onClick={producir}>{saving ? "Produciendo…" : `Producir ${plural(n, "tanda")}`}</Btn>
+        <Btn kind="pri" disabled={saving || !prep.lineas.length} onClick={producir}>{saving ? "Produciendo…" : `Producir ${plural(n, "lote")}`}</Btn>
       </div>
     </Panel>
   );

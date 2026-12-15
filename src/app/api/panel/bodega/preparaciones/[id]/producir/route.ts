@@ -23,7 +23,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const g = await bodegaDelLocal(req, restaurantId);
   if ("res" in g) return g.res;
   const tandas = Number(body?.tandas);
-  if (!Number.isFinite(tandas) || tandas <= 0 || tandas > 1000) return NextResponse.json({ error: "Cantidad de tandas inválida" }, { status: 400 });
+  if (!Number.isFinite(tandas) || tandas <= 0 || tandas > 1000) return NextResponse.json({ error: "Cantidad de lotes inválida" }, { status: 400 });
   const registradoPor = await quienEs(req);
 
   try {

@@ -98,7 +98,7 @@ export function leerPreparacion(body: any): { nombre: string; rinde: number; uni
   const rinde = Number(body?.rinde);
   const unidad = UNIDADES_OK.includes(body?.unidad) ? (body.unidad as string) : "";
   if (!nombre) return { error: "Ponle un nombre" };
-  if (!Number.isFinite(rinde) || rinde <= 0) return { error: "Escribe cuánto rinde una tanda" };
+  if (!Number.isFinite(rinde) || rinde <= 0) return { error: "Escribe cuánto rinde un lote" };
   if (!unidad) return { error: "Elige la unidad" };
   return { nombre, rinde, unidad, lineas: leerLineas(body?.lineas) };
 }
