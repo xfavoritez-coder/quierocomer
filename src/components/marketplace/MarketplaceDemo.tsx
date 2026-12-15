@@ -600,7 +600,10 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   // «Pide online» (diseño D): bolsita ámbar + «Pide online» + tiempo de entrega (o el estado si está cerrado).
   const pideLn = (l: MkLocal) => {
     if (mode === "local" || !l.cli) return null;
-    const est = estadoTxt(l);
+    const e0 = estadoTxt(l);
+    // Corto: la foto ya dice «Cerrado», aquí basta la hora en que abre.
+    const hora = e0 && !l.open ? /a las (\d{1,2}:\d{2})/.exec(e0)?.[1] : null;
+    const est = e0 && !l.open ? (hora ? `Abre ${hora}` : "Cerrado") : e0;
     const t = est || (mode === "retiro" ? (tiempo(l.tPick) ? `Listo en ${tiempo(l.tPick)}` : null) : tiempo(l.tDel));
     return <div className={`pdl${est ? " off" : ""}`}><i><IcF n="bag" s={11} c="#fff" /></i><b>Pide online</b>{t ? <span>· {t}</span> : null}</div>;
   };
@@ -931,7 +934,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   const rail = (ds: MkPlato[], rk = false) => <Carrusel cls="rail" n={ds.length} foto>{ds.map((d, i) => dcard(d, rk && i < 3 ? i + 1 : 0))}</Carrusel>;
   const seccion = (id: string, titulo: string, sub: string, ds: MkPlato[], ver?: () => void, rk = false) => (
     <div className="sec" id={id}>
-      <div className="sh"><h2>{titulo}<small>{sub}</small></h2>{ver ? <a onClick={ver}>Ver todo</a> : null}</div>
+      <div className="sh"><h2>{titulo}{sub ? <small>{sub}</small> : null}</h2>{ver ? <a onClick={ver}>Ver todo</a> : null}</div>
       {rail(ds, rk)}
     </div>
   );
@@ -1390,7 +1393,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
             {secciones.paraTi.length >= 2 ? seccion("mk-parati", "Para ti", secciones.personal ? "Inspirado en lo que pediste y buscaste" : `Lo más rico cerca de ${short}`, secciones.paraTi) : null}
             {destacado ? (
               <div className="sec" id="mk-dest">
-                <div className="sh"><h2>Local destacado<small>Elegido para ti esta semana</small></h2></div>
+                <div className="sh"><h2>Local destacado</h2></div>
                 <div className="dest">
                   <div className="dest-bn" onClick={() => openLocal(destacado.l.id)}>
                     {destacado.l.cover || destacado.ds[0]?.im ? <img className="c" src={img(destacado.l.cover || destacado.ds[0].im, 828)} alt="" loading="lazy"
@@ -1413,7 +1416,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
               </div>
             ) : null}
             {secciones.juntos.length >= 2 ? seccion("mk-juntos", "Los que pidieron lo mismo que tú también pidieron", "Según pedidos reales en QuieroComer", secciones.juntos) : null}
-            {secciones.masPedido.length >= 4 ? seccion("mk-mas", "Lo más pedido", "Pedidos reales de los últimos 30 días", secciones.masPedido, undefined, true) : null}
+            {secciones.masPedido.length >= 4 ? seccion("mk-mas", "Lo más pedido", "", secciones.masPedido, undefined, true) : null}
 
             <div className="sec"><div className="sh"><h2>Cerca de ti<small>{mode === "local" ? "Para ir ahora, ordenados por distancia" : mode === "retiro" ? "Para retirar camino a casa" : "Ordenados por distancia"}</small></h2><a onClick={() => go("", "mapa")}>Ver mapa</a></div>
               <div className="map hmap" ref={prevRef} role="button" aria-label="Abrir el mapa completo" onClick={() => go("", "mapa")}>

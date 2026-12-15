@@ -619,8 +619,8 @@
 .mk .fm-me.on{box-shadow:0 0 0 2px #BFDBFE,0 4px 14px rgba(87,83,78,.22)}
 .mk .pdl{display:flex;align-items:center;gap:5px;margin-top:5px;font-size:12px;line-height:1.2;color:var(--t2);min-width:0;white-space:nowrap}
 .mk .pdl i{width:17px;height:17px;border-radius:6px;background:var(--a);display:inline-flex;align-items:center;justify-content:center;flex:none}
-.mk .pdl b{color:var(--sat);font-weight:800;letter-spacing:-.01em}
-.mk .pdl span{overflow:hidden;text-overflow:ellipsis;font-weight:500}
+.mk .pdl b{color:var(--sat);font-weight:800;letter-spacing:-.01em;flex:none}
+.mk .pdl span{overflow:hidden;text-overflow:ellipsis;font-weight:500;min-width:0}
 .mk .pdl.off i{background:#D6D3D1}
 .mk .pdl.off b{color:var(--t2)}
 .mk .lmi svg.mdi{width:18px;height:18px}
