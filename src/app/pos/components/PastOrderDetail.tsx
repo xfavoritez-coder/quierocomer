@@ -198,7 +198,7 @@ const GREEN = '#16a34a'
 const PAY_METHODS: [string, string][] = [['efectivo', 'Efectivo'], ['debito', 'Débito'], ['credito', 'Crédito'], ['transferencia', 'Transferencia']]
 
 export default function PastOrderDetail({
-  order, restaurantId, onClose, onRefresh, branchName, backLabel, mobileClose,
+  order, restaurantId, onClose, onRefresh, branchName, backLabel, mobileClose, soloLectura,
 }: {
   order: PastOrder
   restaurantId: string
@@ -208,6 +208,9 @@ export default function PastOrderDetail({
   backLabel?: string
   /** Muestra la X sutil arriba a la derecha (para bottom sheets en mobile) */
   mobileClose?: boolean
+  /** Solo para mirar (panel › Reportes): sin editar cliente, propina ni forma de pago, sin imprimir ni anular.
+   *  Se puede ver y descargar todo. En el POS no se pasa y queda igual que siempre. */
+  soloLectura?: boolean
 }) {
   const canceled = order.posStatus === 'canceled'
   const paid = order.paidAmount >= order.totalAmount && (order.totalAmount > 0 || (order.discountAmount || 0) > 0)
@@ -551,13 +554,13 @@ export default function PastOrderDetail({
             <div style={{ fontWeight: 800, fontSize: 19, color: 'var(--ink)', lineHeight: 1.2 }}>
               {displayName(order.customerName || 'Cliente')}
             </div>
-            <button
+            {!soloLectura && <button
               onClick={() => { setEditName(order.customerName || ''); setEditPhone(order.customerPhone || ''); setEditCustomer(true) }}
               title="Editar cliente"
               style={{ display: 'inline-flex', alignItems: 'center', flexShrink: 0, background: 'none', border: 'none', cursor: 'pointer', padding: 4, color: 'var(--ink-3)', lineHeight: 0 }}
             >
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-            </button>
+            </button>}
             {order.customerPhone && customerCount !== null && (
               <button
                 onClick={() => setShowCustomerHistory(true)}
@@ -636,7 +639,7 @@ export default function PastOrderDetail({
           </div>
         )}
         {/* Cuando Delifast cancela y el pedido no está entregado: marcar manualmente */}
-        {isDelivery && delifastCancelled && order.posStatus !== 'canceled' && !order.opsDeliveredAt && (
+        {!soloLectura && isDelivery && delifastCancelled && order.posStatus !== 'canceled' && !order.opsDeliveredAt && (
           <button
             disabled={markingDelivered}
             onClick={handleMarkDelivered}
@@ -696,7 +699,7 @@ export default function PastOrderDetail({
             const manualVal = tipLocal !== undefined ? tipLocal : (order.tipManual ?? null)
             const effTip = manualVal ?? (order.tipAmount ?? 0)
             const isManual = manualVal !== null
-            const canEdit = isDelivery && !canceled
+            const canEdit = isDelivery && !canceled && !soloLectura
             if (!canEdit && effTip <= 0) return null
             const driver = (order.assignedTo || '').trim()
             return (
@@ -747,7 +750,7 @@ export default function PastOrderDetail({
                 <div style={{ marginTop: 4, fontSize: 11.5, color: 'var(--ink-3)' }}>Anulado por <b style={{ fontWeight: 700, color: 'var(--ink-2)' }}>{cancelBy}</b></div>
               )}
               {/* Corregir la forma de pago de un pedido ya cobrado (ej. se marcó débito y fue efectivo). */}
-              {paid && payMethod && !canceled && (
+              {paid && payMethod && !canceled && !soloLectura && (
                 <div style={{ marginTop: 8 }}>
                   {methodOpen ? (
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
@@ -781,7 +784,7 @@ export default function PastOrderDetail({
               </button>
             ) : hasBoleta ? (
               <>
-                <button
+                {!soloLectura && <button
                   disabled={printingBoleta}
                   onClick={handlePrintBoleta}
                   style={{
@@ -793,7 +796,7 @@ export default function PastOrderDetail({
                 >
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
                   {printingBoleta ? 'Imprimiendo…' : 'Imprimir boleta'}
-                </button>
+                </button>}
                 {(order.boletaFolio != null || order.boletaDteId) && (
                   <button
                     disabled={descBusy === 'boleta'}
@@ -805,7 +808,7 @@ export default function PastOrderDetail({
                   </button>
                 )}
               </>
-            ) : (
+            ) : soloLectura ? null : (
               <button
                 disabled={printingTicket}
                 onClick={handlePrintTicket}
@@ -825,7 +828,7 @@ export default function PastOrderDetail({
             Los pagados con boleta se anulan por la NC de abajo; los Webpay elegibles por el
             bloque de reembolso. Al anular: posStatus='canceled' → desaparece del repartidor y
             deja de contar en asistenciarestaurante.cl/propinas. */}
-        {!canceled && !canceledLocal && !anulada && !hasBoleta && !(refundInfo && (refundInfo.eligible || refundInfo.refunded)) && (
+        {!soloLectura && !canceled && !canceledLocal && !anulada && !hasBoleta && !(refundInfo && (refundInfo.eligible || refundInfo.refunded)) && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '12px', borderRadius: 10, border: '1px solid var(--line)', background: 'var(--surface)' }}>
             {!cancelOpen ? (
               <>
@@ -859,7 +862,7 @@ export default function PastOrderDetail({
         )}
 
         {/* Anular con nota de crédito (solo pagados con boleta/factura emitida) */}
-        {paid && !canceled && (order.boletaFolio != null || order.boletaDteId) && (
+        {paid && !canceled && (order.boletaFolio != null || order.boletaDteId) && (!soloLectura || anulada) && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '12px', borderRadius: 10, border: `1px solid ${anulada ? 'rgba(239,68,68,0.35)' : 'var(--line)'}`, background: anulada ? 'rgba(239,68,68,0.06)' : 'var(--surface)' }}>
             {anulada ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center' }}>
@@ -911,6 +914,7 @@ export default function PastOrderDetail({
             botón "Anular pedido" de aquí. El reembolso aparece solo una vez anulado. */}
         {(() => {
           if (!refundInfo || (!refundInfo.eligible && !refundInfo.refunded)) return null
+          if (soloLectura && !refundInfo.refunded) return null
           const anulado = anulada || canceled || canceledLocal
           // Pedido con boleta aún no anulado: se anula por la NC → acá no mostramos nada todavía.
           if (!refundInfo.refunded && !anulado && hasBoleta) return null

@@ -359,7 +359,7 @@ function DetalleDelivery({ rid, fila, onClose }: { rid: string; fila: FilaDelive
   return createPortal(
     <div className="q-rp-podb" onClick={onClose}>
       <div className="q-rp-pod" role="dialog" aria-modal="true" aria-label="Detalle del pedido" onClick={(e) => e.stopPropagation()}>
-        {pedido ? <PastOrderDetail order={pedido} restaurantId={rid} onClose={onClose} mobileClose /> : <div className="q-rp-pod0" />}
+        {pedido ? <PastOrderDetail order={pedido} restaurantId={rid} onClose={onClose} mobileClose soloLectura /> : <div className="q-rp-pod0" />}
       </div>
     </div>,
     document.body,
