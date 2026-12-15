@@ -626,17 +626,6 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   }, [near]);
 
   // ── Secciones de inicio ──
-  const antojos = useMemo(() => {
-    const usadas = new Set<string>(); // cada antojo con su propia foto (un mismo combo puede calzar en dos)
-    return ANTOJOS.map(([n, k, re]) => {
-      const ds = data.platos.filter((d) => re.test(norm(d.n + " " + d.cat)));
-      const pic = ds.find((d) => loc(d.l).cli && !usadas.has(d.im)) || ds.find((d) => !usadas.has(d.im)) || ds[0];
-      if (pic) usadas.add(pic.im);
-      return { n, k, c: ds.length, im: pic?.im };
-    }).filter((a) => a.c >= 2 && a.im);
-  },
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  [data.platos]);
   const unoPorLocal = (ds: MkPlato[], n = 12) => variado(ds, 1, n);
   // Sin repetir el mismo plato (las sucursales de una marca tienen la misma carta) y con tope por local.
   function variado(ds: MkPlato[], porLocal: number, n = 12) {
@@ -668,6 +657,91 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     gusto.forEach((id, i) => m.set(id, (m.get(id) || 0) + Math.max(0.5, 2 - i * 0.1)));
     return m;
   }, [pedidos, gusto]);
+
+  // ── «¿Qué se te antoja?» que aprende (dueño, dic 2026) ──
+  // Cada antojo tiene varias fotos candidatas (platos reales). Cada visita elige una con muestreo de Thompson según las
+  // vistas y clics de todos (data.fotos): la foto con más clics por vista sale más, las otras siguen apareciendo para
+  // seguir aprendiendo. El orden mezcla el gusto de esta persona (lo que pidió, agregó, buscó y los antojos que tocó),
+  // los clics de todos y lo más pedido. En el servidor (y al hidratar) se arma lo mismo para todos; la mezcla de cada
+  // visita se aplica apenas carga la página. Se mide en /admin/experimento.
+  const [semilla, setSemilla] = useState(0);
+  const [antToques, setAntToques] = useState<Record<string, number>>({});
+  useEffect(() => { setSemilla(((Math.random() * 2147483646) | 0) + 1); setAntToques(leer<Record<string, number>>("qc-demo-ant", {})); }, []);
+  const antojos = useMemo(() => {
+    const pop = data.pop || {}, fotos = data.fotos || {};
+    let st = semilla; // números al azar repetibles con la semilla de esta visita
+    const rnd = () => { st = (st * 48271) % 2147483647; return st / 2147483647; };
+    const gauss = () => Math.sqrt(-2 * Math.log(rnd() || 1e-9)) * Math.cos(2 * Math.PI * rnd());
+    const gamma = (k: number): number => { // Marsaglia y Tsang
+      if (k < 1) return gamma(k + 1) * Math.pow(rnd() || 1e-9, 1 / k);
+      const d = k - 1 / 3, c = 1 / Math.sqrt(9 * d);
+      for (;;) { const x = gauss(), v = Math.pow(1 + c * x, 3); if (v > 0 && Math.log(rnd() || 1e-9) < 0.5 * x * x + d - d * v + d * Math.log(v)) return d * v; }
+    };
+    const beta = (al: number, be: number) => { const x = gamma(al); return x / (x + gamma(be)); };
+    // Gusto de esta persona por cada antojo.
+    const ga = new Map<string, number>();
+    for (const [id, w] of senal) { const i = antIdx.get(id) ?? -1; if (i >= 0) ga.set(ANTOJOS[i][1], (ga.get(ANTOJOS[i][1]) || 0) + w); }
+    hist.slice(0, 4).forEach((w, i) => { const x = esAnt(w); if (x >= 0) ga.set(ANTOJOS[x][1], (ga.get(ANTOJOS[x][1]) || 0) + 2.5 - i * 0.4); });
+    for (const [k, n] of Object.entries(antToques)) ga.set(k, (ga.get(k) || 0) + Math.min(n, 5) * 0.8);
+    const usadas = new Set<string>(); // cada antojo con su propia foto (un mismo combo puede calzar en dos)
+    const lista = ANTOJOS.map(([n, k, re], i) => {
+      const ds = data.platos.filter((d) => re.test(norm(d.n + " " + d.cat)));
+      const base = (d: MkPlato) => (loc(d.l).cli ? 3 : 0) + Math.min(pop[d.id] || 0, 10) * 0.5 + (d.hero ? 1 : 0);
+      const vistas = new Set<string>();
+      const cands = ds.filter((d) => d.im && !vistas.has(d.im) && (vistas.add(d.im), true)).sort((x, y) => base(y) - base(x)).slice(0, 6);
+      let pic: MkPlato | undefined, mejor = -1;
+      for (const d of cands) {
+        if (usadas.has(d.im)) continue;
+        const [v, c] = fotos[k + "|" + d.id] || [0, 0];
+        const al = 1 + c + base(d) * 0.15, be = 12 + Math.max(0, v - c);
+        const x = semilla ? beta(al, be) : al / (al + be);
+        if (x > mejor) { mejor = x; pic = d; }
+      }
+      pic = pic || ds.find((d) => !usadas.has(d.im)) || ds[0];
+      if (pic) usadas.add(pic.im);
+      let tv = 0, tc = 0, tp = 0;
+      for (const d of ds) { const f = fotos[k + "|" + d.id]; if (f) { tv += f[0]; tc += f[1]; } tp += pop[d.id] || 0; }
+      const punt = semilla ? (ga.get(k) || 0) * 3 + ((tc + 1) / (tv + 12)) * 25 + Math.log1p(tp) * 0.6 + rnd() * 0.9 : -i;
+      return { n, k, c: ds.length, im: pic?.im, p: pic?.id || "", punt };
+    }).filter((a) => a.c >= 2 && a.im);
+    return semilla ? lista.sort((x, y) => y.punt - x.punt) : lista;
+  },
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  [data.platos, data.pop, data.fotos, semilla, senal, hist, antToques]);
+  // Vistas (una por foto cuando se ve en pantalla, máx. una cada 30 min) y clics, en lotes.
+  const antCola = useRef<{ a: string; p: string; t: "v" | "c" }[]>([]);
+  const antTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const antEnviar = useCallback((e: { a: string; p: string; t: "v" | "c" }) => {
+    antCola.current.push(e);
+    if (antTimer.current) clearTimeout(antTimer.current);
+    antTimer.current = setTimeout(() => {
+      const ev = antCola.current.splice(0, 60); if (!ev.length) return;
+      try { fetch("/api/public/antojos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ev }), keepalive: true }).catch(() => {}); } catch { /* nada */ }
+    }, e.t === "c" ? 0 : 1500);
+  }, []);
+  const antVistos = useRef(new Set<string>());
+  const antRef = useCallback((el: HTMLButtonElement | null) => {
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver((xs) => {
+      for (const x of xs) {
+        if (!x.isIntersecting) continue;
+        io.disconnect();
+        const a = el.dataset.a || "", p = el.dataset.p || "", key = a + "|" + p;
+        if (!a || !p || antVistos.current.has(key)) return;
+        antVistos.current.add(key);
+        const m = leer<Record<string, number>>("qc-demo-antv", {}), ahora = Date.now();
+        if (m[key] && ahora - m[key] < 30 * 60 * 1000) return;
+        for (const k of Object.keys(m)) if (ahora - m[k] > 30 * 60 * 1000) delete m[k];
+        m[key] = ahora; guardar("qc-demo-antv", m);
+        antEnviar({ a, p, t: "v" });
+      }
+    }, { threshold: 0.6 });
+    io.observe(el);
+  }, [antEnviar]);
+  const antClic = (a: { k: string; p: string }) => {
+    if (a.p) antEnviar({ a: a.k, p: a.p, t: "c" });
+    const m = { ...leer<Record<string, number>>("qc-demo-ant", {}) }; m[a.k] = (m[a.k] || 0) + 1; guardar("qc-demo-ant", m);
+  };
 
   const secciones = useMemo(() => {
     const pop = data.pop || {}, jun = data.jun || {};
@@ -1132,7 +1206,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
             {antojos.length ? (
               <div className="sec" id="mk-antojos"><div className="sh"><h2>¿Qué se te antoja?</h2><a onClick={() => go("")}>Ver todo</a></div>
                 <Carrusel cls="cats" n={antojos.length}>{antojos.map((a) => (
-                  <button key={a.k} className="cat" onClick={() => go(a.k)}><img src={img(a.im, 384)} alt="" loading="lazy" /><span>{a.n}<small>{a.c} {a.c === 1 ? "plato" : "platos"}</small></span></button>
+                  <button key={a.k + a.p} ref={semilla ? antRef : undefined} data-a={a.k} data-p={a.p} className="cat" onClick={() => { antClic(a); go(a.k); }}><img src={img(a.im, 384)} alt="" loading="lazy" /><span>{a.n}<small>{a.c} {a.c === 1 ? "plato" : "platos"}</small></span></button>
                 )).concat(<button key="__todos" type="button" className="cat cat-fin" onClick={() => go("")} aria-label="Ver todos los platos"><i><Ic n="right" s={22} c="#A86E00" w={2.6} /></i><b>Ver todos</b><small>Sigue viendo más platos</small></button>)}</Carrusel>
               </div>
             ) : null}

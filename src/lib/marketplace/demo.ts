@@ -11,6 +11,7 @@
 import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getEcommerceStorefront } from "@/lib/ecommerce/storefront-data";
+import { statsAntojos } from "@/lib/marketplace/antojosFotos";
 
 export type MkFee =
   | { mode: "zones"; min: number; zonas: { n: string; fee: number }[] }
@@ -72,6 +73,8 @@ export interface MkData {
   // conteos, nunca datos de clientes.
   pop: Record<string, number>; // plato → en cuántos pedidos aparece (2 o más)
   jun: Record<string, string[]>; // plato → platos que se piden en los mismos pedidos (2 o más veces)
+  // «¿Qué se te antoja?»: vistas y clics de cada foto (últimos 60 días). Clave «antojo|plato» → [vistas, clics].
+  fotos?: Record<string, [number, number]>;
 }
 
 const MAX_PLATOS_TIENDA = 120;
@@ -256,8 +259,10 @@ async function construir(): Promise<MkData> {
   const pop: Record<string, number> = {}, jun: Record<string, string[]> = {};
   for (const [id, c] of Object.entries(pr.pop)) if (hay.has(id)) pop[id] = c;
   for (const [id, xs] of Object.entries(pr.jun)) { if (!hay.has(id)) continue; const ok = xs.filter((x) => hay.has(x)).slice(0, 4); if (ok.length) jun[id] = ok; }
-  return { locales, platos, generado: new Date().toISOString(), mapsKey, pop, jun };
+  const fotos: Record<string, [number, number]> = {};
+  for (const f of await statsAntojos()) if (hay.has(f.plato)) fotos[f.antojo + "|" + f.plato] = [f.vistas, f.clics];
+  return { locales, platos, generado: new Date().toISOString(), mapsKey, pop, jun, fotos };
 }
 
 /** Datos del marketplace, cacheados 60 s (abierto/cerrado se refresca cada minuto). */
-export const cargarMarketplace = unstable_cache(construir, ["mk-demo-v3"], { revalidate: 60, tags: ["mk-demo"] });
+export const cargarMarketplace = unstable_cache(construir, ["mk-demo-v4"], { revalidate: 60, tags: ["mk-demo"] });

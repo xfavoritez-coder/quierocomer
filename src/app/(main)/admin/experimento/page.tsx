@@ -4,6 +4,7 @@
 // src/lib/experimento/landing.ts): la que va ganando recibe más visitantes nuevos. Aquí se ve cómo va, se activa o
 // pausa, y se puede fijar una ganadora para que todos la vean.
 import { useCallback, useEffect, useState } from "react";
+import FotosAntojos from "./FotosAntojos";
 
 type V = "a" | "b" | "c" | "d";
 type Stat = { variante: V; visitas: number; clics: number; registros: number };
@@ -142,6 +143,8 @@ export default function ExperimentoPage() {
         ) : <p className="ex-nota">Todavía no hay visitas. Aparecen aquí cuando actives el experimento.</p>}
         <p className="ex-nota">Cuenta una visita por persona (cookie de 60 días) y un registro cuando completa el formulario de la prueba de 7 días. Los buscadores siempre ven la portada actual.</p>
       </div>
+
+      <div style={{ marginTop: 16 }}><FotosAntojos /></div>
 
       {confirmar && <div className="ex-cap" onClick={() => !guardando && setConfirmar(null)}>
         <div className="ex-mod" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
