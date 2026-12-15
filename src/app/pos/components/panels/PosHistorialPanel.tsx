@@ -4,7 +4,7 @@ import { useEffect, useState, useRef, useMemo, useCallback } from 'react'
 import { useIsDesktop } from '../../lib/useIsDesktop'
 import { fmtElapsed } from '../OrderClock'
 import { deliveryPlatformLabel } from '@/lib/pos'
-import { paymentSummaryFromRaw } from '@/lib/ecommerce/config'
+import { paymentSummaryFromRaw, paymentMethodLabel } from '@/lib/ecommerce/config'
 import PastOrderDetail from '../PastOrderDetail'
 import type { PastOrder } from '../PastOrderDetail'
 
@@ -220,6 +220,8 @@ interface HistorialOrder {
   paidAmount: number
   deliveryFee: number
   discountAmount?: number | null
+  tipAmount?: number | null
+  tipManual?: number | null
   items: unknown
   createdAt: string
   opsReadyForDeliveryAt?: string | null
@@ -577,6 +579,64 @@ export default function PosHistorialPanel({ restaurantId, title, allBranches, on
   const filtersActive = typeFilter !== 'all' || payFilter !== 'all' || sectorFilter !== 'all' || estadoFilter !== 'all' || query.trim() !== ''
   const clearFilters = () => { setTypeFilter('all'); setPayFilter('all'); setSectorFilter('all'); setEstadoFilter('all'); setQuery(''); setSelected(null) }
 
+  // Exporta a Excel (CSV) los pedidos que están a la vista (respeta TODOS los filtros:
+  // rango de fechas, tipo, método de pago, estado, sector y búsqueda). Una fila por pedido;
+  // cada método de pago es su propia columna (un cobro mixto reparte el monto en cada medio),
+  // más "Total pagado" que suma todos. Fila TOTAL al final para cuadrar de un vistazo.
+  const exportar = useCallback(() => {
+    const rows = [...filteredOrders].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
+    if (!rows.length) return
+    const rpOf = (o: HistorialOrder) => (o.rawPayload && typeof o.rawPayload === 'object' && !Array.isArray(o.rawPayload)) ? o.rawPayload as Record<string, any> : {}
+    const tipOf = (o: HistorialOrder) => {
+      if (typeof o.tipManual === 'number') return o.tipManual
+      if (typeof o.tipAmount === 'number' && o.tipAmount > 0) return o.tipAmount
+      const t = rpOf(o).posPayment?.tip
+      return typeof t === 'number' ? t : 0
+    }
+    const garzonOf = (o: HistorialOrder) => {
+      const g = rpOf(o).mesa?.garzon
+      return typeof g === 'string' ? g : (g?.name || '')
+    }
+    // Desglose del cobro por método (desde posPayment.parts). Sin partes: un solo medio con lo pagado.
+    const partsOf = (o: HistorialOrder): { metodo: string; monto: number }[] => {
+      const pp = rpOf(o).posPayment
+      const parts = Array.isArray(pp?.parts) ? pp.parts : []
+      const map = new Map<string, number>()
+      for (const p of parts) { const amt = Math.round(Number(p?.amount) || 0); if (amt <= 0) continue; const lbl = paymentMethodLabel(String(p?.method || '')); map.set(lbl, (map.get(lbl) || 0) + amt) }
+      if (map.size) return [...map.entries()].map(([metodo, monto]) => ({ metodo, monto }))
+      const paid = Math.round(o.paidAmount || 0)
+      if (paid > 0) return [{ metodo: pp?.method ? paymentMethodLabel(String(pp.method)) : (orderPayMethods(o)[0] || 'Otro'), monto: paid }]
+      return []
+    }
+    const montoDe = (o: HistorialOrder, m: string) => partsOf(o).filter(p => p.metodo === m).reduce((s, p) => s + p.monto, 0)
+    const totalPagoOf = (o: HistorialOrder) => partsOf(o).reduce((s, p) => s + p.monto, 0)
+    // Columnas dinámicas: un método de pago por columna, en orden de aparición.
+    const metodos: string[] = []
+    for (const o of rows) for (const p of partsOf(o)) if (!metodos.includes(p.metodo)) metodos.push(p.metodo)
+    const TLB: Record<string, string> = { delivery: 'Delivery', dinein: 'Mesa', retiro: 'Retiro' }
+    const mesaLabel = (o: HistorialOrder) => {
+      if (orderTypeKey(o) !== 'dinein') return ''
+      const t = o.tableLabel?.trim()
+      const base = t ? (/^mesa\s/i.test(t) ? t : `Mesa ${t}`) : 'Salón'
+      return [base, sectorDeOrden(o, mapaSectores)].filter(Boolean).join(' · ')
+    }
+    const fmtDT = (s: string) => new Date(s).toLocaleString('es-CL', { timeZone: 'America/Santiago', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+    const head = ['N°', 'Fecha y hora', 'Tipo', 'Mesa / sector', 'Garzón', 'Cliente', 'Total', 'Propina', 'Descuento', ...metodos, 'Total pagado', 'Estado']
+    const filas: (string | number)[][] = [head]
+    for (const o of rows) filas.push([
+      o.dailyNumber ?? '', fmtDT(o.createdAt), TLB[orderTypeKey(o)], mesaLabel(o), garzonOf(o), displayName(o.customerName || ''),
+      Math.round(o.totalAmount || 0), tipOf(o), Math.round(o.discountAmount || 0),
+      ...metodos.map(m => { const v = montoDe(o, m); return v > 0 ? v : '' }),
+      totalPagoOf(o), o.posStatus === 'canceled' ? 'Anulado' : 'Entregado',
+    ])
+    const sum = (f: (o: HistorialOrder) => number) => rows.reduce((n, o) => n + (Number(f(o)) || 0), 0)
+    filas.push(['TOTAL', '', '', '', '', `${rows.length} pedidos`, sum(o => o.totalAmount || 0), sum(tipOf), sum(o => o.discountAmount || 0),
+      ...metodos.map(m => sum(o => montoDe(o, m))), sum(totalPagoOf), ''])
+    const csv = '﻿' + filas.map(f => f.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n')
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
+    const a = document.createElement('a'); a.href = url; a.download = `historial-${from}-a-${to}.csv`; a.click(); URL.revokeObjectURL(url)
+  }, [filteredOrders, mapaSectores, from, to])
+
   // Branches to fetch: all branches when multi-mode, otherwise just the single restaurantId
   const branches: BranchInfo[] = allBranches && allBranches.length > 1
     ? allBranches
@@ -694,6 +754,21 @@ export default function PosHistorialPanel({ restaurantId, title, allBranches, on
             />
           )}
         </DateRangePicker>
+
+        {/* Exportar a Excel: baja los pedidos a la vista (respeta todos los filtros). */}
+        {!loading && filteredOrders.length > 0 && (
+          <div style={{ display: 'flex', justifyContent: 'flex-end', margin: '0 2px 14px' }}>
+            <button onClick={exportar} style={{
+              fontFamily: F, fontSize: '0.82rem', fontWeight: 600, color: 'var(--amber-ink,var(--amber))',
+              background: 'rgba(222,124,0,.10)', border: '1px solid rgba(222,124,0,.38)',
+              borderRadius: 20, padding: '7px 14px', cursor: 'pointer',
+              display: 'inline-flex', alignItems: 'center', gap: 6,
+            }}>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              Exportar a Excel ({filteredOrders.length})
+            </button>
+          </div>
+        )}
 
         {/* Limpiar + contador: línea fina, solo cuando hay un filtro activo. */}
         {filtersActive && (
