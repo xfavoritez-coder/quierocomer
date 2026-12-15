@@ -246,9 +246,12 @@
 .mk .mbn .logo{position:absolute;left:18px;bottom:-24px;width:56px;height:56px;border:3px solid #fff}
 .mk .mbd{padding:20px 18px 18px}
 .mk .mbd h2{font-weight:900;font-size:24px;letter-spacing:-.02em}
-.mk .mli{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--b2)}
-.mk .mli img{width:64px;height:64px;border-radius:12px;flex:none}
-.mk .mli div{flex:1}
+.mk .mli{padding:10px 0;border-bottom:1px solid var(--b2);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.mk .mli-r{display:flex;gap:12px;align-items:center}
+.mk .mli-r img{width:64px;height:64px;border-radius:12px;flex:none}
+.mk .mli-r>div{flex:1;min-width:0}
+.mk .mli-big{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:14px;margin-bottom:10px}
+.mk .mli-mas{color:#A86E00;font-weight:600;text-underline-offset:2px;white-space:nowrap}
 .mk .mli b{display:block;font-size:14px}
 .mk .ok{width:64px;height:64px;border-radius:50%;background:#DCFCE7;display:flex;align-items:center;justify-content:center;margin:6px auto 12px}
 @media (min-width:760px){

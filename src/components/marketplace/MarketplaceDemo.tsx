@@ -204,6 +204,9 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   const [sent, setSent] = useState<Record<string, number>>({});
   const [quiero, setQuiero] = useState<Record<string, boolean>>({});
   const [modal, setModal] = useState<Modal>(null);
+  // Plato abierto dentro del modal del local (foto grande y descripción completa; también con el local cerrado).
+  const [platoVer, setPlatoVer] = useState<string | null>(null);
+  useEffect(() => { setPlatoVer(null); }, [modal]);
   const [toast, setToast] = useState<string | null>(null);
   const [nVer, setNVer] = useState(48);
   const [tmpMode, setTmpMode] = useState<Mode>("despacho");
@@ -796,10 +799,15 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
               <div key={cat || "x"}>
                 {cat ? <h5 className="mcat">{cat}</h5> : null}
                 {ds.map((d) => (
-                  <div className="mli" key={d.id}>
-                    {d.im ? <img src={img(d.im, 128)} alt="" loading="lazy" /> : <span className="noim" />}
-                    <div><b>{d.n}</b>{d.dt !== "OMNIVORE" ? <div style={{ margin: "2px 0" }}>{vegB(d)}</div> : null}{d.ds ? <span className="mut" style={{ fontSize: 12.5 }}>{d.ds.length > 110 ? d.ds.slice(0, 108) + "…" : d.ds}</span> : null}<div style={{ fontWeight: 800, marginTop: 2 }}>{$$(d.p)}{d.op ? <s className="op">{$$(d.op)}</s> : null}</div></div>
-                    {canOrder(id) ? (d.so ? <span className="scb">Agotado</span> : qty(d) && d.oq === 0 ? stepper(d) : <button className="btn" aria-label={`Agregar ${d.n}`} onClick={() => inc(d)}><Ic n="plus" s={15} c="#fff" w={2.8} /></button>) : null}
+                  <div className={`mli${platoVer === d.id ? " mli-on" : ""}`} key={d.id} role="button" tabIndex={0} aria-expanded={platoVer === d.id}
+                    onClick={(e) => { if ((e.target as HTMLElement).closest("button")) return; setPlatoVer((v) => (v === d.id ? null : d.id)); }}
+                    onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) setPlatoVer((v) => (v === d.id ? null : d.id)); }}>
+                    {platoVer === d.id && d.im ? <img className="mli-big" src={img(d.im, 640)} alt={d.n} /> : null}
+                    <div className="mli-r">
+                      {platoVer !== d.id ? (d.im ? <img src={img(d.im, 128)} alt="" loading="lazy" /> : <span className="noim" />) : null}
+                      <div><b>{d.n}</b>{d.dt !== "OMNIVORE" ? <div style={{ margin: "2px 0" }}>{vegB(d)}</div> : null}{d.ds ? <span className="mut" style={{ fontSize: 12.5 }}>{platoVer === d.id || d.ds.length <= 110 ? d.ds : <>{d.ds.slice(0, 108)}… <u className="mli-mas">Ver más</u></>}</span> : null}<div style={{ fontWeight: 800, marginTop: 2 }}>{$$(d.p)}{d.op ? <s className="op">{$$(d.op)}</s> : null}</div></div>
+                      {canOrder(id) ? (d.so ? <span className="scb">Agotado</span> : qty(d) && d.oq === 0 ? stepper(d) : <button className="btn" aria-label={`Agregar ${d.n}`} onClick={() => inc(d)}><Ic n="plus" s={15} c="#fff" w={2.8} /></button>) : null}
+                    </div>
                   </div>
                 ))}
               </div>
