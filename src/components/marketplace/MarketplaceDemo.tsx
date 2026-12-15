@@ -61,9 +61,14 @@ const ICF: Record<string, string> = {
   bag: '<path d="M8.5 8V6.5a3.5 3.5 0 0 1 7 0V8h2.6c.5 0 .9.4 1 .9l1 11.2c.1.5-.4 1-.9 1H4.8c-.5 0-1-.5-.9-1l1-11.2c.1-.5.5-.9 1-.9zm2 0h3V6.5a1.5 1.5 0 0 0-3 0z"/>',
   walk: '<circle cx="13.5" cy="4" r="2.3"/><path d="M10.6 7.4c.6-.4 1.4-.5 2.1-.2l1.5.7c.5.2.8.6 1 1.1l1 2.4 2.1.9c.5.2.8.8.5 1.3s-.8.7-1.3.5l-2.4-1c-.3-.1-.5-.3-.6-.6l-.4-1-.8 3.4 2.2 2.2c.2.2.3.4.3.7V21c0 .6-.4 1-1 1s-1-.4-1-1v-2.9l-2.3-2.2-.9 4.4c-.1.5-.6.9-1.2.8s-.9-.7-.8-1.2l1.8-8.4-1.1.6-.8 2.5c-.2.5-.7.8-1.3.6-.5-.2-.8-.7-.6-1.3l.9-2.9c.1-.3.3-.5.5-.6z"/>',
 };
-// Moto «two_wheeler» de Material Symbols (Google, licencia Apache 2.0), rellena y de un solo color.
-const MOTO_D = 'M157-200q-65 0-111-45.5T0-357q0-66 45.5-111.5T156-514l-47-36H25q-11 0-18-7t-7-18q0-11 7-18t18-7h156l99 60 149-56q5-2 10.5-3t10.5-1h129l-78-100h-59q-13 0-21.5-8.5T412-730q0-13 8.5-21.5T442-760h60q14 0 26.5 6t20.5 17l68 88 107-53q8-4 15 .5t7 12.5v65q0 6-4.5 10.5T731-609h-83l85 110q17-7 34-10.5t35-3.5q66 0 112 45.5T960-356q0 66-46 111t-112 45q-65 0-110.5-45.5T646-356q0-30 10-57t30-49l-35-45-137 209q-5 6-11 10t-14 4h-82q-5 0-10.5-2t-10.5-6l-72-65q0 66-45.5 111.5T157-200Zm0-60q41 0 69-28.5t28-68.5q0-40-28-68.5T157-454q-40 0-68.5 28T60-357q0 41 28.5 69t68.5 28Zm645 0q41 0 69.5-28t28.5-68q0-41-28.5-69.5T802-454q-40 0-68 28.5T706-356q0 40 28 68t68 28Z';
-const Moto = ({ w = 26, c = "#FEAC01" }: { w?: number; c?: string }) => <svg className="moto" width={w} height={w} viewBox="0 -960 960 960" fill={c} style={{ flex: "none" }} aria-hidden><path d={MOTO_D} /></svg>;
+// Íconos del modo (Material Symbols de Google, licencia Apache 2.0), rellenos y de un solo color:
+// despacho = moto «two_wheeler», retiro = bolsa «shopping_bag», ir al local = cubiertos «restaurant».
+const MODO_D: Record<string, string> = {
+  bike: 'M157-200q-65 0-111-45.5T0-357q0-66 45.5-111.5T156-514l-47-36H25q-11 0-18-7t-7-18q0-11 7-18t18-7h156l99 60 149-56q5-2 10.5-3t10.5-1h129l-78-100h-59q-13 0-21.5-8.5T412-730q0-13 8.5-21.5T442-760h60q14 0 26.5 6t20.5 17l68 88 107-53q8-4 15 .5t7 12.5v65q0 6-4.5 10.5T731-609h-83l85 110q17-7 34-10.5t35-3.5q66 0 112 45.5T960-356q0 66-46 111t-112 45q-65 0-110.5-45.5T646-356q0-30 10-57t30-49l-35-45-137 209q-5 6-11 10t-14 4h-82q-5 0-10.5-2t-10.5-6l-72-65q0 66-45.5 111.5T157-200Zm0-60q41 0 69-28.5t28-68.5q0-40-28-68.5T157-454q-40 0-68.5 28T60-357q0 41 28.5 69t68.5 28Zm645 0q41 0 69.5-28t28.5-68q0-41-28.5-69.5T802-454q-40 0-68 28.5T706-356q0 40 28 68t68 28Z',
+  bag: 'M220-80q-24 0-42-18t-18-42v-520q0-24 18-42t42-18h110v-10q0-63 43.5-106.5T480-880q63 0 106.5 43.5T630-730v10h110q24 0 42 18t18 42v520q0 24-18 42t-42 18H220Zm170-640h180v-10q0-38-26-64t-64-26q-38 0-64 26t-26 64v10Zm210 180q13 0 21.5-8.5T630-570v-90h-60v90q0 13 8.5 21.5T600-540Zm-240 0q13 0 21.5-8.5T390-570v-90h-60v90q0 13 8.5 21.5T360-540Z',
+  walk: 'M285-600v-250q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v250h65v-250q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v249.73q0 58.27-36.5 99.77Q397-459 345-448v338q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63Q285-97.25 285-110v-338q-52-11-88.5-52.5T160-600.27V-850q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v250h65Zm415 200h-85q-12.75 0-21.37-8.63Q585-417.25 585-430v-275q0-69 42.5-122t98.5-53q14 0 24 10.13T760-846v736q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63Q700-97.25 700-110v-290Z',
+};
+const ModoIc = ({ n, s = 20, c = "#FEAC01" }: { n: string; s?: number; c?: string }) => <svg className="mdi" width={s} height={s} viewBox="0 -960 960 960" fill={c} style={{ flex: "none" }} aria-hidden><path d={MODO_D[n] || MODO_D.bike} /></svg>;
 const IcF = ({ n, s = 20, c = "#FEAC01" }: { n: string; s?: number; c?: string }) => <svg width={s} height={s} viewBox="0 0 24 24" fill={c} style={{ flex: "none" }} aria-hidden dangerouslySetInnerHTML={{ __html: ICF[n] || "" }} />;
 const Star = () => <svg width="13" height="13" viewBox="0 0 24 24" style={{ flex: "none" }}><path fill="#FEAC01" d="m12 2.8 2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z" /></svg>;
 const PinF = () => <svg width="18" height="18" viewBox="0 0 24 24" style={{ flex: "none" }}><path d="M12 22.5s-7.6-6.7-7.6-12.4a7.6 7.6 0 0 1 15.2 0c0 5.7-7.6 12.4-7.6 12.4z" fill="#FEAC01" /><circle cx="12" cy="10" r="2.9" fill="#fff" /></svg>;
@@ -562,14 +567,14 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   const locBtn = (c = "") => (
     <button className={`loc ${c}`} onClick={abrirWhere} aria-label={`${modoTxt} ${short}. Cambiar`}>
       <span className="lpin"><PinF /></span>
-      <span className="lmi">{mn[2] === "bike" ? <Moto w={25} /> : <IcF n={mn[2]} s={19} />}</span>
-      <span className="lt"><small>{modoTxt}</small><span className="la">{short}</span></span>
-      <Ic n="chev" s={15} c="#A8A29E" w={2.4} /><span className="lsp" /><span className="lm"><Ic n={mn[2]} s={15} c="#FEAC01" w={2.3} />{mn[1]}</span>
+      <span className="lmi"><ModoIc n={mn[2]} /></span>
+      <span className="lt"><span className="la">{short}</span></span>
+      <Ic n="chev" s={15} c="#A8A29E" w={2.4} /><span className="lsp" /><span className="lm"><ModoIc n={mn[2]} s={16} />{mn[1]}</span>
     </button>
   );
   const locChip = (c = "") => (
     <button className={`chip lch ${c}`} onClick={abrirWhere} aria-label={`${modoTxt} ${short}. Cambiar`}>
-      <Ic n={mn[2]} s={14} c="#A86E00" w={2.3} /><b>{short}</b><Ic n="chev" s={13} c="#A8A29E" w={2.4} />
+      <ModoIc n={mn[2]} s={16} c="#A86E00" /><b>{short}</b><Ic n="chev" s={13} c="#A8A29E" w={2.4} />
     </button>
   );
   // Logo del local; si no tiene, la foto de su portada (un plato); si nada carga, unos cubiertos.
