@@ -178,9 +178,7 @@ export default function ReportesV2({ ambito }: { ambito?: "tienda" } = {}) {
             <span className="q-rp-sp" />
           </>)}
           {movil && <button className="q-rp-ic" onClick={() => setSp({ filtros: "1" })} aria-label="Más filtros"><SlidersHorizontal />{filtrosActivos && <i />}</button>}
-          <Exportar movil={movil} onCsv={() => exportarCsv(pestana, r, say)}
-            onDetalle={ctx ? () => exportarDetalle(ctx, pestana, canal, say) : undefined}
-            detalleLabel={pestana === "mesas" ? "Detalle de mesas (Excel)" : "Detalle por pedido (Excel)"} />
+          <Exportar movil={movil} onCsv={() => exportarCsv(pestana, r, say)} />
         </div>
         {periodo === "personalizado" && (
           <div className="q-rp-cus">
@@ -221,7 +219,7 @@ export default function ReportesV2({ ambito }: { ambito?: "tienda" } = {}) {
   );
 }
 
-export function Exportar({ movil, onCsv, onDetalle, detalleLabel }: { movil: boolean; onCsv: () => void; onDetalle?: () => void; detalleLabel?: string }) {
+export function Exportar({ movil, onCsv }: { movil: boolean; onCsv: () => void }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -235,8 +233,7 @@ export function Exportar({ movil, onCsv, onDetalle, detalleLabel }: { movil: boo
         : <Btn onClick={() => setOpen(!open)}><Download />Exportar</Btn>}
       {open && (
         <div className="q-rp-menu" role="menu">
-          <button onClick={() => { setOpen(false); onCsv(); }}><FileSpreadsheet />Resumen (Excel/CSV)</button>
-          {onDetalle && <button onClick={() => { setOpen(false); onDetalle(); }}><FileSpreadsheet />{detalleLabel || "Detalle por pedido (Excel)"}</button>}
+          <button onClick={() => { setOpen(false); onCsv(); }}><FileSpreadsheet />Excel / CSV</button>
           <button onClick={() => { setOpen(false); setTimeout(() => window.print(), 50); }}><Printer />PDF para imprimir</button>
         </div>
       )}
@@ -253,41 +250,6 @@ export function exportarCsv(pestana: string, r: Rango, say: (t: string) => void)
   const csv = "﻿" + filas.map((f) => f.map((v) => `"${v.replace(/"/g, '""')}"`).join(",")).join("\n");
   const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
   const a = document.createElement("a"); a.href = url; a.download = `reporte-${pestana}-${r.from}-a-${r.to}.csv`; a.click(); URL.revokeObjectURL(url);
-}
-
-/** Exporta el detalle PEDIDO POR PEDIDO (del mismo origen que arma el reporte, así cuadra
- *  con los totales). Útil p.ej. para revisar las propinas de mesa una por una. En la pestaña
- *  Mesas trae solo pedidos de mesa; en el resto, respeta el filtro de canal activo. */
-type Pago = { metodo: string; monto: number };
-type DetalleRow = { t: number; canal: string; mesa: string; garzon: string; comensales: number | null; neto: number; propina: number; descuento: number; total: number; pago: string; pagos: Pago[]; cliente: string };
-export async function exportarDetalle(c: Ctx, pestana: string, canal: string | null, say: (t: string) => void) {
-  try {
-    say("Preparando el detalle…");
-    const canalQ = pestana === "mesas" ? "&solo=mesas" : (canal ? `&canal=${canal}` : "");
-    const resp = await fetch(`/api/panel/reportes-v2?${qSuc(c)}&from=${c.r.from}&to=${c.r.to}&detalle=1${canalQ}`).then((x) => x.json()).catch(() => null);
-    const rows: DetalleRow[] = resp?.detalle || [];
-    if (!rows.length) { say("No hay pedidos en el período para exportar"); return; }
-    const canalL = Object.fromEntries(CANALES) as Record<string, string>;
-    const fmtDT = (t: number) => new Date(t).toLocaleString("es-CL", { timeZone: "America/Santiago", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
-    // Una columna por MÉTODO DE PAGO (orden de aparición). Un pago mixto reparte su monto
-    // en la columna de cada medio; «Total pagado» suma todos.
-    const metodos: string[] = [];
-    for (const r of rows) for (const p of r.pagos || []) if (p.metodo && !metodos.includes(p.metodo)) metodos.push(p.metodo);
-    const montoDe = (r: DetalleRow, m: string) => (r.pagos || []).filter((p) => p.metodo === m).reduce((s, p) => s + (p.monto || 0), 0);
-    const totalPago = (r: DetalleRow) => (r.pagos || []).reduce((s, p) => s + (p.monto || 0), 0);
-    const head = ["Fecha y hora", "Canal", "Mesa", "Garzón", "Comensales", "Productos (neto)", "Propina", "Descuento", ...metodos, "Total pagado", "Cliente"];
-    const filas: (string | number)[][] = [head];
-    for (const r of rows) filas.push([fmtDT(r.t), canalL[r.canal] || r.canal, r.mesa, r.garzon, r.comensales ?? "", r.neto, r.propina, r.descuento,
-      ...metodos.map((m) => { const v = montoDe(r, m); return v > 0 ? v : ""; }), totalPago(r), r.cliente]);
-    // Fila de totales (para cuadrar de un vistazo).
-    const sum = (f: (r: DetalleRow) => number) => rows.reduce((n, r) => n + (Number(f(r)) || 0), 0);
-    filas.push(["TOTAL", "", "", "", "", sum((r) => r.neto), sum((r) => r.propina), sum((r) => r.descuento),
-      ...metodos.map((m) => sum((r) => montoDe(r, m))), sum((r) => totalPago(r)), `${rows.length} pedidos`]);
-    const csv = "﻿" + filas.map((f) => f.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
-    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-    const a = document.createElement("a"); a.href = url; a.download = `detalle-${pestana === "mesas" ? "mesas" : "pedidos"}-${c.r.from}-a-${c.r.to}.csv`; a.click(); URL.revokeObjectURL(url);
-    say("Listo, descargando el detalle");
-  } catch { say("No se pudo exportar el detalle"); }
 }
 
 /** Sucursal(es) del reporte para la dirección de la API: ids=a,b,c (varias) o restaurantId=X. */

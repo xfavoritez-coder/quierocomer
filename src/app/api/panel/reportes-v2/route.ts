@@ -207,28 +207,6 @@ export async function GET(req: NextRequest) {
   const canal = sp.get("canal") as Canal | null;
   const filtra = (vs: Venta[]) => (canal && CANALES.some((c) => c[0] === canal) ? vs.filter((v) => v.canal === canal) : vs);
 
-  // Detalle PEDIDO POR PEDIDO (export Excel): las mismas ventas que alimentan el reporte,
-  // sin agregar. La suma de `propina` = el total de propinas del reporte, así cuadra. Sirve
-  // para revisar p.ej. las propinas de mesa una por una cuando el total "no cuadra".
-  if (sp.get("detalle") === "1") {
-    try {
-      const vs = (await Promise.all(ids.map((id) => cargarVentas(id, from, to)))).flat();
-      // solo=mesas filtra por v.mesa (= lo que suma el stat "Propinas" de la pestaña Mesas,
-      // propinaMesa), para que el detalle cuadre exacto. El resto respeta el filtro de canal.
-      const base = sp.get("solo") === "mesas" ? vs.filter((v) => v.mesa) : filtra(vs);
-      const detalle = base.sort((x, y) => x.t - y.t).map((v) => ({
-        t: v.t, canal: v.canal,
-        mesa: v.mesa?.label || "", garzon: v.mesa?.garzon || "", comensales: v.mesa?.covers ?? null,
-        neto: v.neto, propina: v.propina, descuento: v.descuento, total: v.neto + v.propina,
-        pago: v.pago, pagos: v.pagos, cliente: v.nombre || "",
-      }));
-      return NextResponse.json({ desde: from, hasta: to, detalle });
-    } catch (e) {
-      console.error("[reportes-v2 detalle]", e);
-      return NextResponse.json({ error: "No se pudo armar el detalle" }, { status: 500 });
-    }
-  }
-
   const conCmp = YMD.test(cfrom) && YMD.test(cto) && cfrom <= cto;
   try {
     const [porSuc, catalogoGrupos, sectorDe] = await Promise.all([
