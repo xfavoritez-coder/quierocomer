@@ -583,7 +583,7 @@ export default function PosHistorialPanel({ restaurantId, title, allBranches, on
   // rango de fechas, tipo, método de pago, estado, sector y búsqueda). Una fila por pedido;
   // cada método de pago es su propia columna (un cobro mixto reparte el monto en cada medio),
   // más "Total pagado" que suma todos. Fila TOTAL al final para cuadrar de un vistazo.
-  const exportar = useCallback(() => {
+  const exportar = useCallback(async () => {
     const rows = [...filteredOrders].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
     if (!rows.length) return
     const rpOf = (o: HistorialOrder) => (o.rawPayload && typeof o.rawPayload === 'object' && !Array.isArray(o.rawPayload)) ? o.rawPayload as Record<string, any> : {}
@@ -632,11 +632,16 @@ export default function PosHistorialPanel({ restaurantId, title, allBranches, on
     const sum = (f: (o: HistorialOrder) => number) => rows.reduce((n, o) => n + (Number(f(o)) || 0), 0)
     filas.push(['TOTAL', '', '', '', '', `${rows.length} pedidos`, sum(o => o.totalAmount || 0), sum(tipOf), sum(o => o.discountAmount || 0),
       ...metodos.map(m => sum(o => montoDe(o, m))), sum(totalPagoOf), ''])
-    // Separado por COMAS. El `sep=,` inicial le dice a Excel (incl. configuración Chile, que por
-    // defecto espera ";") que use la coma como separador, para que abra en columnas y no todo junto.
-    const csv = '﻿' + 'sep=,\r\n' + filas.map(f => f.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\r\n')
-    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
-    const a = document.createElement('a'); a.href = url; a.download = `historial-${from}-a-${to}.csv`; a.click(); URL.revokeObjectURL(url)
+    // Archivo .xlsx real (no CSV): Excel lo abre en columnas y respeta los acentos (UTF-8 nativo),
+    // sin los problemas de separador/encoding del CSV. Import dinámico para no cargar xlsx en el
+    // bundle del POS hasta que se exporta.
+    const XLSX = await import('xlsx')
+    const ws = XLSX.utils.aoa_to_sheet(filas)
+    // Anchos de columna aproximados para que se lea cómodo.
+    ws['!cols'] = head.map((h, i) => ({ wch: i === 1 ? 16 : i === 5 ? 22 : Math.max(10, String(h).length + 2) }))
+    const wb = XLSX.utils.book_new()
+    XLSX.utils.book_append_sheet(wb, ws, 'Pedidos')
+    XLSX.writeFile(wb, `historial-${from}-a-${to}.xlsx`)
   }, [filteredOrders, mapaSectores, from, to])
 
   // Branches to fetch: all branches when multi-mode, otherwise just the single restaurantId
