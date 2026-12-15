@@ -11,6 +11,7 @@ import {
 } from "@/lib/wallet/google";
 import { isAppleWalletConfigured } from "@/lib/wallet/apple";
 import GeoCheck from "./GeoCheck";
+import UnirDispositivo from "./UnirDispositivo";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
@@ -86,6 +87,8 @@ export default async function PasePage({
     <>
       {/* Geo check silencioso: si el miembro está cerca del local, envía push banner */}
       <GeoCheck memberId={id} authToken={t!} />
+      {/* Une este celular con el miembro: sus visitas a la carta se ven en su ficha de Clientes */}
+      <UnirDispositivo memberId={id} authToken={t!} />
 
       <div style={{ textAlign: "center", marginBottom: 24 }}>
         {restaurant?.logoUrl && (
