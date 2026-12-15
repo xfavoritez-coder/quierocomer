@@ -632,7 +632,9 @@ export default function PosHistorialPanel({ restaurantId, title, allBranches, on
     const sum = (f: (o: HistorialOrder) => number) => rows.reduce((n, o) => n + (Number(f(o)) || 0), 0)
     filas.push(['TOTAL', '', '', '', '', `${rows.length} pedidos`, sum(o => o.totalAmount || 0), sum(tipOf), sum(o => o.discountAmount || 0),
       ...metodos.map(m => sum(o => montoDe(o, m))), sum(totalPagoOf), ''])
-    const csv = '﻿' + filas.map(f => f.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n')
+    // Separado por COMAS. El `sep=,` inicial le dice a Excel (incl. configuración Chile, que por
+    // defecto espera ";") que use la coma como separador, para que abra en columnas y no todo junto.
+    const csv = '﻿' + 'sep=,\r\n' + filas.map(f => f.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\r\n')
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
     const a = document.createElement('a'); a.href = url; a.download = `historial-${from}-a-${to}.csv`; a.click(); URL.revokeObjectURL(url)
   }, [filteredOrders, mapaSectores, from, to])
