@@ -108,10 +108,11 @@ export async function GET(req: NextRequest) {
   void notasLeads;
 
   items.sort((a, b) => (a.at < b.at ? 1 : -1));
+  // La actividad propia no se muestra (dueño, dic 2026): quien mira Equipo › Actividad ve solo a los demás.
   return NextResponse.json({
     dia,
-    sellers: sellers.map((x) => ({ id: x.id, name: x.name, role: x.role, active: x.active, lastLoginAt: x.lastLoginAt?.toISOString() ?? null })),
-    items: items.slice(0, 3000),
+    sellers: sellers.filter((x) => x.id !== me.id).map((x) => ({ id: x.id, name: x.name, role: x.role, active: x.active, lastLoginAt: x.lastLoginAt?.toISOString() ?? null })),
+    items: items.filter((i) => i.sellerId !== me.id).slice(0, 3000),
   });
 }
 
