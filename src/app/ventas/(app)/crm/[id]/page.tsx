@@ -32,14 +32,6 @@ const telIntl = (t: string) => { const d = t.replace(/\D/g, ""); return d.length
 // +56 9 6176 2204
 const telLindo = (t: string) => { const d = telIntl(t); return d.length === 11 && d.startsWith("569") ? `+56 9 ${d.slice(3, 7)} ${d.slice(7)}` : t; };
 
-const CARTA: Record<string, { label: string; color: string }> = {
-  PENDING: { label: "Pendiente", color: "#78716C" },
-  PROCESSING: { label: "Procesando", color: "#2563EB" },
-  READY: { label: "Lista", color: "#15803D" },
-  DELIVERED: { label: "Entregada", color: "#15803D" },
-  FAILED: { label: "No se pudo leer", color: "#DC2626" },
-};
-
 // Fila de la ficha: etiqueta a la izquierda, dato a la derecha, separadas por una línea fina.
 function Fila({ k, children }: { k: string; children: React.ReactNode }) {
   return <div className="cf-row"><span className="cf-k">{k}</span><span className="cf-v">{children}</span></div>;
@@ -96,8 +88,15 @@ export default async function CrmLeadPage({ params, searchParams }: { params: Pr
     : lead.captureSource === "panel" ? "Se registró en el panel"
     : "Subió su carta en la web";
   const sinCarta = !lead.cartaUrl && lead.cartaType !== "PHOTO" && (lead.captureSource === "marketplace" || lead.captureSource === "panel" || !!lead.sellerId);
-  const carta = CARTA[lead.cartaStatus] ?? { label: lead.cartaStatus.toLowerCase(), color: "#78716C" };
-  const cuenta = qc ? NIVEL_QC[qc.nivel].label : lead.activatedAt ? "Cuenta activada" : lead.convertedToOwnerId ? "Cuenta creada, sin activar" : "Sin cuenta";
+  // Cuenta: «Con cuenta» confundía (al leer la carta se le crea una cuenta que el dueño todavía no usa): solo cuenta
+  // como tal si está en prueba, es cliente o ya activó su cuenta.
+  const cuenta = qc && qc.nivel !== "cuenta" ? NIVEL_QC[qc.nivel].label : lead.activatedAt ? "Activó su cuenta" : qc || lead.convertedToOwnerId ? "Sin activar" : "Sin cuenta";
+  // Carta: lo que subió (link, fotos o PDF) y cómo quedó en QuieroComer.
+  const archivos = (lead.cartaFileUrl || "").split(",").map((u) => u.trim()).filter((u) => /^https?:\/\//.test(u));
+  const esFoto = (u: string) => lead.cartaType === "PHOTO" || /\.(jpe?g|png|webp|gif|heic|avif)(\?|$)/i.test(u);
+  const fotos = archivos.filter(esFoto), docs = archivos.filter((u) => !esFoto(u));
+  const dominio = (() => { try { return lead.cartaUrl ? new URL(lead.cartaUrl).hostname.replace(/^www\./, "") : ""; } catch { return lead.cartaUrl || ""; } })();
+  const lista = !!restaurant && (lead.cartaStatus === "READY" || lead.cartaStatus === "DELIVERED");
   const borradoEl = borrado ? ((lead.crmStatusHistory ?? []) as { status?: string; ts?: string; by?: string }[]).filter((h) => h?.status === "eliminado" && h.ts).pop() : undefined;
   const tz = "America/Santiago";
   // «15 dic 2026 · 14:02»
@@ -185,15 +184,42 @@ export default async function CrmLeadPage({ params, searchParams }: { params: Pr
             <div className="cf-sec">Registro</div>
             <Fila k="Llegó por">{llego}</Fila>
             <Fila k="Fecha">{fecha(lead.createdAt)}</Fila>
-            <Fila k="Carta">
-              {sinCarta ? <span className="cf-0">No subió carta</span> : (
-                <span className="cf-carta">
-                  <span className="crm-pill" style={{ color: carta.color, background: `${carta.color}14` }}>{carta.label}</span>
-                  {lead.cartaUrl ? <a href={lead.cartaUrl} target="_blank" rel="noreferrer">{lead.cartaType === "LINK" ? "Ver link" : "Ver archivo"} ↗</a> : lead.cartaType === "PHOTO" ? <span>Fotos</span> : null}
-                </span>
-              )}
-            </Fila>
             <Fila k="Cuenta">{cuenta}</Fila>
+
+            <div className="cf-sec">Carta</div>
+            {sinCarta && !archivos.length ? <p className="cf-nocarta">No subió carta.</p> : (
+              <div className="cf-cartas">
+                {lead.cartaUrl ? (
+                  <a className="cf-cl" href={lead.cartaUrl} target="_blank" rel="noreferrer">
+                    <small>Lo que subió</small><b>{dominio || "Su link"}</b><span>Ver link ↗</span>
+                  </a>
+                ) : fotos.length ? (
+                  <a className="cf-cl" href={fotos[0]} target="_blank" rel="noreferrer">
+                    <small>Lo que subió</small>
+                    <span className="cf-fotos">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      {fotos.slice(0, 3).map((f) => <img key={f} src={f} alt="" loading="lazy" />)}
+                      {fotos.length > 3 && <em>+{fotos.length - 3}</em>}
+                    </span>
+                    <span>{fotos.length === 1 ? "Ver foto ↗" : `Ver ${fotos.length} fotos ↗`}</span>
+                  </a>
+                ) : docs.length ? (
+                  <a className="cf-cl" href={docs[0]} target="_blank" rel="noreferrer">
+                    <small>Lo que subió</small><b>{docs.length === 1 ? "Un archivo" : `${docs.length} archivos`}</b><span>Ver archivo ↗</span>
+                  </a>
+                ) : null}
+                {lista ? (
+                  <a className="cf-cl qc" href={`/qr/${restaurant!.slug}`} target="_blank" rel="noreferrer">
+                    <small>En QuieroComer</small><b>Así quedó</b><span>Ver su carta ↗</span>
+                  </a>
+                ) : (
+                  <div className={`cf-cl off${lead.cartaStatus === "FAILED" ? " mal" : ""}`}>
+                    <small>En QuieroComer</small>
+                    <b>{lead.cartaStatus === "FAILED" ? "No se pudo leer" : lead.cartaStatus === "PROCESSING" ? "Leyéndola…" : "Todavía no"}</b>
+                  </div>
+                )}
+              </div>
+            )}
 
             {fallo && (
               <div className="cf-fallo">
@@ -203,7 +229,8 @@ export default async function CrmLeadPage({ params, searchParams }: { params: Pr
               </div>
             )}
           </div>
-          {qc && (
+          {/* «Tiene cuenta en QuieroComer» confundía cuando solo subió su carta: la tarjeta queda para clientes y prueba. */}
+          {qc && qc.nivel !== "cuenta" && (
             <div className={`crm-card crm-qc ${NIVEL_QC[qc.nivel].cls}`}>
               <h2>{qc.nivel === "cliente" ? "Ya es cliente de QuieroComer" : qc.nivel === "prueba" ? "Está probando QuieroComer" : "Tiene cuenta en QuieroComer"}</h2>
               {qc.prueba && (
