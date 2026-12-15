@@ -262,7 +262,7 @@ type DetalleRow = { t: number; canal: string; mesa: string; garzon: string; come
 export async function exportarDetalle(c: Ctx, pestana: string, canal: string | null, say: (t: string) => void) {
   try {
     say("Preparando el detalle…");
-    const canalQ = pestana === "mesas" ? "&canal=mesa" : (canal ? `&canal=${canal}` : "");
+    const canalQ = pestana === "mesas" ? "&solo=mesas" : (canal ? `&canal=${canal}` : "");
     const resp = await fetch(`/api/panel/reportes-v2?${qSuc(c)}&from=${c.r.from}&to=${c.r.to}&detalle=1${canalQ}`).then((x) => x.json()).catch(() => null);
     const rows: DetalleRow[] = resp?.detalle || [];
     if (!rows.length) { say("No hay pedidos en el período para exportar"); return; }

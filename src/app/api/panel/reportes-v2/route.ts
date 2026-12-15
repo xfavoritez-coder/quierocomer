@@ -213,7 +213,10 @@ export async function GET(req: NextRequest) {
   if (sp.get("detalle") === "1") {
     try {
       const vs = (await Promise.all(ids.map((id) => cargarVentas(id, from, to)))).flat();
-      const detalle = filtra(vs).sort((x, y) => x.t - y.t).map((v) => ({
+      // solo=mesas filtra por v.mesa (= lo que suma el stat "Propinas" de la pestaña Mesas,
+      // propinaMesa), para que el detalle cuadre exacto. El resto respeta el filtro de canal.
+      const base = sp.get("solo") === "mesas" ? vs.filter((v) => v.mesa) : filtra(vs);
+      const detalle = base.sort((x, y) => x.t - y.t).map((v) => ({
         t: v.t, canal: v.canal,
         mesa: v.mesa?.label || "", garzon: v.mesa?.garzon || "", comensales: v.mesa?.covers ?? null,
         neto: v.neto, propina: v.propina, descuento: v.descuento, total: v.neto + v.propina,
