@@ -175,7 +175,11 @@ function HistRow({ o, onOpen, onPrint }: { o: Order; onOpen: () => void; onPrint
   const items = Array.isArray(o.items) ? o.items : [];
   const resumen = items.map((it) => `${it.quantity}× ${it.dishName || it.name || ""}`).join(" · ");
   const deliv = o.orderType === "DELIVERY";
-  const color = STATUS_COLOR[o.status];
+  // Un intento de pago online nunca se concretó: no mostrar "Nuevo" (parece pedido vivo).
+  // Tampoco "Sin pagar", que se confunde con un postpago legítimo (efectivo/transferencia):
+  // decimos "No procesado" para dejar claro que el pago online falló/no se completó. En gris.
+  const color = intento ? "#78716C" : STATUS_COLOR[o.status];
+  const stLabel = intento ? "No procesado" : STATUS_LABEL[o.status];
   return (
     <div className={`pd-hr${anul ? " anul" : ""}${intento ? " intento" : ""}`} role="button" tabIndex={0} style={{ ["--hr-c" as string]: color } as React.CSSProperties} onClick={onOpen} onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) onOpen(); }}>
       <i className="bar" style={{ background: color }} />
@@ -193,7 +197,7 @@ function HistRow({ o, onOpen, onPrint }: { o: Order; onOpen: () => void; onPrint
       </div>
       <b className="t">{fmt(o.total)}</b>
       {anul ? <span className="pd-icb-sp" /> : <button className="pd-icb" onClick={(e) => { e.stopPropagation(); onPrint(); }} title="Reimprimir comanda" aria-label="Reimprimir comanda"><Printer /></button>}
-      <span className="st" style={{ background: `${color}14`, color }}>{STATUS_LABEL[o.status]}</span>
+      <span className="st" style={{ background: `${color}14`, color }}>{stLabel}</span>
     </div>
   );
 }
