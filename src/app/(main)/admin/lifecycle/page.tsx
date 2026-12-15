@@ -377,7 +377,6 @@ function Panel({ entry, pestana, onPestana, onClose, onUpdate, accion, onAccion,
               {(c?.email || c?.wa) && <button type="button" className="lc-btn" onClick={() => setMsg(true)}>Enviar mensaje</button>}
               {!esLead && <a className="lc-btn" href={`/qr/${entry.slug}`} target="_blank" rel="noreferrer">Carta ↗</a>}
               {!esLead && entry.ownerId && <a className="lc-btn" href={`/${entry.slug}`} target="_blank" rel="noreferrer">Tienda ↗</a>}
-              {!esLead && entry.ownerId && <a className="lc-btn" href={`/admin/locales?id=${entry.id}`}>⚙️ Configuración</a>}
               {!esLead && entry.ownerId && <button type="button" className="lc-btn" onClick={() => onAccion("clave")}>Cambiar contraseña</button>}
               <button type="button" className="lc-btn lc-btn-dn" onClick={() => onAccion("borrar")}>Borrar local</button>
             </div>
