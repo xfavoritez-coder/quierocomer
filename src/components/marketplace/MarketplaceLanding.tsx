@@ -8,6 +8,7 @@
 //  Sin imports de «@/»: así el mismo componente se puede ver fuera de Next para revisar el diseño.
 // ═══════════════════════════════════════════════════════════
 import { memo, useEffect, useRef, useState } from "react";
+import DireccionInput, { DIR_VACIA, type Direccion } from "./DireccionInput";
 
 const SB = "https://awbeyxfqtrdfhengabmw.supabase.co/storage/v1/object/public/fotos/dishes/";
 // Platos reales de locales que ya venden con QuieroComer (mismas fotos que /demo). En cada visita el celular
@@ -254,7 +255,9 @@ const Como = memo(function Como({ raw }: { raw: boolean }) {
 
 export default function MarketplaceLanding({ raw = false, v0 = null }: { raw?: boolean; v0?: number | null }) {
   const im = (u: string, w = 384) => (raw ? u : `/_next/image?url=${encodeURIComponent(u)}&w=${w}&q=75`);
-  const [f, setF] = useState({ local: "", nombre: "", wa: "", email: "", comuna: "", web: "" });
+  const [f, setF] = useState({ local: "", nombre: "", wa: "", email: "", web: "" });
+  const [dir, setDir] = useState<Direccion>(DIR_VACIA); // dirección del local (Google: texto, lat, lng y comuna)
+  const [pedirDir, setPedirDir] = useState(0);
   const [carta, setCarta] = useState<"no" | "link" | "foto">("no");
   const [link, setLink] = useState("");
   const [files, setFiles] = useState<File[]>([]);
@@ -297,12 +300,23 @@ export default function MarketplaceLanding({ raw = false, v0 = null }: { raw?: b
     setErr("");
     const wa = f.wa.replace(/\D/g, "").replace(/^56/, "");
     if (f.local.trim().length < 2) return setErr("Escribe el nombre de tu local.");
+    if (dir.texto.trim().length < 5) return setErr("Escribe la dirección de tu local.");
     if (f.nombre.trim().length < 2) return setErr("Escribe tu nombre.");
     if (!/^9\d{8}$/.test(wa)) return setErr("Revisa tu WhatsApp: son 9 dígitos y parte con 9.");
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) return setErr("Revisa tu correo.");
     if (carta === "link" && link.trim().length < 4) return setErr("Pega el link de tu carta o elige «Después».");
     if (carta === "foto" && !files.length) return setErr("Sube al menos una foto de tu carta o elige «Después».");
     setBusy(true);
+    // Dirección escrita pero no elegida de la lista: si Google la encuentra, se pide elegirla (así queda con su
+    // latitud y longitud). Si no aparece en Google, se envía igual como texto.
+    if (dir.lat == null) {
+      const sug = await fetch(`/api/geo/search?q=${encodeURIComponent(dir.texto.trim())}`).then((r) => r.json()).catch(() => []);
+      if (Array.isArray(sug) && sug.length) {
+        setBusy(false);
+        setPedirDir((n) => n + 1);
+        return setErr("Elige la dirección de tu local de la lista, así queda bien ubicada en el mapa.");
+      }
+    }
     let leadId: string | null = null;
     let nota = "";
     try {
@@ -341,7 +355,7 @@ export default function MarketplaceLanding({ raw = false, v0 = null }: { raw?: b
       }
       // 2) Al CRM como «nuevo» (o nota en el lead de la carta).
       setPaso("Enviando…");
-      const r = await fetch("/api/public/marketplace-lead", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ local: f.local, nombre: f.nombre, whatsapp: wa, email: f.email, comuna: f.comuna, web: f.web, leadId, nota }) });
+      const r = await fetch("/api/public/marketplace-lead", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ local: f.local, nombre: f.nombre, whatsapp: wa, email: f.email, comuna: dir.comuna, direccion: dir.texto.trim(), lat: dir.lat, lng: dir.lng, placeId: dir.placeId, web: f.web, leadId, nota }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error || "No pudimos enviar tus datos. Intenta de nuevo.");
       setOk({ carta: !!leadId });
@@ -415,12 +429,15 @@ export default function MarketplaceLanding({ raw = false, v0 = null }: { raw?: b
           ) : (
             <form onSubmit={enviar} noValidate>
               <label>Nombre del local<input value={f.local} onChange={set("local")} autoComplete="organization" placeholder="Ej: Sushi del Barrio" /></label>
+              <div className="mkl-dir">
+                <label htmlFor="mkl-dir">Dirección del local</label>
+                <DireccionInput id="mkl-dir" value={dir} onChange={(d) => { setDir(d); if (d.lat != null) setErr(""); }} pedir={pedirDir} placeholder="Calle y número, comuna" />
+              </div>
               <label>Tu nombre<input value={f.nombre} onChange={set("nombre")} autoComplete="name" placeholder="Nombre y apellido" /></label>
               <div className="mkl-2">
                 <label>WhatsApp<span className="mkl-wa"><em>+56</em><input value={f.wa} onChange={set("wa")} inputMode="tel" autoComplete="tel-national" placeholder="9 1234 5678" /></span></label>
-                <label><span>Comuna <small>(opcional)</small></span><input value={f.comuna} onChange={set("comuna")} placeholder="Ej: Providencia" /></label>
+                <label>Correo<input value={f.email} onChange={set("email")} type="email" inputMode="email" autoComplete="email" placeholder="tu@correo.cl" /></label>
               </div>
-              <label>Correo<input value={f.email} onChange={set("email")} type="email" inputMode="email" autoComplete="email" placeholder="tu@correo.cl" /></label>
               <input className="mkl-hp" tabIndex={-1} autoComplete="off" value={f.web} onChange={set("web")} aria-hidden="true" />
 
               <div className="mkl-carta">

@@ -83,6 +83,7 @@
 .mkl-wa{position:relative;display:block}
 .mkl-wa em{position:absolute;left:14px;top:50%;transform:translateY(-50%);font-style:normal;font-size:16px;font-weight:600;color:var(--t2)}
 .mkl-card .mkl-wa input{padding-left:50px}
+.mkl-dir{display:grid;gap:6px}
 .mkl-hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
 .mkl-carta{display:grid;gap:9px;border-top:1px solid var(--b2);padding-top:14px;margin-top:2px}
 .mkl-carta>b{font-size:14px;font-weight:800}

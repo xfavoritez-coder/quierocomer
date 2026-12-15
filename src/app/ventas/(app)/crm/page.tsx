@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { CRM_ESTADOS, CRM_GRUPOS, ESTADOS_COMO_NUEVO, estadoCrm } from "@/lib/ventas/crm";
 import { sincronizarLocalesSinLead } from "@/lib/ventas/crm-sync";
 import FiltrosAuto from "./FiltrosAuto";
+import { leadContact } from "@/lib/ventas/leads";
 import { CRM_CON_CONTACTO, NIVEL_QC, PRODUCTOS_QC, clientesQC, etiquetaQC, nivelesQC, type ProductoQC } from "@/lib/ventas/crm-clientes";
 
 export const dynamic = "force-dynamic";
@@ -78,7 +79,7 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
       orderBy: orden === "registro" ? { createdAt: "desc" } : { updatedAt: "desc" },
       skip: (pagina - 1) * POR_PAGINA,
       take: POR_PAGINA,
-      select: { id: true, localName: true, ownerName: true, whatsapp: true, email: true, generatedSlug: true, city: true, commune: true, crmStatus: true, crmFollowUpAt: true, createdAt: true, updatedAt: true, convertedToOwnerId: true, activatedAt: true, sellerId: true, captureSource: true, seller: { select: { name: true } } },
+      select: { id: true, localName: true, ownerName: true, whatsapp: true, email: true, generatedSlug: true, city: true, commune: true, crmStatus: true, crmFollowUpAt: true, createdAt: true, updatedAt: true, convertedToOwnerId: true, activatedAt: true, sellerId: true, captureSource: true, crmNotes: true, seller: { select: { name: true } } },
     }),
   ]);
 
@@ -158,6 +159,7 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
                   </div>
                   {(() => { const c = qc.get(l.id); return c?.nivel === "cliente" && c.productos.length ? <div className="crm-prods">{c.productos.map((p) => <span key={p}>{PRODUCTOS_QC.find((x) => x.id === p)!.label}</span>)}</div> : null; })()}
                   <div className="s">{[l.ownerName, l.commune || l.city, l.sellerId ? `Terreno${l.seller ? ` · ${l.seller.name}` : ""}` : l.captureSource === "panel" ? "Panel" : "Web", l.whatsapp || l.email].filter(Boolean).join(" · ")}</div>
+                  {(() => { const d = leadContact(l).address.replace(/,\s*Chile$/i, ""); return d ? <div className="s crm-dir"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" /></svg><span>{d}</span></div> : null; })()}
                 </div>
                 <span className="crm-pill" style={{ color: st.color, background: `${st.color}1A` }}>{st.label}</span>
                 <div className="w">

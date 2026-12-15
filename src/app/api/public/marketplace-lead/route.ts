@@ -27,6 +27,11 @@ export async function POST(req: NextRequest) {
   const email = clean(b.email, 120).toLowerCase();
   const comuna = titulo(clean(b.comuna, 60));
   const extra = clean(b.nota, 200);
+  // Dirección del local (autocompletar de Google en el formulario): texto + latitud/longitud si la eligió de la lista.
+  const direccion = clean(b.direccion, 200);
+  const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+  const lat = num(b.lat), lng = num(b.lng);
+  const conCoords = lat != null && lng != null && lat > -57 && lat < -16 && lng > -110 && lng < -65; // dentro de Chile
   if (local.length < 2) return NextResponse.json({ error: "Escribe el nombre de tu local." }, { status: 400 });
   if (nombre.length < 2) return NextResponse.json({ error: "Escribe tu nombre." }, { status: 400 });
   if (!/^9\d{8}$/.test(whatsapp)) return NextResponse.json({ error: "Revisa tu WhatsApp: son 9 dígitos y parte con 9." }, { status: 400 });
@@ -34,6 +39,8 @@ export async function POST(req: NextRequest) {
 
   const ts = new Date().toISOString();
   const nota = { kind: "marketplace", text: `Quiere publicar su local en el Marketplace (formulario quierocomer.com/marketplace).${comuna ? ` Comuna: ${comuna}.` : ""}${extra ? ` ${extra}` : ""}`, ts };
+  // Misma forma que la dirección capturada en terreno (nota «address»): la muestran la ficha y la lista del CRM.
+  const notaDir = direccion ? [{ kind: "address", value: direccion, text: `Dirección: ${direccion}`, ts, ...(conCoords ? { lat, lng } : {}), ...(clean(b.placeId, 300) ? { placeId: clean(b.placeId, 300) } : {}) }] : [];
 
   try {
     const leadId = clean(b.leadId, 40);
@@ -41,7 +48,7 @@ export async function POST(req: NextRequest) {
       const l = await prisma.lead.findUnique({ where: { id: leadId }, select: { id: true, email: true, createdAt: true, commune: true } });
       // Solo el lead recién creado por este mismo formulario (mismo correo, menos de 3 horas).
       if (l && l.email.toLowerCase() === email && Date.now() - l.createdAt.getTime() < 3 * 3600e3) {
-        await prisma.lead.update({ where: { id: l.id }, data: { crmNotes: { push: nota }, ...(comuna && !l.commune ? { commune: comuna } : {}) } });
+        await prisma.lead.update({ where: { id: l.id }, data: { crmNotes: { push: [nota, ...notaDir] }, ...(comuna && !l.commune ? { commune: comuna } : {}) } });
         await addLeadEvent(l.id, "marketplace_form", "owner", null, { payload: { carta: true } });
         return NextResponse.json({ ok: true });
       }
@@ -62,7 +69,7 @@ export async function POST(req: NextRequest) {
         ip: ip || null,
         crmStatus: "nuevo",
         crmStatusHistory: [{ status: "nuevo", ts }],
-        crmNotes: [nota],
+        crmNotes: [nota, ...notaDir],
       },
       select: { id: true },
     });

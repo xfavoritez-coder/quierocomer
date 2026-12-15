@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentSeller } from "@/lib/ventas/session";
 import { estadoCrm, estadoVisible, type CrmNota } from "@/lib/ventas/crm";
 import CrmAcciones from "./CrmAcciones";
+import DireccionCrm from "./DireccionCrm";
 import { NIVEL_QC, PLAN_QC, PRODUCTOS_QC, clientesQC, etiquetaQC } from "@/lib/ventas/crm-clientes";
 
 export const dynamic = "force-dynamic";
@@ -53,7 +54,10 @@ export default async function CrmLeadPage({ params, searchParams }: { params: Pr
   const st = estadoCrm(lead.crmStatus);
   const notas = ((lead.crmNotes ?? []) as CrmNota[]).filter((n) => n && n.text).sort((a, b) => (b.ts || "").localeCompare(a.ts || ""));
   const correo = lead.email || notas.find((n) => n.kind === "email")?.value || "";
-  const direccion = notas.find((n) => n.kind === "address")?.value || "";
+  // Dirección: la nota «address» más reciente (terreno, formulario del Marketplace o editada aquí), con su ubicación.
+  const dirNota = notas.find((n) => n.kind === "address" && n.value) as (CrmNota & { lat?: unknown; lng?: unknown }) | undefined;
+  const direccion = (dirNota?.value || "").replace(/,\s*Chile$/i, "");
+  const dirLat = typeof dirNota?.lat === "number" ? dirNota.lat : null, dirLng = typeof dirNota?.lng === "number" ? dirNota.lng : null;
   const fmt = (d: Date | string) => new Date(d).toLocaleString("es-CL", { day: "2-digit", month: "short", year: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Santiago" });
   const propio = !!lead.sellerId && (seller.role === "ADMIN" || lead.sellerId === seller.id);
 
@@ -144,7 +148,7 @@ export default async function CrmLeadPage({ params, searchParams }: { params: Pr
             <dl className="crm-kv" style={{ margin: 0 }}>
               <dt>Teléfono</dt><dd>{lead.whatsapp || "—"}</dd>
               <dt>Correo</dt><dd>{correo || "—"}</dd>
-              {direccion && <><dt>Dirección</dt><dd>{direccion}</dd></>}
+              <dt>Dirección</dt><dd><DireccionCrm id={lead.id} texto={direccion} lat={dirLat} lng={dirLng} /></dd>
               <dt>Ciudad</dt><dd>{lead.commune || lead.city || "—"}</dd>
               <dt>Registro</dt><dd>{fmt(lead.createdAt)}</dd>
               <dt>Carta</dt><dd>{lead.cartaUrl ? <a href={lead.cartaUrl} target="_blank" rel="noreferrer">{lead.cartaType === "LINK" ? "Link" : "Archivo"} ↗</a> : lead.cartaType === "PHOTO" ? "Fotos" : "—"} · {lead.cartaStatus.toLowerCase()}</dd>

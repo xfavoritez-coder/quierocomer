@@ -8,7 +8,7 @@ import { CRM_IDS } from "@/lib/ventas/crm";
 export const runtime = "nodejs";
 
 /** PATCH /api/ventas/crm/[id] — CRM de /ventas: cambia estado, agenda seguimiento o agrega una nota.
- *  Body: { crmStatus?: string, crmFollowUpAt?: string | null, note?: string }
+ *  Body: { crmStatus?: string, crmFollowUpAt?: string | null, note?: string, address?: { texto, lat?, lng?, placeId?, comuna? } }
  *  Usa los mismos campos que /leads (crmStatus, crmStatusHistory, crmNotes, crmFollowUpAt) y deja registro en LeadEvent. */
 /** DELETE /api/ventas/crm/[id] — «Borrar cliente» desde la ficha (dueño, dic 2026). No se borra el registro (tiene
  *  actividad, mensajes y el sincronizador volvería a crearlo): queda con estado «eliminado», sin seguimiento, y deja de
@@ -33,12 +33,12 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const seller = await getSellerFromRequest(req);
   if (!seller) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   const { id } = await params;
-  const lead = await prisma.lead.findUnique({ where: { id }, select: { id: true, crmStatus: true, captureSource: true } });
+  const lead = await prisma.lead.findUnique({ where: { id }, select: { id: true, crmStatus: true, captureSource: true, commune: true } });
   if (!lead || lead.captureSource === "example") return NextResponse.json({ error: "No encontrado" }, { status: 404 });
 
   const b = await req.json().catch(() => ({}));
   const ts = new Date().toISOString();
-  const data: { crmStatus?: string; crmStatusHistory?: { push: object }; crmFollowUpAt?: Date | null; crmNotes?: { push: object } } = {};
+  const data: { crmStatus?: string; crmStatusHistory?: { push: object }; crmFollowUpAt?: Date | null; crmNotes?: { push: object[] }; commune?: string } = {};
 
   if (b.crmStatus !== undefined) {
     const s = String(b.crmStatus);
@@ -57,7 +57,23 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     }
   }
   const note = typeof b.note === "string" ? b.note.trim().slice(0, 2000) : "";
-  if (note) data.crmNotes = { push: { text: note, ts, by: seller.name, sellerId: seller.id } };
+  const pushes: object[] = [];
+  if (note) pushes.push({ text: note, ts, by: seller.name, sellerId: seller.id });
+  // Dirección del local (autocompletar de Google en la ficha): se guarda como nota «address», igual que la de terreno
+  // y la del formulario del Marketplace; vale la más reciente.
+  if (b.address && typeof b.address === "object") {
+    const a = b.address as Record<string, unknown>;
+    const texto = String(a.texto ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
+    if (texto.length < 5) return NextResponse.json({ error: "Escribe la dirección del local" }, { status: 400 });
+    const lat = typeof a.lat === "number" && Number.isFinite(a.lat) ? a.lat : null;
+    const lng = typeof a.lng === "number" && Number.isFinite(a.lng) ? a.lng : null;
+    const ok = lat != null && lng != null && lat > -57 && lat < -16 && lng > -110 && lng < -65;
+    const placeId = String(a.placeId ?? "").slice(0, 300);
+    pushes.push({ kind: "address", value: texto, text: `Dirección: ${texto}`, ts, by: seller.name, ...(ok ? { lat, lng } : {}), ...(placeId ? { placeId } : {}) });
+    const comuna = String(a.comuna ?? "").trim().slice(0, 60);
+    if (comuna && !lead.commune) data.commune = comuna;
+  }
+  if (pushes.length) data.crmNotes = { push: pushes };
 
   if (!Object.keys(data).length) return NextResponse.json({ ok: true, sinCambios: true });
   const updated = await prisma.lead.update({ where: { id }, data, select: { id: true, crmStatus: true, crmFollowUpAt: true } });

@@ -194,6 +194,7 @@ a.ventas-row{cursor:pointer;transition:background .15s}a.ventas-row:hover{backgr
 .crm-row:hover{background:var(--tint2)}
 .crm-row .n{font-weight:700;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .crm-row .s{font-size:13px;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.crm-row .crm-dir{display:flex;align-items:center;gap:5px;margin-top:2px}.crm-row .crm-dir svg{flex:none;color:var(--ink-3)}.crm-row .crm-dir span{overflow:hidden;text-overflow:ellipsis}
 .crm-row .w{font-size:12px;color:var(--ink-3);text-align:right;white-space:nowrap}
 .crm-row .w b{display:block;color:var(--brown);font-weight:700}
 .crm-pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;white-space:nowrap;justify-self:end}
