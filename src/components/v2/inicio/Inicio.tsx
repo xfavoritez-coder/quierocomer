@@ -235,35 +235,39 @@ function CurvaKh({ a, b, p, banda = 0, fin }: Curva) {
   );
 }
 
-type KhTab = "ventas" | "pedidos" | "ticket" | "descuentos";
+type KhTab = "ventas" | "pedidos" | "ticket" | "descuentos" | "proyeccion";
 /** Inicio (dueño, dic 2026, opción A): una tarjeta con pestañas como «Ingresos» del admin. Número grande de la
  *  pestaña elegida con su comparación, las otras métricas en mini tarjetas y la curva del período. */
 function KpiHero({ eb, tabs, curvas, desc, pj }: {
   eb: string;
   /** Proyección de ventas: la frase (al lado del gráfico en computador, bajo la comparación en celular) y la lista por sucursal. */
   pj?: { linea: React.ReactNode; lista: React.ReactNode | null; cel: React.ReactNode } | null;
-  tabs: Record<KhTab, { label: string; corto: string; value: string; d: React.ReactNode; mini: React.ReactNode; color: string }>;
+  tabs: Record<Exclude<KhTab, "proyeccion">, { label: string; corto: string; value: string; d: React.ReactNode; mini: React.ReactNode; color: string }>
+    & { proyeccion?: { label: string; corto: string; value: string; d: React.ReactNode; mini: React.ReactNode; color: string } };
   curvas: Partial<Record<KhTab, Curva>>;
   desc: React.ReactNode;
 }) {
-  const [tab, setTab] = useState<KhTab>("ventas");
-  const orden: KhTab[] = ["ventas", "pedidos", "ticket", "descuentos"];
-  const t = tabs[tab];
+  // Proyección en su propia pestaña (dueño, dic 2026): en «Ventas» se confundía el cierre estimado con lo vendido.
+  // Solo se ve si uno la toca; «Ventas» queda como antes, sin estimados.
+  const [tabSel, setTab] = useState<KhTab>("ventas");
+  const base: Exclude<KhTab, "proyeccion">[] = ["ventas", "pedidos", "ticket", "descuentos"];
+  const orden: KhTab[] = pj && tabs.proyeccion ? [...base, "proyeccion"] : base;
+  const tab: KhTab = tabSel === "proyeccion" && !(pj && tabs.proyeccion) ? "ventas" : tabSel;
+  const t = tab === "proyeccion" ? tabs.proyeccion! : tabs[tab];
   const cv = curvas[tab];
-  const vp = tab === "ventas" && pj ? pj : null;
+  const vp = tab === "proyeccion" && pj ? pj : null;
   const curva = cv ? <CurvaKh a={cv.a} b={cv.b} p={vp ? cv.p : null} banda={cv.banda} fin={cv.fin} /> : null;
   return (
     <div className={`q-kh${cv ? "" : " q-kh-sc"}`}>
       <div className="q-kh-tb" role="tablist">
-        {orden.map((k) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}><span className="q-kh-l">{tabs[k].label}</span><span className="q-kh-c">{tabs[k].corto}</span></button>)}
+        {orden.map((k) => { const x = k === "proyeccion" ? tabs.proyeccion! : tabs[k]; return <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}><span className="q-kh-l">{x.label}</span><span className="q-kh-c">{x.corto}</span></button>; })}
       </div>
       <div className="q-kh-iz">
         <span className="q-kh-eb">{eb}</span>
-        {vp ? <div className="q-pj-nd"><div><b className="q-kh-n">{t.value}</b><div className="q-kh-d">{t.d}</div></div>{vp.cel}</div>
-          : <><b className="q-kh-n">{t.value}</b><div className="q-kh-d">{t.d}</div></>}
+        <b className="q-kh-n">{t.value}</b><div className="q-kh-d">{t.d}</div>
         {tab === "descuentos" ? <div className="q-kh-ds">{desc}</div> : null}
         <div className="q-kh-mi">
-          {orden.filter((k) => k !== tab).map((k) => (
+          {base.filter((k) => k !== tab).slice(0, 3).map((k) => (
             <button key={k} type="button" onClick={() => setTab(k)}>
               <small><i style={{ background: tabs[k].color }} /><span className="q-kh-l">{k === "ticket" ? "Ticket prom." : tabs[k].label}</span><span className="q-kh-c">{tabs[k].corto}</span></small>
               <b>{tabs[k].value}</b>{tabs[k].mini}
@@ -916,7 +920,10 @@ export default function InicioV2() {
       <span className="q-pj-bar"><i style={{ width: `${av}%` }} /></span>
       <em>Llevas el {av}%</em>
     </div>;
-    return { linea, lista, cel };
+    void cel;
+    const tituloPj = periodo === "hoy" ? (pj.referencia ? `Un ${dN} normal` : "Cierre estimado de hoy") : `Proyección a fin de ${periodo === "semana" ? "semana" : "mes"}`;
+    const detPj = <em className="q-kd">{tituloPj} · llevas {fmt(llevas)} ({av}%)<br />{sub}</em>;
+    return { linea, lista, cel, valor: `~${corto(meta)}`, detPj };
   })() : null;
   const sinVentasHoy = periodo === "hoy" && !hoy.ordersCount;
   const canales = [...(hoy.channels || []).filter((c) => c.sales > 0).reduce((m, c) => { const k = CANAL[c.name] || c.name; m.set(k, (m.get(k) || 0) + c.sales); return m; }, new Map<string, number>())]
@@ -1093,11 +1100,12 @@ export default function InicioV2() {
         }
         const eb = periodo === "hoy" ? fecha.larga : periodo === "ayer" ? "Ayer" : periodo === "semana" ? "Esta semana" : "Este mes";
         return <KpiHero eb={eb} desc={detalle} pj={pjVista}
-          curvas={{ ventas: cvV, pedidos: { a: cA.o, b: cB?.o ?? null }, ticket: { a: cA.t, b: cB?.t ?? null } }}
+          curvas={{ ventas: { a: cA.s, b: cB?.s ?? null }, proyeccion: cvV, pedidos: { a: cA.o, b: cB?.o ?? null }, ticket: { a: cA.t, b: cB?.t ?? null } }}
           tabs={{
             ventas: { label: "Ventas", corto: "Ventas", value: fmt(hoy.productSales), color: "#E9A23B", d: <Delta v={ant ? pct(hoy.productSales, ant.productSales) : null} vs={P.vs} vsc={P.vsc} cmp={ant ? fmt(ant.productSales) : undefined} sd={P.pas} />, mini: dlt(ant ? pct(hoy.productSales, ant.productSales) : null) },
             pedidos: { label: "Pedidos", corto: "Pedidos", value: hoy.ordersCount.toLocaleString("es-CL"), color: "#16A34A", d: ant ? <Delta v={hoy.ordersCount - ant.ordersCount} unit={Math.abs(hoy.ordersCount - ant.ordersCount) === 1 ? " pedido" : " pedidos"} vs={P.vs} vsc={P.vsc} cmp={`${ant.ordersCount} ${ant.ordersCount === 1 ? "pedido" : "pedidos"}`} /> : <Delta v={null} sd={P.pas} />, mini: dlt(dPed, Math.abs(dPed ?? 0) === 1 ? " pedido" : " pedidos") },
             ticket: { label: "Ticket promedio", corto: "Ticket", value: fmt(tk), color: "#3B82F6", d: <Delta v={ant ? pct(tk, tkA) : null} vs={P.vs} vsc={P.vsc} cmp={ant ? fmt(tkA) : undefined} sd={P.pas} />, mini: dlt(ant ? pct(tk, tkA) : null) },
+            ...(pjVista ? { proyeccion: { label: "Proyección", corto: "Proyección", value: pjVista.valor, color: "#E9A23B", d: pjVista.detPj, mini: null } } : {}),
             descuentos: { label: "Descuentos", corto: "Descuentos", value: fmt(hoy.discountTotal || 0), color: "#8B5CF6", d: <em className="q-kd">{descs.length ? `En ${descs.length} ${descs.length === 1 ? "canal" : "canales"} · cupones y promos` : "Cupones y promos"}</em>, mini: <em className="q-kh-md0">{descs.length ? `${descs.length} ${descs.length === 1 ? "canal" : "canales"}` : "sin descuentos"}</em> },
           }} />;
       })()}
