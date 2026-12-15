@@ -38,6 +38,9 @@ function vigencia(p: Promo) {
   if (p.validUntil) return `Hasta el ${fechaCorta(p.validUntil)}`;
   return null;
 }
+// Una oferta con fecha de término ya pasada: no corre aunque su status siga en ACTIVE
+// (syncDishDiscounts ya la ignora). Se muestra como «Vencida», no como activa.
+const vencida = (p: Promo) => !!p.validUntil && new Date(p.validUntil).getTime() < Date.now();
 const platosDe = (p: Promo): PDish[] => (p.dishes?.length ? p.dishes : p.dish ? [p.dish] : []);
 
 function Miniatura({ fotos, imagen, grafica, chica }: { fotos: (string | null | undefined)[]; imagen?: string | null; grafica: boolean; chica?: boolean }) {
@@ -67,8 +70,17 @@ export default function Ofertas() {
 
   const ver = sp?.get("ver") || "todas";
   const abierto = sp?.get("oferta") || null;
-  const cuenta = { todas: lista?.length || 0, activas: lista?.filter((p) => p.status === "ACTIVE").length || 0, pausadas: lista?.filter((p) => p.status === "PAUSED").length || 0 };
-  const filtradas = useMemo(() => (lista || []).filter((p) => ver === "activas" ? p.status === "ACTIVE" : ver === "pausadas" ? p.status === "PAUSED" : true), [lista, ver]);
+  const cuenta = {
+    todas: lista?.length || 0,
+    activas: lista?.filter((p) => p.status === "ACTIVE" && !vencida(p)).length || 0,
+    pausadas: lista?.filter((p) => p.status === "PAUSED" && !vencida(p)).length || 0,
+    vencidas: lista?.filter((p) => vencida(p)).length || 0,
+  };
+  const filtradas = useMemo(() => (lista || []).filter((p) =>
+    ver === "activas" ? p.status === "ACTIVE" && !vencida(p)
+    : ver === "pausadas" ? p.status === "PAUSED" && !vencida(p)
+    : ver === "vencidas" ? vencida(p)
+    : true), [lista, ver]);
   const actual = abierto && abierto !== "nueva" ? lista?.find((p) => p.id === abierto) || null : null;
 
   async function activar(p: Promo, v: boolean) {
@@ -85,22 +97,23 @@ export default function Ofertas() {
         <p className="q-lead">Combos y precios especiales que se ven en tu menú, tu tienda y el punto de venta.</p></div>
         <div className="mc-hd-a"><Btn kind="pri" onClick={() => set({ oferta: "nueva", tipo: null }, true)}><Plus />Nueva oferta</Btn></div></div>
 
-      <div className="of-fil">{([["todas", "Todas"], ["activas", "Activas"], ["pausadas", "Pausadas"]] as const).map(([kk, l]) =>
+      <div className="of-fil">{([["todas", "Todas"], ["activas", "Activas"], ["pausadas", "Pausadas"], ...(cuenta.vencidas ? [["vencidas", "Vencidas"] as const] : [])] as const).map(([kk, l]) =>
         <button key={kk} type="button" className={ver === kk ? "is-on" : ""} onClick={() => set({ ver: kk === "todas" ? null : kk })}>{l}<small>{cuenta[kk]}</small></button>)}</div>
 
       {!lista && <CargaQC enPagina />}
       {lista && !lista.length && <Empty title="Todavía no tienes ofertas" text="Por ejemplo, un plato a precio especial los martes, o tu propio flyer de verano." action={<Btn kind="pri" onClick={() => set({ oferta: "nueva" }, true)}><Plus />Crear la primera</Btn>} />}
-      {lista && !!lista.length && !filtradas.length && <div className="q-box mc-mut">No hay ofertas {ver === "activas" ? "activas" : "en pausa"}.</div>}
+      {lista && !!lista.length && !filtradas.length && <div className="q-box mc-mut">No hay ofertas {ver === "activas" ? "activas" : ver === "vencidas" ? "vencidas" : "en pausa"}.</div>}
 
       <div className="of-grid">{filtradas.map((p) => {
-        const ds = platosDe(p), g = esGrafica(p), on = p.status === "ACTIVE", pct = ahorroPct(p.originalPrice, p.promoPrice), vg = vigencia(p);
+        const ds = platosDe(p), g = esGrafica(p), vc = vencida(p), on = p.status === "ACTIVE" && !vc, pct = ahorroPct(p.originalPrice, p.promoPrice), vg = vigencia(p);
         return (
           <div key={p.id} className={`of-card${on ? "" : " off"}`} role="button" tabIndex={0} onClick={() => set({ oferta: p.id }, true)} onKeyDown={(e) => { if (e.key === "Enter") set({ oferta: p.id }, true); }}>
             <div className="of-top"><Miniatura fotos={ds.map((d) => d.photos?.[0])} imagen={p.thumbUrl || p.imageUrl} grafica={g} />
               <span className="of-tx"><b>{p.name}</b><small>{g ? "Oferta con tu propia gráfica" : ds.length ? ds.map((d) => d.name).join(" + ") : "Sin platos"}</small>
                 {p.promoPrice != null && <span className="of-pr"><strong>{fmt(p.promoPrice)}</strong>{p.originalPrice != null && p.originalPrice > p.promoPrice && <s>{fmt(p.originalPrice)}</s>}{pct != null && <em>−{pct}%</em>}</span>}</span></div>
             <div className="of-pie"><span><Clock />{diasTxt(p.daysOfWeek || [])}</span>{vg && <span><CalendarDays />{vg}</span>}
-              <button type="button" role="switch" aria-checked={on} aria-label={`Activar ${p.name}`} className={`q-swb${on ? " on" : ""}`} onClick={(e) => { e.stopPropagation(); activar(p, !on); }} /></div>
+              {vc ? <span className="of-venc">Vencida</span>
+                : <button type="button" role="switch" aria-checked={on} aria-label={`Activar ${p.name}`} className={`q-swb${on ? " on" : ""}`} onClick={(e) => { e.stopPropagation(); activar(p, !on); }} />}</div>
           </div>);
       })}</div>
 
@@ -294,6 +307,7 @@ function Estilos() {
     .of-pr em,.of-ah em{font-style:normal;font:700 11.5px var(--mono);color:#15803D;background:#ECFDF3;padding:2px 7px;border-radius:999px}
     .of-pie{display:flex;align-items:center;gap:14px;flex-wrap:wrap;border-top:1px solid #F1EFEA;margin-top:12px;padding-top:12px;font-size:13px;color:var(--ink3)}
     .of-pie span{display:inline-flex;align-items:center;gap:5px}.of-pie svg{width:14px;height:14px}.of-pie .q-swb{margin-left:auto}
+    .q .of-venc{margin-left:auto;font:600 11.5px var(--mono);color:var(--mute);background:#F4F3F0;padding:3px 10px;border-radius:999px;letter-spacing:.02em}
     .of-tipos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
     .q .of-tipos button{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;border:1px solid var(--pline);border-radius:12px;padding:14px;background:#fff}
     .q .of-tipos button svg{width:18px;height:18px;color:var(--ink2);margin-bottom:4px}.of-tipos small{color:var(--ink3);font-size:12.5px}
