@@ -698,24 +698,8 @@ export default function InicioV2() {
 
   // Proyección de ventas (dueño, dic 2026): historia de 8 semanas por hora. Se pide aparte y un poco después de las
   // ventas (no atrasa Inicio) y se guarda en el dispositivo con la fecha del día (es historia cerrada, hasta ayer).
-  const [hist, setHist] = useState<Record<string, HistDia | null> | null>(null);
-  useEffect(() => {
-    if (!rid && !ids) return;
-    let vivo = true;
-    const ck = `qcproy:${clave}:${ymd(new Date())}`;
-    const g = leerCache<Record<string, HistDia | null>>(ck);
-    setHist(g);
-    if (g) return;
-    const tm = setTimeout(() => {
-      fetch(`/api/panel/inicio/proyeccion?${ids ? `ids=${idsKey}` : `restaurantId=${rid}`}`).then((x) => (x.ok ? x.json() : null)).catch(() => null)
-        .then((d) => {
-          if (!vivo || !d?.porId) return;
-          const v = Object.fromEntries(Object.entries(d.porId as Record<string, { h: HistDia } | null>).map(([k, x]) => [k, x ? x.h : null]));
-          setHist(v); guardarCache(ck, v);
-        });
-    }, 1200);
-    return () => { vivo = false; clearTimeout(tm); };
-  }, [clave]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Dueño (dic 2026): «mejor quita esto». La pestaña Proyección ya no se muestra y no se pide la historia (no carga de más).
+  const [hist] = useState<Record<string, HistDia | null> | null>(null);
 
   // Bloques de WhatsApp, carta y loyalty. En «Todas» se suman las sucursales (dueño, dic 2026: Hand Roll en «Todas»
   // no veía su carta QR ni su loyalty).
@@ -1003,6 +987,34 @@ export default function InicioV2() {
     </section>
   );
   const attBox = porSuc ? <PorSucursal filas={porSuc} nombres={nombres} iconos={iconos} corto={P.corto} vs={P.cmp} cargando={cargando} compacto entrega={tiempo?.mostrar ? tiempo.sucursales : undefined} /> : cmtBox;
+  // Delivery (dueño, dic 2026, opción A): un solo bloque con la entrega promedio, los despachos y lo cobrado en
+  // despacho; con varias sucursales, una tablita por sucursal.
+  const dlBox = (() => {
+        const dp = tiempo?.despacho;
+        const conT = !!tiempo?.mostrar && !!tiempo.pedidos;
+        if (!conT && !(dp && dp.pedidos > 0)) return null;
+        const pasado = conT && tiempo!.promedio && tiempo!.prometido ? tiempo!.promedio - tiempo!.prometido : 0;
+        const ts = tiempo?.sucursales || {};
+        const filas = porSuc ? [...new Set([...Object.keys(dp?.sucursales || {}), ...Object.keys(ts).filter((k) => ts[k].pedidos > 0)])]
+          .map((id) => ({ id, n: dp?.sucursales[id]?.n || ts[id]?.pedidos || 0, monto: dp?.sucursales[id]?.monto || 0, min: ts[id]?.promedio ?? null, prom: ts[id]?.prometido ?? null }))
+          .sort((x, y) => y.monto - x.monto || y.n - x.n) : [];
+        return <div className="q-dl">
+          {/* «A tiempo · prometido N min» va junto al título, a la derecha (dueño, dic 2026). */}
+          <div className="q-dl-h"><Bike size={16} strokeWidth={2} aria-hidden />Delivery {P.corto}
+            {conT && tiempo!.prometido ? <span className={`q-dl-c${pasado > 0 ? " dn" : ""}`}>{pasado > 0 ? `▲ ${pasado} min sobre lo prometido (${tiempo!.prometido} min)` : `A tiempo · prometido ${tiempo!.prometido} min`}</span> : null}
+          </div>
+          <div className="q-dl-st">
+            {conT && <div><small>Entrega promedio</small><b style={pasado > 0 ? { color: "#DC2626" } : undefined}>{tiempo!.promedio} min</b></div>}
+            <div><small>Despachos</small><b>{(dp?.pedidos || tiempo?.pedidos || 0).toLocaleString("es-CL")}</b></div>
+            <div><small>Cobrado en despacho</small><b>{fmt(dp?.monto || 0)}</b></div>
+          </div>
+          {filas.length > 1 && <div className="q-dl-tb">
+            <div className="h"><span>Sucursal</span><span>Desp.</span><span>Entrega</span><span>Cobrado</span></div>
+            {filas.map((x) => <div key={x.id}><b>{nombres[x.id] || "Sucursal"}</b><span>{x.n}</span><span style={x.min && x.prom && x.min > x.prom ? { color: "#DC2626" } : undefined}>{x.min ? `${x.min} min` : "—"}</span><span>{fmt(x.monto)}</span></div>)}
+          </div>}
+        </div>;
+  })();
+  const ladoDl = porSuc ? attBox : dlBox ? cmtBox : null;
 
   return (
     <div className="q"><V2Styles /><Styles />
@@ -1105,60 +1117,26 @@ export default function InicioV2() {
             ventas: { label: "Ventas", corto: "Ventas", value: fmt(hoy.productSales), color: "#E9A23B", d: <Delta v={ant ? pct(hoy.productSales, ant.productSales) : null} vs={P.vs} vsc={P.vsc} cmp={ant ? fmt(ant.productSales) : undefined} sd={P.pas} />, mini: dlt(ant ? pct(hoy.productSales, ant.productSales) : null) },
             pedidos: { label: "Pedidos", corto: "Pedidos", value: hoy.ordersCount.toLocaleString("es-CL"), color: "#16A34A", d: ant ? <Delta v={hoy.ordersCount - ant.ordersCount} unit={Math.abs(hoy.ordersCount - ant.ordersCount) === 1 ? " pedido" : " pedidos"} vs={P.vs} vsc={P.vsc} cmp={`${ant.ordersCount} ${ant.ordersCount === 1 ? "pedido" : "pedidos"}`} /> : <Delta v={null} sd={P.pas} />, mini: dlt(dPed, Math.abs(dPed ?? 0) === 1 ? " pedido" : " pedidos") },
             ticket: { label: "Ticket promedio", corto: "Ticket", value: fmt(tk), color: "#3B82F6", d: <Delta v={ant ? pct(tk, tkA) : null} vs={P.vs} vsc={P.vsc} cmp={ant ? fmt(tkA) : undefined} sd={P.pas} />, mini: dlt(ant ? pct(tk, tkA) : null) },
-            ...(pjVista ? { proyeccion: { label: "Proyección", corto: "Proyección", value: pjVista.valor, color: "#E9A23B", d: pjVista.detPj, mini: null } } : {}),
             descuentos: { label: "Descuentos", corto: "Descuentos", value: fmt(hoy.discountTotal || 0), color: "#8B5CF6", d: <em className="q-kd">{descs.length ? `En ${descs.length} ${descs.length === 1 ? "canal" : "canales"} · cupones y promos` : "Cupones y promos"}</em>, mini: <em className="q-kh-md0">{descs.length ? `${descs.length} ${descs.length === 1 ? "canal" : "canales"}` : "sin descuentos"}</em> },
           }} />;
       })()}
-      {/* Delivery (dueño, dic 2026, opción A): un solo bloque con la entrega promedio, los despachos y lo cobrado en
-          despacho; con varias sucursales, una tablita por sucursal. */}
-      {(() => {
-        const dp = tiempo?.despacho;
-        const conT = !!tiempo?.mostrar && !!tiempo.pedidos;
-        if (!conT && !(dp && dp.pedidos > 0)) return null;
-        const pasado = conT && tiempo!.promedio && tiempo!.prometido ? tiempo!.promedio - tiempo!.prometido : 0;
-        const ts = tiempo?.sucursales || {};
-        const filas = porSuc ? [...new Set([...Object.keys(dp?.sucursales || {}), ...Object.keys(ts).filter((k) => ts[k].pedidos > 0)])]
-          .map((id) => ({ id, n: dp?.sucursales[id]?.n || ts[id]?.pedidos || 0, monto: dp?.sucursales[id]?.monto || 0, min: ts[id]?.promedio ?? null, prom: ts[id]?.prometido ?? null }))
-          .sort((x, y) => y.monto - x.monto || y.n - x.n) : [];
-        return <div className="q-dl">
-          <div className="q-dl-h"><Bike size={16} strokeWidth={2} aria-hidden />Delivery {P.corto}</div>
-          <div className="q-dl-st">
-            {conT && <div><small>Entrega promedio</small><b style={pasado > 0 ? { color: "#DC2626" } : undefined}>{tiempo!.promedio} min</b></div>}
-            <div><small>Despachos</small><b>{(dp?.pedidos || tiempo?.pedidos || 0).toLocaleString("es-CL")}</b></div>
-            <div><small>Cobrado en despacho</small><b>{fmt(dp?.monto || 0)}</b></div>
-          </div>
-          {conT && tiempo!.prometido ? <span className={`q-dl-c${pasado > 0 ? " dn" : ""}`}>{pasado > 0 ? `▲ ${pasado} min sobre lo prometido (${tiempo!.prometido} min)` : `A tiempo · prometido ${tiempo!.prometido} min`}</span> : null}
-          {filas.length > 1 && <div className="q-dl-tb">
-            <div className="h"><span>Sucursal</span><span>Desp.</span><span>Entrega</span><span>Cobrado</span></div>
-            {filas.map((x) => <div key={x.id}><b>{nombres[x.id] || "Sucursal"}</b><span>{x.n}</span><span style={x.min && x.prom && x.min > x.prom ? { color: "#DC2626" } : undefined}>{x.min ? `${x.min} min` : "—"}</span><span>{fmt(x.monto)}</span></div>)}
-          </div>}
-        </div>;
-      })()}
       </div>
-      {porSuc && <div className="q-mo">{attBox}</div>}
-      {/* Con varias sucursales, en el computador «Ventas por sucursal» va primero (a la izquierda) y el gráfico al
-          lado: es lo más importante (dueño, dic 2026). Con una sucursal sigue gráfico → valoraciones. */}
-      <div className={attBox ? `q-i2 q-i2w${porSuc ? " q-i2s" : ""}` : undefined}>
-        {porSuc && <div className="q-dk">{attBox}</div>}
-        {/* Mientras carga se atenúa la tarjeta entera (antes solo el gráfico: la tarjeta quedaba blanca y resaltaba). */}
-        <Box mas={{ href: repUrl("ventas") }} className={cargando ? "q-dim" : undefined}>
-          {porDia ? <>
-            <div className="q-chh"><div><b>Ventas por día</b><small>{periodo === "semana" ? "Esta semana (lunes a hoy)" : "Este mes (día 1 a hoy)"}<span className="q-dsk"> · pasa el mouse para comparar con {periodo === "semana" ? "el mismo día de la semana pasada" : "el mismo día del mes pasado"}</span></small></div></div>
-            <div><DayChart dias={porDia.dias} actual={porDia.actual} antes={porDia.antes} cmp={P.cmp} /></div>
-          </> : <>
-            <div className="q-chh"><div><b>Ventas por hora</b><small>{P.sub}<span className="q-dsk"> · pasa el mouse para comparar con {`el ${P.cmp.toLowerCase()}`}</span></small></div></div>
-            <div><HourChart today={today} last={last} dia={dia} nowH={periodo === "hoy" ? nowH : null} /></div>
-          </>}
-        </Box>
-        {attBox && !porSuc && <div className="q-dk">{attBox}</div>}
-      </div>
+      {/* Delivery al lado de «Ventas por sucursal» (varias sucursales) o de «Últimas valoraciones» (una sucursal), en
+          dos columnas en el computador (dueño, dic 2026). En el celular van uno debajo del otro. El gráfico «Ventas
+          por hora / por día» salió del Inicio: sigue en Reportes › Ventas. */}
+      {dlBox ? (
+        <div className={ladoDl ? `q-i2 q-dlps${porSuc ? " q-dlpm" : ""}` : undefined}>
+          <div className={`q-dlw${cargando ? " q-dim" : ""}`}>{dlBox}</div>
+          {ladoDl && (porSuc ? ladoDl : <div className="q-dk">{ladoDl}</div>)}
+        </div>
+      ) : porSuc && attBox}
       {(canales.length > 0 || top.length > 0 || cargando) && <div className={`q-i2${cargando ? " q-dim" : ""}`}>
         <Box title="Ventas por canal" mas={{ href: repUrl("ventas") }}>{canales.length ? <Bars rows={canales} /> : <p className="q-note" style={{ margin: "0 18px 16px" }}>{periodo === "hoy" ? "Aún no hay ventas hoy." : `Sin ventas ${P.corto}.`}</p>}</Box>
         <Box title={top.length ? undefined : `Lo más vendido ${P.corto}`} mas={{ href: repUrl("platos") }}>{top.length ? <TopVentas titulo={`Lo más vendido ${P.corto}`} rows={top} porCanal={hoy.productsBy} /> : <p className="q-note" style={{ margin: "0 18px 16px" }}>{periodo === "hoy" ? "Aún no hay ventas hoy." : `Sin ventas ${P.corto}.`}</p>}</Box>
       </div>}
       {/* Orden (dueño, dic 2026): ventas → últimas valoraciones → carta digital → los otros módulos.
-          Con una sucursal, en el computador las valoraciones van al lado de «Ventas por hora»; en el celular, aquí. */}
-      {porSuc ? cmtBox : cmtBox && <div className="q-mo">{cmtBox}</div>}
+          Con una sucursal y delivery, en el computador las valoraciones van al lado de Delivery; en el celular, aquí. */}
+      {porSuc || !dlBox ? cmtBox : cmtBox && <div className="q-mo">{cmtBox}</div>}
       {cartaBox}
       {wspBox}
       {loyBox}
@@ -1270,8 +1248,10 @@ export function Styles() {
     .q-suc .q-suc-n small.q-suc-t .q-suc-ti{display:inline-block;vertical-align:-2px;margin-right:5px;color:#A8A29E}.q-suc-rn{font-style:normal;color:#A8A29E}.q .q-suc .q-suc-n small.q-suc-t{display:block;margin-top:3px;white-space:normal}.q-suc .q-suc-n .q-suc-t b{display:inline;font-size:inherit;font-weight:700;color:#57534E;margin:0}
     .q-kdv,.q-kdc,.q-kdvc{color:var(--ink3);font-weight:500}.q-kdvc{display:none}
     .q-dl{position:relative;overflow:hidden;background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px 18px;margin:12px 0 14px}
-    .q-dl-h{display:flex;align-items:center;gap:7px;font-size:13.5px;font-weight:600;color:var(--ink2)}.q-dl-h svg{color:var(--ink3)}
-    .q-dl-st{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));grid-auto-flow:column;gap:10px;margin:12px 0 10px}
+    .q-dlps{margin-top:12px}.q-dlps.q-dlpm{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}
+    .q-dlps>.q-dlw{min-width:0;display:flex;flex-direction:column}.q-dlps .q-dl{margin:0;flex:1}
+    .q-dl-h{display:flex;align-items:center;flex-wrap:wrap;gap:6px 7px;font-size:13.5px;font-weight:600;color:var(--ink2)}.q-dl-h .q-dl-c{margin-left:auto}.q-dl-h svg{color:var(--ink3)}
+    .q-dl-st{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));grid-auto-flow:column;gap:10px;margin:12px 0 0}
     .q-dl-st div{background:#FAFAF9;border-radius:12px;padding:10px 12px;min-width:0}.q-dl-st small{display:block;font-size:11.5px;color:var(--ink3);font-weight:600}
     .q-dl-st b{display:block;font-size:22px;font-weight:800;letter-spacing:-.02em;margin-top:2px;font-variant-numeric:tabular-nums;color:#292524}
     .q-dl-c{display:inline-flex;font-size:11.5px;font-weight:600;padding:2px 9px;border-radius:99px;background:#F0FDF4;color:#15803D;border:1px solid #DCFCE7}.q-dl-c.dn{background:#FEF6F6;color:#DC2626;border-color:#FDE2E2}
