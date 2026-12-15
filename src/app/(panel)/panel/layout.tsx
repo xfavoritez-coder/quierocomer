@@ -6,6 +6,7 @@ import { useBillingStatus } from "@/lib/admin/useBillingStatus";
 import { SessionContext } from "@/lib/admin/SessionContext";
 import AdminLayoutOwner from "@/components/admin/layouts/AdminLayoutOwner";
 import AdminLayoutV2 from "@/components/admin/layouts/AdminLayoutV2";
+import ImpersonationBar from "@/components/panel/ImpersonationBar";
 import { useUiVersion } from "@/lib/admin/uiVersion";
 import { toast } from "sonner";
 import { trackFunnelEventBySlug, beaconFunnelEvent } from "@/lib/funnelTracker";
@@ -1150,6 +1151,7 @@ function PanelLayoutInner({ children }: { children: React.ReactNode }) {
 export default function PanelLayout({ children }: { children: React.ReactNode }) {
   return (
     <PanelLangProvider>
+      <ImpersonationBar />
       <PanelLayoutInner>{children}</PanelLayoutInner>
     </PanelLangProvider>
   );
