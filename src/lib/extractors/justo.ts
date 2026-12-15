@@ -9,6 +9,10 @@ import type { ExtractionResult, ExtractedDish } from "./types";
  * - Categories: sections with h2/h3 headers
  * - Dishes: <a href="/pedir/{id}/{slug}"> containing h4 (name), p (desc), span (price), img (photo)
  * - Images: https://tofuu.getjusto.com/orioneat-local/resized2/{id}-x-300.webp
+ *
+ * Diseño nuevo de Justo (dic 2026): las categorías son <section id="cat-{id}"> (antes <div>), el nombre del plato va
+ * en <h3 class="orderProductName"> (antes <h4>), los platos con descuento traen una pastilla «-25%» y algunas fotos
+ * vienen dentro de <noscript>. Se leen los dos diseños.
  */
 
 /** Fetch the /pedir page HTML from a Justo site */
@@ -93,11 +97,19 @@ export async function extractJusto(cartaUrl: string): Promise<ExtractionResult> 
     });
   }
 
-  // Second pass: extract dishes from each category section div
-  $('div[id^="cat-"]').each((_, section) => {
-    const rawId = $(section).attr("id") || "";
-    const catId = rawId.replace("cat-", "");
-    currentCategory = categoryNames.get(catId) || "General";
+  // Second pass: extract dishes from each category section (<div> en el diseño antiguo, <section> en el nuevo).
+  // «Favoritos» y parecidas repiten platos de otras categorías: se recorren al final para que cada plato quede en su
+  // categoría real (al deduplicar gana la primera vez que aparece).
+  const repetidas = /favorit|destacad|popular|m[aá]s pedid|recomendad/i;
+  const secciones = $('[id^="cat-"]').not('[id^="cat-button-"]').toArray()
+    .map((el) => {
+      const catId = ($(el).attr("id") || "").replace("cat-", "");
+      const name = categoryNames.get(catId) || $(el).find("h2, h3").first().text().trim() || "General";
+      return { el, name };
+    })
+    .sort((a, b) => Number(repetidas.test(a.name)) - Number(repetidas.test(b.name)));
+  secciones.forEach(({ el: section, name }) => {
+    currentCategory = name;
 
     $(section).find('a[href^="/pedir/"]').each((_, link) => {
       const dish = extractDishFromLink($, $(link), currentCategory);
@@ -138,17 +150,20 @@ function extractDishFromLink(
   const href = link.attr("href") || "";
   if (!href.startsWith("/pedir/") || href === "/pedir") return null;
 
-  // Name: try h4, then img title, then first span
+  // Name: h4 (diseño antiguo), h3 (diseño nuevo), title de la foto o primer span — nunca la pastilla de descuento («-25%»)
+  const spanTxt = link.find("span").first().text().trim();
   const name =
     link.find("h4").first().text().trim() ||
+    link.find("h3").first().text().trim() ||
     link.find("img").first().attr("title")?.trim() ||
-    link.find("span").first().text().trim() ||
+    (/^-?\s*\d+\s*%$/.test(spanTxt) ? "" : spanTxt) ||
     "";
 
   if (!name) return null;
 
-  // Price: search all text for $X.XXX pattern
-  const allText = link.text();
+  // Price: search all text for $X.XXX pattern (el primero es el precio vigente; el tachado viene después).
+  // Sin el <noscript>: cheerio lo lee como texto (trae el HTML de la foto).
+  const allText = link.clone().find("noscript").remove().end().text();
   const priceMatch = allText.match(/\$[\d.,]+/);
   const price = priceMatch ? parsePrice(priceMatch[0]) : 0;
 
@@ -163,6 +178,12 @@ function extractDishFromLink(
       imageUrl = cleanImageUrl(src);
     }
   });
+  // Fotos con carga diferida: vienen dentro de <noscript> (cheerio lo deja como texto)
+  if (!imageUrl) {
+    const ns = link.find("noscript").text();
+    const m = ns.match(/src="(https:\/\/tofuu\.getjusto\.com\/[^"]+)"/);
+    if (m) imageUrl = cleanImageUrl(m[1].replace(/&amp;/g, "&"));
+  }
 
   // Skip if no meaningful data
   if (!name || price === 0) return null;

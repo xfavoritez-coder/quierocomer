@@ -5,6 +5,8 @@ import { getCurrentSeller } from "@/lib/ventas/session";
 import { estadoCrm, estadoVisible, type CrmNota } from "@/lib/ventas/crm";
 import CrmAcciones from "./CrmAcciones";
 import BorrarCliente, { RestaurarCliente } from "./BorrarCliente";
+import ReintentarCarta from "./ReintentarCarta";
+import { motivoCarta } from "@/lib/ventas/motivo-carta";
 import { ubicacionLead } from "@/lib/ventas/crm-ubicacion";
 import DireccionCrm from "./DireccionCrm";
 import MapaCrm from "./MapaCrm";
@@ -70,7 +72,7 @@ export default async function CrmLeadPage({ params, searchParams }: { params: Pr
   const lead = await prisma.lead.findUnique({
     where: { id },
     select: {
-      id: true, localName: true, ownerName: true, email: true, whatsapp: true, city: true, commune: true, cuisine: true, cartaType: true, cartaUrl: true, cartaStatus: true,
+      id: true, localName: true, ownerName: true, email: true, whatsapp: true, city: true, commune: true, cuisine: true, cartaType: true, cartaUrl: true, cartaStatus: true, cartaFileUrl: true, errorLog: true,
       generatedSlug: true, captureSource: true, sellerId: true, convertedToOwnerId: true, crmStatus: true, crmNotes: true, crmFollowUpAt: true, crmStatusHistory: true,
       createdAt: true, completedAt: true, deliveredAt: true, emailOpenedAt: true, emailClickedAt: true, whatsappClickedAt: true, panelVisitedAt: true, activatedAt: true,
       seller: { select: { name: true } },
@@ -194,6 +196,12 @@ export default async function CrmLeadPage({ params, searchParams }: { params: Pr
                 <span className="cf-carta">
                   <span className="crm-pill" style={{ color: carta.color, background: `${carta.color}1A`, justifySelf: "start" }}>{carta.label}</span>
                   {lead.cartaUrl ? <a href={lead.cartaUrl} target="_blank" rel="noreferrer">{lead.cartaType === "LINK" ? "Ver link" : "Ver archivo"} ↗</a> : lead.cartaType === "PHOTO" ? <span>Fotos</span> : null}
+                </span>
+              )}
+              {lead.cartaStatus === "FAILED" && !borrado && (lead.cartaUrl || lead.cartaFileUrl) && (
+                <span style={{ display: "grid", gap: 4, marginTop: 6 }}>
+                  {motivoCarta(lead.errorLog) && <small className="cf-err">Motivo: {motivoCarta(lead.errorLog)}</small>}
+                  <ReintentarCarta id={lead.id} />
                 </span>
               )}
             </Fila>
