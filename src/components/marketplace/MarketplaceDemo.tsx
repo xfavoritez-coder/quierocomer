@@ -27,6 +27,7 @@ type Modal =
   | { k: "where" }
   | { k: "local"; id: string }
   | { k: "opts"; plato: MkPlato; prod: StoreProduct }
+  | { k: "plato"; id: string }
   | { k: "cart" }
   | null;
 
@@ -341,6 +342,9 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   const loc = (id: string) => L.get(id)!;
   const metodoOk = (l: MkLocal) => (mode === "retiro" ? l.pick : l.del);
   const canOrder = (id: string) => { const l = loc(id); return l.cli && mode !== "local" && l.open && metodoOk(l); };
+  // Agregar al carrito se puede aunque el local esté cerrado: el carrito queda guardado y se paga (o se programa) después.
+  const puedeAgregar = (id: string) => { const l = loc(id); return l.cli && mode !== "local" && metodoOk(l); };
+  const puedePagar = (id: string) => { const l = loc(id); return puedeAgregar(id) && (l.open || !!l.prog); };
   const feeTxt = (l: MkLocal): string | null => {
     if (!l.fee || mode !== "despacho") return null;
     if (l.fee.mode === "zones") { const z = l.fee.zonas.find((z) => norm(z.n) === norm(place.n)); return z ? $$(z.fee) : `desde ${$$(l.fee.min)}`; }
@@ -388,9 +392,10 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     } catch { return null; }
   };
   const openLocal = (id: string) => { setModal({ k: "local", id }); const l = L.get(id); if (l?.cli) cargarTienda(l.slug); };
+  const verPlato = (d: MkPlato) => { setModal({ k: "plato", id: d.id }); const l = L.get(d.l); if (l?.cli) cargarTienda(l.slug); };
   const simple = (d: MkPlato): CartItem => ({ product_id: d.id, name: d.n, unit_price: d.p, base_price: d.p, quantity: 1, image_url: d.im, toteat_code: d.tc, is_happy_hour: d.hh, promo_id: d.pr, options: [] });
   const inc = async (d: MkPlato) => {
-    if (!canOrder(d.l) || d.so) return;
+    if (!puedeAgregar(d.l) || d.so) return;
     if (d.oq === 0) { addLine(d.l, simple(d)); return; }
     const t = await cargarTienda(loc(d.l).slug);
     const prod = t?.products.find((p) => p.id === d.id);
@@ -634,12 +639,12 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   const dcard = (d: MkPlato, rk = 0, pub = true) => {
     const l = loc(d.l);
     let act: React.ReactNode = null;
-    if (canOrder(d.l)) act = d.so ? <span className="scb">Agotado</span> : qty(d) && d.oq === 0 ? stepper(d, "qt") : <div className="add" onClick={(e) => { e.stopPropagation(); inc(d); }}><Ic n="plus" s={18} c="#fff" w={2.8} /></div>;
-    else if (l.cli && mode !== "local") act = <span className="scb">{l.open ? "No disponible" : "Cerrado"}</span>;
+    if (puedeAgregar(d.l)) act = d.so ? <span className="scb">Agotado</span> : qty(d) && d.oq === 0 ? stepper(d, "qt") : <div className="add" onClick={(e) => { e.stopPropagation(); inc(d); }}><Ic n="plus" s={18} c="#fff" w={2.8} /></div>;
+    else if (l.cli && mode !== "local") act = <span className="scb">No disponible</span>;
     const pc = pct(d);
     return (
-      <div key={d.id} className="dc" onClick={() => openLocal(d.l)}>
-        {pub ? <div className="pub">{logo(l, 28)}<span><b>{l.n}</b><small>{[l.com, l.km != null ? kmTxt(l.km) : ""].filter(Boolean).join(" · ") || "\u00a0"}</small></span></div> : null}
+      <div key={d.id} className="dc" onClick={() => verPlato(d)}>
+        {pub ? <div className="pub" onClick={(e) => { e.stopPropagation(); openLocal(d.l); }}>{logo(l, 28)}<span><b>{l.n}</b><small>{[l.com, l.km != null ? kmTxt(l.km) : ""].filter(Boolean).join(" · ") || "\u00a0"}</small></span></div> : null}
         <div className={`ph${pc >= 5 ? " hd" : ""}`}><img src={img(d.im)} alt="" loading="lazy" />{pc >= 5 ? <span className="dsc">-{pc}%</span> : null}{act}{vegB(d)}</div>
         {rk ? <div className="rk">{rk}º más pedido</div> : null}
         <h4>{d.n}</h4>
@@ -656,16 +661,16 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   const ritem = (d: MkPlato) => {
     const l = loc(d.l);
     let bt: React.ReactNode, extra: React.ReactNode = null;
-    if (canOrder(d.l)) bt = d.so ? <span className="scb">Agotado</span> : qty(d) && d.oq === 0 ? stepper(d) : <button className="btn" onClick={() => inc(d)}><Ic n="plus" s={15} c="#fff" w={2.8} /> Agregar</button>;
+    if (puedeAgregar(d.l)) bt = d.so ? <span className="scb">Agotado</span> : qty(d) && d.oq === 0 ? stepper(d) : <button className="btn" onClick={() => inc(d)}><Ic n="plus" s={15} c="#fff" w={2.8} /> Agregar</button>;
     else if (mode === "local") bt = <a className="gh" href={mapsUrl(l)} target="_blank" rel="noopener noreferrer"><Ic n="nav" s={14} /> Cómo llegar</a>;
     else if (l.cli) { bt = <button className="gh" onClick={() => openLocal(l.id)}>Ver local</button>; }
     else bt = <button className="gh" onClick={() => openLocal(l.id)}><Ic n="book" s={14} /> Ver carta</button>;
     const pc = pct(d);
     return (
       <div key={d.id} className="ri">
-        <div className={`ph${pc >= 5 ? " hd" : ""}`} onClick={() => openLocal(d.l)}><img src={img(d.im)} alt="" loading="lazy" />{pc >= 5 ? <span className="dsc">-{pc}%</span> : null}{vegB(d)}</div>
+        <div className={`ph${pc >= 5 ? " hd" : ""}`} onClick={() => verPlato(d)}><img src={img(d.im)} alt="" loading="lazy" />{pc >= 5 ? <span className="dsc">-{pc}%</span> : null}{vegB(d)}</div>
         <div className="i">
-          <h4>{d.n}</h4>
+          <h4 onClick={() => verPlato(d)} style={{ cursor: "pointer" }}>{d.n}</h4>
           {d.ds ? <div className="ds">{d.ds}</div> : null}
           <div className="lcl" onClick={() => openLocal(d.l)}>{logo(l, 22)}<span className="lcl-t"><b className="ell">{l.n}</b><small className="ell">{[l.com, l.km != null ? kmTxt(l.km) : ""].filter(Boolean).join(" · ")}</small></span></div>
           {pideLn(l)}
@@ -951,7 +956,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
           const l = loc(k); const sub = subtotal(k);
           const min = mode === "retiro" ? l.minPick : l.minDel;
           const fe = feeTxt(l);
-          const ok = canOrder(k);
+          const ok = puedePagar(k);
           return (
             <div className="cbox" key={k}>
               <div className="hd">{logo(l, 28)}{l.n}</div>
@@ -964,10 +969,11 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
               ))}
               <div className="csum"><span>{mode === "retiro" ? `Retiro${tiempo(l.tPick) ? " · listo en " + tiempo(l.tPick) : ""}` : `Despacho${tiempo(l.tDel) ? " · " + tiempo(l.tDel) : ""}`}</span><span>{mode === "retiro" ? "Gratis" : fe ? fe : "Se calcula al pagar"}</span></div>
               {min > 0 && sub < min ? <div className="nc" style={{ marginTop: 6 }}>Pedido mínimo {$$(min)} en este local.</div> : null}
-              {!ok ? <div className="nc" style={{ marginTop: 6 }}>{estadoTxt(l) || "Este local no recibe pedidos ahora."}</div> : null}
+              {!l.open && l.prog && ok ? <div className="okline" style={{ marginTop: 6 }}><Ic n="clock" s={15} c="#A86E00" w={2.4} /> {estadoTxt(l) || "Cerrado ahora"} · eliges la hora al pagar.</div> : null}
+              {!ok ? <div className="nc" style={{ marginTop: 6 }}>{!l.open && puedeAgregar(k) ? `${estadoTxt(l) || "Cerrado ahora"}. Te guardamos el carrito para pagar cuando abra.` : estadoTxt(l) || "Este local no recibe pedidos ahora."}</div> : null}
               {sent[k] ? <div className="okline" style={{ marginTop: 8 }}><Ic n="clock" s={15} c="#A86E00" w={2.4} /> Abriste el pago en otra pestaña.</div> : null}
               <button className="btn" disabled={!ok || (min > 0 && sub < min)} style={!ok || (min > 0 && sub < min) ? { opacity: 0.5, cursor: "not-allowed" } : undefined} onClick={() => pedir(k)}>
-                {sent[k] ? "Abrir el pago de nuevo" : `Ir a pagar · ${$$(sub)}`}
+                {sent[k] ? "Abrir el pago de nuevo" : `${!l.open && l.prog ? "Programar y pagar" : "Ir a pagar"} · ${$$(sub)}`}
               </button>
             </div>
           );
@@ -978,6 +984,41 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   };
 
   // ── Modales ──
+  // Ficha del plato: se agrega al carrito de QuieroComer desde aquí; el local que lo publica se ve abajo.
+  const platoModal = (id: string) => {
+    const d = porId.get(id);
+    if (!d) return null;
+    const l = loc(d.l), pc = pct(d), q0 = qty(d);
+    const full = l.cli ? tiendas.current[l.slug]?.products.find((p) => p.id === d.id)?.description : null;
+    const ds = (full || d.ds || "").trim();
+    const km = [l.com, l.km != null ? kmTxt(l.km) : ""].filter(Boolean).join(" · ");
+    let pie: React.ReactNode;
+    if (mode === "local") pie = <a className="btn" href={mapsUrl(l)} target="_blank" rel="noopener noreferrer"><Ic n="nav" s={16} c="#fff" w={2.4} /> Cómo llegar</a>;
+    else if (!l.cli) pie = <button className="btn" onClick={() => openLocal(l.id)}><Ic n="book" s={16} c="#fff" w={2.4} /> Ver carta del local</button>;
+    else if (d.so) pie = <button className="btn" disabled style={{ opacity: 0.5 }}>Agotado</button>;
+    else if (!metodoOk(l)) pie = <button className="btn" disabled style={{ opacity: 0.5 }}>{mode === "retiro" ? "Sin retiro hoy" : "Sin despacho hoy"}</button>;
+    else if (q0 && d.oq === 0) pie = <>{stepper(d)}<button className="btn" onClick={() => setModal({ k: "cart" })}>Ver carrito · {$$(subtotal(d.l))}</button></>;
+    else pie = <button className="btn" onClick={() => inc(d)}><Ic n="plus" s={16} c="#fff" w={2.8} /> {d.oq === 0 ? "Agregar" : "Elegir y agregar"} · {$$(d.p)}</button>;
+    const cerrado = l.cli && mode !== "local" && !l.open && metodoOk(l);
+    return (
+      <div className="pm">
+        <div className="pm-ph">{d.im ? <img src={img(d.im, 640)} alt={d.n} /> : null}{pc >= 5 ? <span className="dsc">-{pc}%</span> : null}</div>
+        <div className="pm-bd">
+          {d.dt !== "OMNIVORE" ? <div style={{ marginBottom: 6 }}>{vegB(d)}</div> : null}
+          <h2>{d.n}</h2>
+          {ds ? <p className="pm-ds">{ds}</p> : null}
+          <div className={`pr${d.op ? " of" : ""} pm-pr`}>{$$(d.p)}{d.op ? <s className="op">{$$(d.op)}</s> : null}</div>
+          <div className="pm-lc" role="button" onClick={() => openLocal(l.id)}>
+            {logo(l, 40)}
+            <span className="pm-lt"><small>Lo prepara</small><b className="ell">{l.n}</b>{km ? <span className="ell">{km}</span> : null}</span>
+            <span className="pm-vl">Ver local <Ic n="right" s={14} c="#A86E00" w={2.6} /></span>
+          </div>
+          {cerrado ? <div className="pm-nt"><Ic n="clock" s={15} c="#A86E00" w={2.4} /><span>{estadoTxt(l) || "Cerrado ahora"}. {l.prog ? "Puedes agregarlo y elegir la hora al pagar." : "Puedes agregarlo; te guardamos el carrito para pagar cuando abra."}</span></div> : null}
+        </div>
+        <div className="pm-ft">{pie}</div>
+      </div>
+    );
+  };
   const localModal = (id: string) => {
     const l = loc(id);
     const t = l.cli ? tiendas.current[l.slug] : undefined;
@@ -1022,7 +1063,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
                     <div className="mli-r">
                       {platoVer !== d.id ? (d.im ? <img src={img(d.im, 128)} alt="" loading="lazy" /> : <span className="noim" />) : null}
                       <div><b>{d.n}</b>{d.dt !== "OMNIVORE" ? <div style={{ margin: "2px 0" }}>{vegB(d)}</div> : null}{d.ds ? <span className="mut" style={{ fontSize: 12.5 }}>{platoVer === d.id || d.ds.length <= 110 ? d.ds : <>{d.ds.slice(0, 108)}… <u className="mli-mas">Ver más</u></>}</span> : null}<div style={{ fontWeight: 800, marginTop: 2 }}>{$$(d.p)}{d.op ? <s className="op">{$$(d.op)}</s> : null}</div></div>
-                      {canOrder(id) ? (d.so ? <span className="scb">Agotado</span> : qty(d) && d.oq === 0 ? stepper(d) : <button className="btn" aria-label={`Agregar ${d.n}`} onClick={() => inc(d)}><Ic n="plus" s={15} c="#fff" w={2.8} /></button>) : null}
+                      {puedeAgregar(id) ? (d.so ? <span className="scb">Agotado</span> : qty(d) && d.oq === 0 ? stepper(d) : <button className="btn" aria-label={`Agregar ${d.n}`} onClick={() => inc(d)}><Ic n="plus" s={15} c="#fff" w={2.8} /></button>) : null}
                     </div>
                   </div>
                 ))}
@@ -1528,7 +1569,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
         <div className="mod" onClick={() => setModal(null)}>
           <div className="mbox" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
             <button className="mx" onClick={() => setModal(null)} aria-label="Cerrar"><Ic n="x" s={18} /></button>
-            {modal.k === "where" ? whereModal() : modal.k === "local" ? localModal(modal.id) : modal.k === "opts" ? <OptsModal key={modal.prod.id} prod={modal.prod} localName={loc(modal.plato.l).n} onAdd={(it) => { addLine(modal.plato.l, it); setModal(null); }} /> : <div className="mbd" style={{ paddingTop: 24 }}>{cartInner()}</div>}
+            {modal.k === "where" ? whereModal() : modal.k === "local" ? localModal(modal.id) : modal.k === "plato" ? platoModal(modal.id) : modal.k === "opts" ? <OptsModal key={modal.prod.id} prod={modal.prod} localName={loc(modal.plato.l).n} onAdd={(it) => { addLine(modal.plato.l, it); setModal(null); }} /> : <div className="mbd" style={{ paddingTop: 24 }}>{cartInner()}</div>}
           </div>
         </div>
       ) : null}

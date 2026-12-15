@@ -35,6 +35,7 @@ export interface MkLocal {
   veg: boolean; // local 100% vegano
   open: boolean;
   estado: string | null; // texto cuando está cerrado («Abre a las 18:00», motivo del cierre…)
+  prog?: boolean; // acepta pedidos programados (se puede pagar aunque esté cerrado)
   del: boolean; // despacho disponible ahora
   pick: boolean; // retiro disponible ahora
   tDel: string | null; // tiempo de despacho («30-45»)
@@ -181,6 +182,7 @@ async function construir(): Promise<MkData> {
       veg: t.dietType === "VEGAN",
       open: os.open,
       estado: os.open ? null : textoCerrado(os),
+      prog: tn.scheduledOrdersEnabled === true,
       del: tn.deliveryEnabled,
       pick: tn.pickupEnabled,
       tDel: tn.waitTimeDelivery || tn.waitTime || null,
@@ -269,4 +271,4 @@ async function construir(): Promise<MkData> {
 }
 
 /** Datos del marketplace, cacheados 60 s (abierto/cerrado se refresca cada minuto). */
-export const cargarMarketplace = unstable_cache(construir, ["mk-demo-v5"], { revalidate: 60, tags: ["mk-demo"] });
+export const cargarMarketplace = unstable_cache(construir, ["mk-demo-v6"], { revalidate: 60, tags: ["mk-demo"] });
