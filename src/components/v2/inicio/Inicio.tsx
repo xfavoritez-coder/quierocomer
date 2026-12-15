@@ -861,8 +861,6 @@ export default function InicioV2() {
   const listo = !!(ini && hoy);
   useEffect(() => { if (listo) inicioYaCargo = true; }, [listo]);
   const yaCargo = inicioYaCargo;
-  const h = new Date().getHours();
-  const saludo = h < 12 ? "Buenos días" : h < 20 ? "Buenas tardes" : "Buenas noches";
   const nombre = (session?.name || "").split(" ")[0];
   const slug = ids ? null : ini?.slug || rest?.slug;
   const links: [string, string][] = slug ? [
@@ -878,7 +876,7 @@ export default function InicioV2() {
   // Primera carga: pantalla de carga de QC (la Q ámbar con la barra).
   // Cargas siguientes (cambio de local, volver a Inicio): skeleton inline.
   if ((!ini || !hoy) && !yaCargo) return <CargaQC />;
-  if (!ini || !hoy) return <div className="q"><V2Styles /><Styles /><div className="q-skel" style={{ height: 70, width: 320 }} /><div className="q-kc">{[0, 1, 2, 3].map((i) => <div key={i} className="q-skel" style={{ height: 96 }} />)}</div><div className="q-skel" style={{ height: 260 }} /></div>;
+  if (!ini || !hoy) return <div className="q"><V2Styles /><Styles /><div className="q-skel" style={{ height: 38, width: 300 }} /><div className="q-kc">{[0, 1, 2, 3].map((i) => <div key={i} className="q-skel" style={{ height: 96 }} />)}</div><div className="q-skel" style={{ height: 260 }} /></div>;
 
   // ── Cuenta recién creada ──
   if (!ini.conVentas) {
@@ -1115,8 +1113,7 @@ export default function InicioV2() {
 
   return (
     <div className="q"><V2Styles /><Styles />
-      <h1 className="q-h1">{saludo}{nombre ? `, ${nombre}` : ""}</h1>
-      <p className="q-lead">{fecha.larga}</p>
+      {/* Sin saludo ni fecha arriba (dueño, dic 2026: «quitemos esto»): Inicio parte directo en el período. */}
       {/* Los primeros pasos son solo para cuentas nuevas (dueño, dic 2026): a los locales que ya trabajan no se les muestran. */}
       <div className="q-per">
         <div className="q-segp" role="tablist" aria-label="Período">
@@ -1492,7 +1489,7 @@ export function Styles() {
     .q-lnk{display:grid;gap:8px;padding:0 18px 16px}.q-lnkr{grid-template-columns:repeat(auto-fill,minmax(240px,1fr));padding:0}
     .q-lnk a{display:flex;align-items:center;gap:10px;padding:11px 14px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);text-decoration:none}
     .q-lnk a span{flex:1;min-width:0}.q-lnk b{display:block;font-size:13.5px}.q-lnk small{display:block;font-size:12px;color:var(--ink3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.q-lnk svg{width:16px;height:16px;color:var(--ink3);flex:none}
-    .q-per{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin:18px 0 -4px}
+    .q-per{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin:0 0 -4px}
     .q-segp{display:inline-flex;gap:7px}
     .q .q-segp button{border:1px solid #E7E5E0;background:#fff;font:inherit;font-size:13.5px;font-weight:600;color:#78716C;padding:6px 14px;border-radius:999px;cursor:pointer;white-space:nowrap;transition:border-color .15s,color .15s}
     .q .q-segp button:hover{border-color:#D6D3D1;color:var(--ink2)}
