@@ -1136,7 +1136,10 @@ export default function InicioV2() {
       })()}
       </div>
       {porSuc && <div className="q-mo">{attBox}</div>}
-      <div className={attBox ? "q-i2 q-i2w" : undefined}>
+      {/* Con varias sucursales, en el computador «Ventas por sucursal» va primero (a la izquierda) y el gráfico al
+          lado: es lo más importante (dueño, dic 2026). Con una sucursal sigue gráfico → valoraciones. */}
+      <div className={attBox ? `q-i2 q-i2w${porSuc ? " q-i2s" : ""}` : undefined}>
+        {porSuc && <div className="q-dk">{attBox}</div>}
         <Box mas={{ href: repUrl("ventas") }}>
           {porDia ? <>
             <div className="q-chh"><div><b>Ventas por día</b><small>{periodo === "semana" ? "Esta semana (lunes a hoy)" : "Este mes (día 1 a hoy)"}<span className="q-dsk"> · pasa el mouse para comparar con {periodo === "semana" ? "el mismo día de la semana pasada" : "el mismo día del mes pasado"}</span></small></div></div>
@@ -1146,7 +1149,7 @@ export default function InicioV2() {
             <div className={cargando ? "q-dim" : undefined}><HourChart today={today} last={last} dia={dia} nowH={periodo === "hoy" ? nowH : null} /></div>
           </>}
         </Box>
-        {attBox && <div className="q-dk">{attBox}</div>}
+        {attBox && !porSuc && <div className="q-dk">{attBox}</div>}
       </div>
       {(canales.length > 0 || top.length > 0 || cargando) && <div className={`q-i2${cargando ? " q-dim" : ""}`}>
         <Box title="Ventas por canal" mas={{ href: repUrl("ventas") }}>{canales.length ? <Bars rows={canales} /> : <p className="q-note" style={{ margin: "0 18px 16px" }}>{periodo === "hoy" ? "Aún no hay ventas hoy." : `Sin ventas ${P.corto}.`}</p>}</Box>
@@ -1337,7 +1340,7 @@ export function Styles() {
     .q-kxr i{display:block;height:4px;border-radius:9px;background:#F1EEFB;margin-top:4px;overflow:hidden}.q-kxr i u{display:block;height:100%;border-radius:9px;background:#A78BFA}
     .q-kxl{display:flex;justify-content:space-between;gap:8px}.q-kxl>span{min-width:0}.q-kx .q-kxl b{font:600 11.5px/1.5 Inter,system-ui,sans-serif;letter-spacing:0;color:var(--ink2);flex:none;margin:0}.q-kxl+.q-kxl{margin-top:2px}
     .q-i2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-bottom:14px}.q-i2 .q-box{margin:0}
-    .q-i2w{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}
+    .q-i2w{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}.q-i2w.q-i2s{grid-template-columns:minmax(0,1fr) minmax(0,1.7fr)}
     .q-chh{display:flex;align-items:flex-start;gap:12px;padding:16px 18px 6px}.q-chh>div{flex:1;min-width:0}.q-chh b{display:block}.q-chh small{color:var(--ink3);font-size:12.5px}
     .q-bch{position:relative;height:220px;margin:8px 22px 34px 82px}
     .q-bgrid>div{position:absolute;left:0;right:0;border-top:1px solid #F3F1EC}.q-bgrid span{position:absolute;left:-74px;top:-8px;width:62px;white-space:nowrap;text-align:right;font-size:11px;color:var(--ink3);font-variant-numeric:tabular-nums}
@@ -1446,7 +1449,7 @@ export function Styles() {
     a.q-btn{text-decoration:none}
     .q-ahora{margin:10px 2px 0;font-size:13px;color:var(--ink3);line-height:1.45}.q-ahora b{color:var(--ink2);font-weight:700}
     @media(max-width:900px){.q-kc{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.q-kc5>.q-k:first-child{grid-column:1/-1}.q-k b{font-size:20px}.q-kdv{display:none}.q-kdvc{display:inline}
-      .q-i2,.q-i2w{grid-template-columns:minmax(0,1fr)}.q-mo{display:block;margin-bottom:14px}.q-dk{display:none}.q-dsk{display:none}
+      .q-i2,.q-i2w,.q-i2w.q-i2s{grid-template-columns:minmax(0,1fr)}.q-mo{display:block;margin-bottom:14px}.q-dk{display:none}.q-dsk{display:none}
       .q-bch{height:180px;margin-left:72px;margin-right:14px}.q-bgrid span{left:-68px;width:58px;font-size:10.5px}.q-bcol em{font-size:10px}.q-bcols{gap:2px}
       .q-chb>div{grid-template-columns:96px 1fr 80px;font-size:12.5px}
       .q-suc>div{grid-template-columns:minmax(0,1fr) 96px}.q-suc .q-tr{display:none}
