@@ -20,7 +20,7 @@ import { parseStoreConfig } from "@/lib/ecommerce/store-config";
 import { validateCoupon, computeDiscount } from "@/lib/ecommerce/coupons";
 import { findBrandCoupon } from "@/lib/ecommerce/brandCoupons";
 import { isRecoveryCouponCode, validateRecoveryCoupon } from "@/lib/ecommerce/recoveryCoupon";
-import { registerCouponUse } from "@/lib/ecommerce/couponUse";
+import { registerCouponUse, customerHasPriorOrders } from "@/lib/ecommerce/couponUse";
 import { sendOrderStatusEmail } from "@/lib/ecommerce/orderEmails";
 import { nextOrderNumber } from "@/lib/ecommerce/orderNumber";
 import { parseHours, resolveAvailability } from "@/lib/ecommerce/hours";
@@ -292,7 +292,9 @@ export async function POST(req: NextRequest) {
           let okUses = true;
           if (found.maxUses) okUses = (await prisma.ecommerceCouponUse.count({ where: { restaurantId: restaurant.id, couponCode: found.code } })) < found.maxUses;
           if (okUses && found.maxUsesPerUser) okUses = (await prisma.ecommerceCouponUse.count({ where: { restaurantId: restaurant.id, couponCode: found.code, customerPhone: String(customerPhone).trim() } })) < found.maxUsesPerUser;
-          if (!okUses) {
+          if (okUses && found.firstOrderOnly && (await customerHasPriorOrders(restaurant.id, customerPhone, customerEmail))) {
+            couponError = "Este cupón solo aplica en tu primera compra 🎉";
+          } else if (!okUses) {
             couponError = "Este cupón ya alcanzó su límite de usos";
           } else {
             appliedCoupon = found;

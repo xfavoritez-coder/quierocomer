@@ -2444,6 +2444,8 @@ model Bodega {
   camposObligatorios   Boolean         @default(false)
   /// Formato del nombre de los insumos al crear/editar: "free" (texto libre), "upper" (TODO MAYÚSCULAS), "capitalize" (Primera letra en mayúscula). 004.
   nombreFormato        String          @default("free")
+  /// En Bodega, mostrar el precio por unidad/kg de cada insumo ya con el rendimiento aplicado (costo real), en vez del precio de compra. 004.
+  precioConRendimientoEnBodega Boolean   @default(false)
   compras              Compra[]
   familiaConfigs       FamiliaConfig[]
   insumos              Insumo[]

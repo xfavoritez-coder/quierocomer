@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { validateCoupon, computeDiscount } from "@/lib/ecommerce/coupons";
+import { customerHasPriorOrders } from "@/lib/ecommerce/couponUse";
 import { findBrandCoupon } from "@/lib/ecommerce/brandCoupons";
 import { isRecoveryCouponCode, validateRecoveryCoupon } from "@/lib/ecommerce/recoveryCoupon";
 
@@ -14,8 +15,8 @@ export const runtime = "nodejs";
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { restaurantSlug, restaurantId, code, subtotal, deliveryFee, orderType, phone, fromApp } = body as {
-      restaurantSlug?: string; restaurantId?: string; code?: string; subtotal?: number; deliveryFee?: number; orderType?: string; phone?: string; fromApp?: boolean;
+    const { restaurantSlug, restaurantId, code, subtotal, deliveryFee, orderType, phone, email, fromApp } = body as {
+      restaurantSlug?: string; restaurantId?: string; code?: string; subtotal?: number; deliveryFee?: number; orderType?: string; phone?: string; email?: string; fromApp?: boolean;
     };
     if ((!restaurantSlug && !restaurantId) || !code) return NextResponse.json({ valid: false, error: "Datos incompletos" });
 
@@ -52,6 +53,12 @@ export async function POST(req: NextRequest) {
     if (coupon.maxUsesPerUser && phone) {
       const usedByUser = await prisma.ecommerceCouponUse.count({ where: { restaurantId: restaurant.id, couponCode: coupon.code, customerPhone: phone } });
       if (usedByUser >= coupon.maxUsesPerUser) return NextResponse.json({ valid: false, error: "Ya usaste este cupón el máximo de veces" });
+    }
+    // Solo primera compra: se rechaza si el teléfono o el correo ya tienen pedidos.
+    // Sin ninguno de los dos se deja pasar aquí (preview) — el checkout lo vuelve a
+    // validar con el teléfono y correo finales.
+    if (coupon.firstOrderOnly && (phone || email) && (await customerHasPriorOrders(restaurant.id, phone, email))) {
+      return NextResponse.json({ valid: false, error: "Este cupón solo aplica en tu primera compra 🎉" });
     }
 
     const discount = computeDiscount(coupon, Number(subtotal) || 0, Number(deliveryFee) || 0);

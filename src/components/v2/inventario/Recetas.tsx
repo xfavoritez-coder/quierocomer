@@ -47,6 +47,12 @@ const num = (s: string) => {
 const fq = (q: number, un: string) => `${qty(q)} ${u(un)}`;
 const plural = (n: number, s: string, p = s + "s") => `${n} ${n === 1 ? s : p}`;
 const UNID_PREP: [string, string][] = [["LT", "Litros"], ["KG", "Kilos"], ["UN", "Unidades"], ["GR", "Gramos"], ["ML", "Mililitros"]];
+// Suma física de ingredientes para compararla con el rendimiento (merma por evaporación).
+// Asumimos 1 g = 1 ml (masa ≈ volumen) para poder sumar sólidos y líquidos juntos; las
+// unidades discretas (un, docena) no se mezclan con peso/volumen.
+const PESOVOL: Record<string, number> = { GR: 1, ML: 1, KG: 1000, LT: 1000 };
+const enMedida = (cant: number, de: string, a: string): number | null =>
+  de in PESOVOL && a in PESOVOL ? (cant * PESOVOL[de]) / PESOVOL[a] : convertir(cant, de, a);
 const esEnvase = (i: Ins) => /envase|desechable/i.test(i.familia || "") || i.categoria === "DESECHABLE";
 const tienePres = (i?: { contenidoPorUnidad?: number | null; unidadContenido?: string | null } | null) => !!(i && i.contenidoPorUnidad && i.contenidoPorUnidad > 0 && i.unidadContenido);
 const sinTildes = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -608,6 +614,19 @@ function PanelPrep({ restaurantId, prep, preps, insumos, platos, recetas, prepBy
   // El buscador no ofrece esta misma preparación ni otra que ya la usa (evita vueltas infinitas).
   const opciones = insumos.filter((i) => i.activo && i.id !== yoId && !(prepByIns.has(i.id) && calc.usa(i.id, yoId)));
   const cu = calc.costoUnit(yoId);
+  // Suma de ingredientes (en la unidad del rendimiento) vs. lo que rinde = merma por evaporación.
+  const merma = useMemo(() => {
+    const r = num(rinde) || 0;
+    let suma = 0, comparables = 0, incompat = 0;
+    for (const l of ls) {
+      const c = num(l.cant); if (!(c > 0)) continue;
+      const v = enMedida(c, l.unidad, unidad);
+      if (v == null) { incompat++; continue; }
+      suma += v; comparables++;
+    }
+    const perdida = suma - r;
+    return { suma, comparables, incompat, perdida, pct: suma > 0 ? Math.round((perdida / suma) * 100) : 0 };
+  }, [ls, unidad, rinde]);
   const usos = useMemo(() => {
     if (!prep) return [];
     const out: { n: string; q: string; prep?: boolean }[] = [];
@@ -647,6 +666,12 @@ function PanelPrep({ restaurantId, prep, preps, insumos, platos, recetas, prepBy
         <input className="rc2-in" value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Ej: Salsa tahini, Garbanzos cocidos" />
       </div>
       <div className="rc2-sec">
+        <h4>Ingredientes <small>por lote</small></h4>
+        <Lineas lineas={ls} setLineas={setLs} insById={insById} prepByIns={prepByIns} calc={calc} pie="Costo del lote" />
+        <Buscador placeholder="Agregar insumo o preparación…" opciones={opciones} insById={insById} prepByIns={prepByIns} calc={calc}
+          onPick={(i) => { if (!ls.some((l) => l.insumoId === i.id)) setLs([...ls, nuevaLinea(i)]); }} />
+      </div>
+      <div className="rc2-sec">
         <h4>¿Cuánto rinde una preparación?</h4>
         <div className="rc2-g2">
           <div><label className="rc2-lbl rc2-lbl0">Cantidad</label><input className="rc2-in" inputMode="decimal" value={rinde} onChange={(e) => setRinde(e.target.value)} /></div>
@@ -656,12 +681,14 @@ function PanelPrep({ restaurantId, prep, preps, insumos, platos, recetas, prepBy
             </select></div>
         </div>
         <small className="rc2-ph">Una olla, una bandeja, un lote. Ej: la salsa se hace de a 2 litros.</small>
-      </div>
-      <div className="rc2-sec">
-        <h4>Ingredientes <small>por lote</small></h4>
-        <Lineas lineas={ls} setLineas={setLs} insById={insById} prepByIns={prepByIns} calc={calc} pie="Costo del lote" />
-        <Buscador placeholder="Agregar insumo o preparación…" opciones={opciones} insById={insById} prepByIns={prepByIns} calc={calc}
-          onPick={(i) => { if (!ls.some((l) => l.insumoId === i.id)) setLs([...ls, nuevaLinea(i)]); }} />
+        {merma.comparables > 0 && num(rinde) > 0 && (
+          <div className="rc2-mermabox">
+            <div className="rc2-pmg"><span>Suma de ingredientes{merma.incompat > 0 && <small className="rc2-mut"> · {merma.incompat} en otra unidad, sin sumar</small>}</span><b className="rc2-mono">{fq(merma.suma, unidad)}</b></div>
+            {merma.perdida > 1e-6
+              ? <div className="rc2-pmg"><span>💧 Merma por evaporación</span><b className="rc2-mono rc2-dn">−{fq(merma.perdida, unidad)} · {merma.pct}%</b></div>
+              : <div className="rc2-pmg"><span className="rc2-mut">Sin merma: el rendimiento cubre los ingredientes{merma.incompat > 0 ? " comparables" : ""}</span><b /></div>}
+          </div>
+        )}
         {ls.length > 0 && num(rinde) > 0 && (
           <div className="rc2-pmg"><span>Rinde {fq(num(rinde), unidad)} · costo por {u(unidad)}</span><b className="rc2-mono">{cu.sinPrecio ? "—" : fmt(cu.valor)}</b></div>
         )}

@@ -33,6 +33,10 @@ export interface Coupon {
   // Si es true, el cupón solo se puede canjear desde la app nativa (WebView de
   // Capacitor). En la web normal se rechaza. Sirve para incentivar la descarga.
   appOnly: boolean;
+  // Si es true, el cupón solo aplica en la PRIMERA compra del cliente: se rechaza
+  // si el teléfono ya tiene al menos un pedido online real en la sucursal. Sirve
+  // para captar clientes nuevos.
+  firstOrderOnly: boolean;
   minOrderAmount?: number | null;
   maxUses?: number | null; // total
   maxUsesPerUser?: number | null;
@@ -69,6 +73,7 @@ export function parseCoupons(raw: unknown): Coupon[] {
         appliesDelivery: o.appliesDelivery !== false,
         appliesPickup: o.appliesPickup !== false,
         appOnly: o.appOnly === true, // default false (sirve en web y app)
+        firstOrderOnly: o.firstOrderOnly === true, // default false (sirve en cualquier compra)
         minOrderAmount: num(o.minOrderAmount),
         maxUses: num(o.maxUses),
         maxUsesPerUser: num(o.maxUsesPerUser),

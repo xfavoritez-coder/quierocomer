@@ -192,7 +192,7 @@ export default function CheckoutForm({ tenant, basePath, previa = false }: { ten
       try {
         const res = await fetch("/api/ecommerce/coupons/validate", {
           method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ restaurantId: cartRestaurantId || undefined, restaurantSlug: tenant.slug, code, subtotal, deliveryFee, orderType: isDelivery ? "DELIVERY" : "PICKUP", phone: phone.trim() || null, fromApp: isInApp() }),
+          body: JSON.stringify({ restaurantId: cartRestaurantId || undefined, restaurantSlug: tenant.slug, code, subtotal, deliveryFee, orderType: isDelivery ? "DELIVERY" : "PICKUP", phone: phone.trim() || null, email: email.trim() || null, fromApp: isInApp() }),
         });
         const data = await res.json().catch(() => ({}));
         if (!data.valid) { setCoupon(null); setCouponCode(""); setCouponMsg("El cupón guardado ya no está disponible"); return; }
@@ -412,7 +412,7 @@ export default function CheckoutForm({ tenant, basePath, previa = false }: { ten
     try {
       const res = await fetch("/api/ecommerce/coupons/validate", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ restaurantId: cartRestaurantId || undefined, restaurantSlug: tenant.slug, code, subtotal, deliveryFee, orderType: isDelivery ? "DELIVERY" : "PICKUP", phone: phone.trim() || null, fromApp: isInApp() }),
+        body: JSON.stringify({ restaurantId: cartRestaurantId || undefined, restaurantSlug: tenant.slug, code, subtotal, deliveryFee, orderType: isDelivery ? "DELIVERY" : "PICKUP", phone: phone.trim() || null, email: email.trim() || null, fromApp: isInApp() }),
       });
       const data = await res.json().catch(() => ({}));
       if (data.valid) {
