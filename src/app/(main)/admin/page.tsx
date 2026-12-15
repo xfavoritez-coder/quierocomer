@@ -462,7 +462,7 @@ function BillingSection({ data }: { data: BillingData }) {
         .fx-tabs i{font-style:normal;opacity:.6;margin-left:4px}
         .fx-l{padding:6px 12px 12px}
         .fx-r{display:grid;grid-template-columns:minmax(0,1fr) 220px 210px;gap:20px;align-items:center;padding:14px 14px;border-radius:0}
-        .fx-r+.fx-r{border-top:1px solid var(--adm-card-border)}.fx-r:hover{background:var(--adm-select-bg,#FAF8F5);border-radius:12px}.fx-r:hover+.fx-r{border-top-color:transparent}
+        a.fx-r{color:inherit;text-decoration:none;cursor:pointer}.fx-r+.fx-r{border-top:1px solid var(--adm-card-border)}.fx-r:hover{background:var(--adm-select-bg,#FAF8F5);border-radius:12px}.fx-r:hover+.fx-r{border-top-color:transparent}
         .fx-avi{background:#fff!important;border:1px solid var(--adm-card-border);overflow:hidden}.fx-avi img{width:100%;height:100%;object-fit:cover}
         .fx-n b small{font-weight:500;color:var(--adm-text3);font-size:.82rem}
         .fx-n .fx-mods{margin-top:4px;font-size:.74rem;color:var(--adm-text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fx-n .fx-mods b{display:inline;font-size:inherit;font-weight:700;color:var(--adm-text2)}
@@ -522,7 +522,8 @@ function BillingSection({ data }: { data: BillingData }) {
             const urg = dl !== null && dl <= 5;
             const fin = r.currentPeriodEnd || r.trialEndsAt;
             return (
-              <div key={r.id} className="fx-r">
+              // Clic en el local → su ficha en Clientes, pestaña «Plan y cobro» (dueño, dic 2026).
+              <a key={r.id} className="fx-r" href={`/admin/lifecycle?cliente=${encodeURIComponent(r.id)}&pestana=plan`} title={`Ver ficha de ${r.name}`}>
                 <div className="fx-n">
                   <LogoFx src={r.logo} nombre={r.name} />
                   <div><b title={r.name}>{r.name}{r.sucursal && <small> · {r.sucursal}</small>}</b>
@@ -541,7 +542,7 @@ function BillingSection({ data }: { data: BillingData }) {
                     ? <span>Pagó <em>{fmtMoney(r.lastPayment.monto)}</em> · {fechaCorta(r.lastPayment.at)}{r.method !== "—" ? ` · ${r.method}` : ""}</span>
                     : <span>Sin pagos aún</span>}
                 </div>
-              </div>
+              </a>
             );
           })}
         </div>
