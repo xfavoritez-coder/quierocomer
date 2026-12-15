@@ -1352,8 +1352,9 @@ export function Styles() {
     /* Delivery + Ventas por sucursal: 2 columnas solo en pantallas anchas; en celular y tablet una columna, con
        «Ventas por sucursal» primero (dueño, dic 2026). */
     .q-dlps{margin-top:12px}
-    @media(min-width:1200px){.q-dlps.q-dlpm{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}}
-    @media(max-width:1199px){.q-dlps.q-dlpm{grid-template-columns:minmax(0,1fr)}.q-dlps.q-dlpm>.q-dlw{order:2}}
+    .q-dlps.q-dlpm>.q-dlw{order:2}
+    @media(min-width:1200px){.q-dlps.q-dlpm{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}}
+    @media(max-width:1199px){.q-dlps.q-dlpm{grid-template-columns:minmax(0,1fr)}}
     .q-dlps>.q-dlw{min-width:0;display:flex;flex-direction:column}.q-dlps .q-dl{margin:0;flex:1}
     .q-dl-h{display:flex;align-items:center;flex-wrap:wrap;gap:6px 7px;font-size:13.5px;font-weight:600;color:var(--ink2)}.q-dl-h .q-dl-c{margin-left:auto}.q-dl-h svg{color:var(--ink3)}
     .q-dl-st{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));grid-auto-flow:column;gap:10px;margin:12px 0 0}
