@@ -13,6 +13,7 @@ import AddressPicker from "@/components/admin/AddressPicker";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ExternalLink, Check, MessageCircle, Play, ChevronRight, Store, UtensilsCrossed, Clock, ShoppingBag, ArrowRight, ArrowDown, ArrowUpDown, QrCode, Gift, Bike, Users, TrendingUp } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
+import { supabase } from "@/lib/supabase";
 import { Box, Btn, V2Styles, fmt } from "@/components/v2/ui";
 import { useVistaSucursal } from "@/components/v2/vistaSucursal";
 import { proyectar, sumarProy, corto, type HistDia, type Proy } from "./proyeccion";
@@ -264,13 +265,13 @@ function KpiHero({ eb, tabs, curvas, desc, pj }: {
       </div>
       <div className="q-kh-iz">
         <span className="q-kh-eb">{eb}</span>
-        <b className="q-kh-n">{t.value}</b><div className="q-kh-d">{t.d}</div>
+        <b className="q-kh-n"><NumVivo key={tab} v={t.value} /></b><div className="q-kh-d">{t.d}</div>
         {tab === "descuentos" ? <div className="q-kh-ds">{desc}</div> : null}
         <div className="q-kh-mi">
           {base.filter((k) => k !== tab).slice(0, 3).map((k) => (
             <button key={k} type="button" onClick={() => setTab(k)}>
               <small><i style={{ background: tabs[k].color }} /><span className="q-kh-l">{k === "ticket" ? "Ticket prom." : tabs[k].label}</span><span className="q-kh-c">{tabs[k].corto}</span></small>
-              <b>{tabs[k].value}</b>{tabs[k].mini}
+              <b><NumVivo v={tabs[k].value} /></b>{tabs[k].mini}
             </button>
           ))}
         </div>
@@ -357,6 +358,33 @@ function Bars({ rows }: { rows: [string, number][] }) {
   const m = Math.max(1, ...rows.map((r) => r[1]));
   return <div className="q-chb">{rows.map(([n, v]) => <div key={n}><span>{n}</span><span className="q-tr"><i style={{ width: `${(v / m) * 100}%` }} /></span><span className="q-v">{fmt(v)}</span></div>)}</div>;
 }
+/** Número que sube (o baja) contando cuando cambia, como un marcador (dueño, dic 2026: «ver en vivo cómo sube»).
+ *  Recibe el texto ya formateado («$535.440», «48 min», «15») y anima solo la parte numérica. La primera vez se
+ *  muestra tal cual; con «reducir movimiento» activado en el equipo, cambia sin animación. */
+function NumVivo({ v }: { v: string }) {
+  const m = /^(\D*?)(\d{1,3}(?:\.\d{3})+|\d+)(\D*)$/.exec(v);
+  const n = m ? Number(m[2].replace(/\./g, "")) : null;
+  const [vis, setVis] = useState(n);
+  const prev = useRef(n);
+  useEffect(() => {
+    if (n == null) return;
+    const de = prev.current; prev.current = n;
+    const quieto = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (de == null || de === n || quieto) { setVis(n); return; }
+    let raf = 0; const t0 = performance.now(), dur = Math.min(1400, 700 + Math.abs(n - de) / 50);
+    const paso = (t: number) => {
+      const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      setVis(Math.round(de + (n - de) * e));
+      if (k < 1) raf = requestAnimationFrame(paso);
+    };
+    raf = requestAnimationFrame(paso);
+    return () => cancelAnimationFrame(raf);
+  }, [n]);
+  if (!m || n == null) return <>{v}</>;
+  const x = vis ?? n, conPunto = m[2].includes(".") || x < 1000;
+  return <span className="q-nv">{m[1]}{conPunto ? x.toLocaleString("es-CL") : String(x)}{m[3]}</span>;
+}
+
 function Top({ rows }: { rows: [string, number][] }) {
   return <>{rows.map(([n, q], i) => <div key={n} className="q-tp"><span className="q-n">{i + 1}</span><span className="q-tn">{n}</span><b>{q}</b></div>)}</>;
 }
@@ -637,6 +665,33 @@ export default function InicioV2() {
   }, [clave, rest?.posEnabled]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Ventas del período elegido y su comparación. Al cambiar de período se mantiene lo anterior (atenuado) mientras carga.
+  // En vivo (dueño, dic 2026): con Inicio abierto, ventas, pedidos, ticket, sucursales y delivery se actualizan solos.
+  // Sin consultas cada X segundos: Supabase avisa cuando entra o cambia un pedido (realtime) y recién ahí se piden
+  // las ventas de nuevo, juntando los avisos: como mucho una vez cada 20 s (60 s en semana o mes), solo con la
+  // pestaña a la vista (si está escondida, se pide una vez al volver). «Ayer» no cambia, así que no escucha.
+  const [vivoN, setVivoN] = useState(0);
+  const silencioso = useRef(false);
+  useEffect(() => {
+    const sb = supabase;
+    const lista = ids || (rid ? [rid] : []);
+    if (!sb || periodo === "ayer" || !lista.length) return;
+    const espera = periodo === "hoy" ? 20_000 : 60_000;
+    let ult = Date.now(), t: ReturnType<typeof setTimeout> | null = null, pendiente = false;
+    const pedir = () => {
+      t = null;
+      if (document.visibilityState !== "visible") { pendiente = true; return; }
+      pendiente = false; ult = Date.now(); silencioso.current = true; setVivoN((n) => n + 1);
+    };
+    const aviso = () => { if (!t) t = setTimeout(pedir, Math.max(1500, ult + espera - Date.now())); };
+    const onVis = () => { if (document.visibilityState === "visible" && pendiente) aviso(); };
+    const chs = lista.slice(0, 30).map((id) => sb.channel(`inicio-vivo-${id}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "PosOrder", filter: `restaurantId=eq.${id}` }, aviso)
+      .on("postgres_changes", { event: "*", schema: "public", table: "OnlineOrder", filter: `restaurantId=eq.${id}` }, aviso)
+      .subscribe());
+    document.addEventListener("visibilitychange", onVis);
+    return () => { if (t) clearTimeout(t); chs.forEach((ch) => sb.removeChannel(ch)); document.removeEventListener("visibilitychange", onVis); };
+  }, [clave, periodo]); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     if (!rid) return;
     let vivo = true;
@@ -656,10 +711,13 @@ export default function InicioV2() {
       : [t, t, masD(t, -7), masD(t, -7)];
     const enCurso = periodo !== "ayer";
     const ck = `qcven:${clave}:${periodo}:${t}`;
-    const guardado = leerCache<CacheVentas>(ck);
-    if (guardado) { setHoy(guardado.hoy); setAnt(guardado.ant); setAntTotal(guardado.antTotal); setPorSuc(guardado.porSuc); ridPrevio.current = clave; }
+    // Refresco en vivo: sin atenuar la pantalla ni volver a lo guardado; los números cambian solos.
+    const silencio = silencioso.current; silencioso.current = false;
+    const guardado = silencio ? null : leerCache<CacheVentas>(ck);
+    if (silencio) { /* se queda lo que está a la vista hasta que llegue lo nuevo */ }
+    else if (guardado) { setHoy(guardado.hoy); setAnt(guardado.ant); setAntTotal(guardado.antTotal); setPorSuc(guardado.porSuc); ridPrevio.current = clave; }
     else if (ridPrevio.current !== clave) { setHoy(null); setAnt(null); setAntTotal(null); setPorSuc(null); ridPrevio.current = clave; }
-    setCargando(true);
+    if (!silencio) setCargando(true);
     // Un solo request por sucursal: /api/panel/inicio/ventas devuelve { actual, comparar, total }.
     const uno = async (id: string) => {
       const params = new URLSearchParams({ restaurantId: id, from, to, cf, ct });
@@ -694,7 +752,7 @@ export default function InicioV2() {
       guardarCache(ck, v);
     });
     return () => { vivo = false; };
-  }, [clave, periodo]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [clave, periodo, vivoN]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Proyección de ventas (dueño, dic 2026): historia de 8 semanas por hora. Se pide aparte y un poco después de las
   // ventas (no atrasa Inicio) y se guarda en el dispositivo con la fecha del día (es historia cerrada, hasta ayer).
@@ -724,7 +782,7 @@ export default function InicioV2() {
     fetch(`/api/panel/inicio/tiempo?${ids ? `ids=${idsKey}` : `restaurantId=${rid}`}&from=${from}&to=${to}`).then((x) => (x.ok ? x.json() : null)).catch(() => null)
       .then((d) => { if (vivo) setTiempo(d && !d.error ? d : null); });
     return () => { vivo = false; };
-  }, [clave, periodo]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [clave, periodo, vivoN]); // eslint-disable-line react-hooks/exhaustive-deps
   const bWsp = !!ini?.bloques?.whatsapp, bCarta = !!ini?.bloques?.carta;
   useEffect(() => {
     if (!rid || (!bWsp && !bCarta)) { setWsp(null); setCarta(null); return; }
@@ -1004,13 +1062,13 @@ export default function InicioV2() {
             {conT && tiempo!.prometido ? <span className={`q-dl-c${pasado > 0 ? " dn" : ""}`}>{pasado > 0 ? `▲ ${pasado} min sobre lo prometido (${tiempo!.prometido} min)` : `A tiempo · prometido ${tiempo!.prometido} min`}</span> : null}
           </div>
           <div className="q-dl-st">
-            {conT && <div><small>Entrega promedio</small><b style={pasado > 0 ? { color: "#DC2626" } : undefined}>{tiempo!.promedio} min</b></div>}
-            <div><small>Despachos</small><b>{(dp?.pedidos || tiempo?.pedidos || 0).toLocaleString("es-CL")}</b></div>
-            <div><small>Cobrado en despacho</small><b>{fmt(dp?.monto || 0)}</b></div>
+            {conT && <div><small>Entrega promedio</small><b style={pasado > 0 ? { color: "#DC2626" } : undefined}><NumVivo v={`${tiempo!.promedio} min`} /></b></div>}
+            <div><small>Despachos</small><b><NumVivo v={(dp?.pedidos || tiempo?.pedidos || 0).toLocaleString("es-CL")} /></b></div>
+            <div><small>Cobrado en despacho</small><b><NumVivo v={fmt(dp?.monto || 0)} /></b></div>
           </div>
           {filas.length > 1 && <div className="q-dl-tb">
             <div className="h"><span>Sucursal</span><span>Desp.</span><span>Entrega</span><span>Cobrado</span></div>
-            {filas.map((x) => <div key={x.id}><b>{nombres[x.id] || "Sucursal"}</b><span>{x.n}</span><span style={x.min && x.prom && x.min > x.prom ? { color: "#DC2626" } : undefined}>{x.min ? `${x.min} min` : "—"}</span><span>{fmt(x.monto)}</span></div>)}
+            {filas.map((x) => <div key={x.id}><b>{nombres[x.id] || "Sucursal"}</b><span><NumVivo v={String(x.n)} /></span><span style={x.min && x.prom && x.min > x.prom ? { color: "#DC2626" } : undefined}>{x.min ? <NumVivo v={`${x.min} min`} /> : "—"}</span><span><NumVivo v={fmt(x.monto)} /></span></div>)}
           </div>}
         </div>;
   })();
@@ -1173,10 +1231,10 @@ function PorSucursal({ filas, nombres, iconos, corto, vs, cargando, compacto, en
             <div key={x.id} className="q-suc-go" role="button" tabIndex={0} title={`Ver ${nombres[x.id] || "sucursal"}`}
               onClick={() => window.dispatchEvent(new CustomEvent("qc:elegir-sucursal", { detail: x.id }))}
               onKeyDown={(e) => { if (e.key === "Enter") window.dispatchEvent(new CustomEvent("qc:elegir-sucursal", { detail: x.id })); }}>
-              <span className="q-suc-n"><b>{iconos[x.id] && <IconoMarca {...iconos[x.id]} />}{nombres[x.id] || "Sucursal"}</b><small>{x.pedidos} {x.pedidos === 1 ? "pedido" : "pedidos"}{x.pedidos > 0 ? ` · ${fmt(Math.round(x.ventas / x.pedidos))} ticket promedio` : ""}</small>
+              <span className="q-suc-n"><b>{iconos[x.id] && <IconoMarca {...iconos[x.id]} />}{nombres[x.id] || "Sucursal"}</b><small><NumVivo v={String(x.pedidos)} /> {x.pedidos === 1 ? "pedido" : "pedidos"}{x.pedidos > 0 ? <> · <NumVivo v={fmt(Math.round(x.ventas / x.pedidos))} /> ticket promedio</> : ""}</small>
 </span>
               <span className="q-tr"><i style={{ width: `${(x.ventas / m) * 100}%` }} /></span>
-              <span className="q-suc-v"><b>{fmt(x.ventas)}</b>{d != null ? <small className={d >= 0 ? "q-up" : "q-dn"} title={`vs ${vs.toLowerCase()}`}>{d >= 0 ? "▲" : "▼"} {Math.abs(d)}%</small> : null}</span>
+              <span className="q-suc-v"><b><NumVivo v={fmt(x.ventas)} /></b>{d != null ? <small className={d >= 0 ? "q-up" : "q-dn"} title={`vs ${vs.toLowerCase()}`}>{d >= 0 ? "▲" : "▼"} {Math.abs(d)}%</small> : null}</span>
             </div>
           );
         })}
@@ -1338,7 +1396,8 @@ export function Styles() {
     .q-ar i{width:8px;height:8px;border-radius:50%;flex:none}.q-ar span{flex:1;min-width:0}.q-sm{padding:6px 11px;font-size:12.5px}
     .q-att{padding-bottom:6px}
     .q-chb{padding:10px 18px 14px}.q-chb>div{display:grid;grid-template-columns:140px 1fr 96px;align-items:center;gap:12px;padding:6px 0;font-size:13.5px}
-    .q-tr{height:10px;background:#F3F1EC;border-radius:9px;overflow:hidden}.q-tr i{display:block;height:100%;background:#FEAC01;border-radius:0 4px 4px 0}
+    .q-tr{height:10px;background:#F3F1EC;border-radius:9px;overflow:hidden}.q-tr i{display:block;height:100%;background:#FEAC01;border-radius:0 4px 4px 0;transition:width .9s cubic-bezier(.2,.7,.2,1)}
+    .q-nv{font-variant-numeric:tabular-nums}
     .q-v{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
     .q-tp{display:flex;align-items:center;gap:10px;padding:8px 18px;border-top:1px solid #F3F1EC;font-size:13.5px}.q-eb+.q-tp{border-top:0}
     .q-n{width:22px;height:22px;border-radius:50%;background:var(--amber-tint);color:#8A5A00;font-size:12px;font-weight:700;display:grid;place-items:center;flex:none}
