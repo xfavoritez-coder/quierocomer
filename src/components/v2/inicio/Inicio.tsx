@@ -598,6 +598,11 @@ export default function InicioV2() {
   };
   const [periodo, setPeriodoSt] = useState<Periodo>("hoy");
   const [cargando, setCargando] = useState(false);
+  // Si la consulta de ventas falla o no responde a tiempo, Inicio deja de estar atenuado y ofrece reintentar.
+  const [sinAct, setSinAct] = useState(false);
+  // Al recargar se muestra lo guardado en el teléfono SIN atenuar (no parece pegado): solo un «Actualizando…» discreto,
+  // y los números suben solos cuando llega lo nuevo. Atenuado queda solo cuando no hay nada guardado de esa vista.
+  const [actualizando, setActualizando] = useState(false);
   const ridPrevio = useRef<string | undefined>(undefined);
   const [recCerrado, setRecCerrado] = useState("");
   const nombres = useMemo(() => {
@@ -672,6 +677,8 @@ export default function InicioV2() {
   // En semana o mes la consulta es más grande: ahí se espera al menos 10 s entre una y otra. «Ayer» no escucha.
   const [vivoN, setVivoN] = useState(0);
   const silencioso = useRef(false);
+  // Hay una consulta de ventas en camino: el aviso en vivo espera a que termine (no la corta para empezar otra).
+  const ocupado = useRef(false);
   useEffect(() => {
     const sb = supabase;
     const lista = ids || (rid ? [rid] : []);
@@ -681,6 +688,7 @@ export default function InicioV2() {
     const pedir = () => {
       t = null;
       if (document.visibilityState !== "visible") { pendiente = true; return; }
+      if (ocupado.current) { t = setTimeout(pedir, 1_000); return; }
       pendiente = false; ult = Date.now(); silencioso.current = true; setVivoN((n) => n + 1);
     };
     const aviso = () => { if (!t) t = setTimeout(pedir, Math.max(800, ult + espera - Date.now())); };
@@ -696,7 +704,14 @@ export default function InicioV2() {
   useEffect(() => {
     if (!rid) return;
     let vivo = true;
-    const j = (u: string) => fetch(u).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    // Tiempo límite (dueño, dic 2026: «se queda pegado cuando recargo»): si la respuesta no llega en 12 s se corta y
+    // se reintenta; así la pantalla nunca queda atenuada esperando para siempre.
+    const ctrl: AbortController[] = [];
+    const j = (u: string) => {
+      const ac = new AbortController(); ctrl.push(ac);
+      const tm = setTimeout(() => ac.abort(), 12_000);
+      return fetch(u, { signal: ac.signal, cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null).finally(() => clearTimeout(tm));
+    };
     const mn = minCl(), t = ymd(new Date());
     const lun = masD(t, -((new Date(t + "T12:00:00Z").getUTCDay() + 6) % 7));
     // Mes en curso (día 1 a hoy) vs mes pasado a la misma altura: mismo día del mes (acotado al último
@@ -718,13 +733,15 @@ export default function InicioV2() {
     if (silencio) { /* se queda lo que está a la vista hasta que llegue lo nuevo */ }
     else if (guardado) { setHoy(guardado.hoy); setAnt(guardado.ant); setAntTotal(guardado.antTotal); setPorSuc(guardado.porSuc); ridPrevio.current = clave; }
     else if (ridPrevio.current !== clave) { setHoy(null); setAnt(null); setAntTotal(null); setPorSuc(null); ridPrevio.current = clave; }
-    if (!silencio) setCargando(true);
+    if (!silencio) { if (guardado) { setActualizando(true); setCargando(false); } else setCargando(true); }
+    ocupado.current = true;
     // Un solo request por sucursal: /api/panel/inicio/ventas devuelve { actual, comparar, total }.
-    const uno = async (id: string) => {
+    type Fila = readonly [Rep, Rep | null, Rep | null];
+    const uno = async (id: string): Promise<Fila | null> => {
       const params = new URLSearchParams({ restaurantId: id, from, to, cf, ct });
       if (enCurso) params.set("min", String(mn));
       const d = await j(`/api/panel/inicio/ventas?${params}`);
-      if (!d) return [VACIO, null, null] as const;
+      if (!d || d.error) return null;
       return [(d.actual || VACIO) as Rep, d.comparar as Rep | null, d.total as Rep | null] as const;
     };
     // «Todas»: una sola llamada con todas las sucursales (antes era una por sucursal y esperaba a la más lenta).
@@ -732,14 +749,24 @@ export default function InicioV2() {
       const params = new URLSearchParams({ ids: ids!.join(","), from, to, cf, ct });
       if (enCurso) params.set("min", String(mn));
       const d = await j(`/api/panel/inicio/ventas?${params}`);
-      if (!d?.porId) return Promise.all(ids!.map(uno)); // respaldo: como antes, una por sucursal
-      return ids!.map((id) => {
-        const x = d.porId[id];
-        return x ? [(x.actual || VACIO) as Rep, x.comparar as Rep | null, x.total as Rep | null] as const : [VACIO, null, null] as const;
+      const rs = ids!.map((id): Fila | null => {
+        const x = d?.porId?.[id];
+        return x ? [(x.actual || VACIO) as Rep, x.comparar as Rep | null, x.total as Rep | null] as const : null;
       });
+      // Respaldo: las sucursales que no llegaron (o todas, si la llamada falló) se piden una vez más, cada una aparte.
+      return Promise.all(rs.map((x, i) => x ?? uno(ids![i])));
     };
-    (ids ? todas() : Promise.all([rid].map(uno))).then((rs) => {
+    // Una sucursal: si falla o no responde, se reintenta una vez.
+    const sola = async () => [(await uno(rid)) ?? (vivo ? await uno(rid) : null)];
+    (ids ? todas() : sola()).then((rs0) => {
       if (!vivo) return;
+      ocupado.current = false;
+      const fallo = rs0.some((x) => !x);
+      setSinAct(fallo);
+      // No llegó todo: si ya hay números a la vista (lo guardado o lo de antes de un refresco en vivo) se dejan tal
+      // cual, sin atenuar. Nunca se reemplazan por ceros ni se guardan datos incompletos.
+      if (fallo && (silencio || guardado)) { setCargando(false); setActualizando(false); return; }
+      const rs = rs0.map((x) => x ?? ([VACIO, null, null] as const));
       const antes = rs.map((x) => x[1]).filter((x): x is Rep => !!x);
       const tots = rs.map((x) => x[2]).filter((x): x is Rep => !!x);
       const v: CacheVentas = {
@@ -749,11 +776,21 @@ export default function InicioV2() {
         porSuc: ids ? ids.map((id, i) => ({ id, ventas: rs[i][0].productSales || 0, pedidos: rs[i][0].ordersCount || 0, antes: rs[i][1] ? rs[i][1]!.productSales || 0 : null, dias: Object.fromEntries((rs[i][0].daily || []).map((d) => [d.day, d.sales || 0])) })) : null,
       };
       setHoy(v.hoy); setAnt(v.ant); setAntTotal(v.antTotal); setPorSuc(v.porSuc);
-      setCargando(false);
-      guardarCache(ck, v);
-    });
-    return () => { vivo = false; };
+      setCargando(false); setActualizando(false);
+      if (!fallo) guardarCache(ck, v);
+    }).catch(() => { if (vivo) { ocupado.current = false; setCargando(false); setActualizando(false); setSinAct(true); } });
+    return () => { vivo = false; ocupado.current = false; ctrl.forEach((c) => c.abort()); };
   }, [clave, periodo, vivoN]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Si quedó sin actualizar, se reintenta solo al volver a la pestaña o al recuperar internet. Al volver a la página
+  // con «atrás» (el iPhone la guarda congelada) se piden los números de nuevo, sin atenuar.
+  useEffect(() => {
+    const otraVez = () => { silencioso.current = true; setVivoN((n) => n + 1); };
+    const onVis = () => { if (document.visibilityState === "visible" && sinAct) otraVez(); };
+    const onShow = (e: PageTransitionEvent) => { if (e.persisted) otraVez(); };
+    window.addEventListener("online", onVis); document.addEventListener("visibilitychange", onVis); window.addEventListener("pageshow", onShow);
+    return () => { window.removeEventListener("online", onVis); document.removeEventListener("visibilitychange", onVis); window.removeEventListener("pageshow", onShow); };
+  }, [sinAct]);
 
   // Proyección de ventas (dueño, dic 2026): historia de 8 semanas por hora. Se pide aparte y un poco después de las
   // ventas (no atrasa Inicio) y se guarda en el dispositivo con la fecha del día (es historia cerrada, hasta ayer).
@@ -1085,7 +1122,9 @@ export default function InicioV2() {
         <div className="q-segp" role="tablist" aria-label="Período">
           {PERIODOS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={periodo === k} className={periodo === k ? "on" : ""} onClick={() => setPeriodo(k)}>{l}</button>)}
         </div>
-        {conVentas && sinVentasHoy && !cargando && <span className="q-per-n">Aún no hay ventas hoy · <button type="button" onClick={() => setPeriodo("ayer")}>Ver ayer</button></span>}
+        {conVentas && sinAct && !cargando && <span className="q-per-n">No se pudo actualizar · <button type="button" onClick={() => setVivoN((n) => n + 1)}>Reintentar</button></span>}
+        {conVentas && actualizando && !sinAct && <span className="q-per-n q-per-act">Actualizando…</span>}
+        {conVentas && sinVentasHoy && !cargando && !sinAct && !actualizando && <span className="q-per-n">Aún no hay ventas hoy · <button type="button" onClick={() => setPeriodo("ayer")}>Ver ayer</button></span>}
       </div>
       {/* Plan vencido (dueño, dic 2026): pasada la holgura, el POS y los pedidos online quedan en pausa. Tarjeta roja
           fija en Inicio + una ventana al entrar, una vez al día. Nada se borra. */}
@@ -1459,7 +1498,7 @@ export function Styles() {
     .q .q-segp button:hover{border-color:#D6D3D1;color:var(--ink2)}
     .q .q-segp button.on{background:#FFF4D6;color:#A86E00;border-color:#F7DD9A}
     .q .q-segp button:focus-visible{outline:2px solid var(--amber);outline-offset:1px}
-    .q-per-n{font-size:13px;color:var(--ink3)}.q-per-n button{border:0;background:none;padding:0;font:inherit;font-weight:600;color:var(--amber-ink);cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+    .q-per-n{font-size:13px;color:var(--ink3)}.q-per-act{animation:qPerAct 1.4s ease-in-out infinite}@keyframes qPerAct{50%{opacity:.45}}@media(prefers-reduced-motion:reduce){.q-per-act{animation:none}}.q-per-n button{border:0;background:none;padding:0;font:inherit;font-weight:600;color:var(--amber-ink);cursor:pointer;text-decoration:underline;text-underline-offset:2px}
     .q .q-per-r{margin-left:auto;display:inline-flex;align-items:center;gap:2px;font-size:13px;font-weight:600;color:var(--amber-ink);text-decoration:none;white-space:nowrap}.q-per-r svg{width:15px;height:15px}
     .q-dim{opacity:.5;transition:opacity .15s}
     @media(max-width:700px){.q-per{gap:8px}.q-segp{max-width:100%;overflow-x:auto;scrollbar-width:none;gap:6px}.q-segp::-webkit-scrollbar{display:none}.q .q-segp button{padding:6px 12px}}
