@@ -51,9 +51,8 @@ export default function Inicio() {
         <div className="w c">
           <div className="ey">Para restaurantes, cafés, bares y dark kitchens</div>
           <h1 className="h1">Todo tu restaurante. En un solo lugar.</h1>
-          <p className="lead">Carta digital, punto de venta, tienda online y fidelización conectados. Vende más, trabaja más ordenado y haz que tus clientes vuelvan.</p>
+          <p className="lead">Vende más, trabaja ordenado y haz que tus clientes vuelvan.</p>
           <div className="ctas"><a className="btn lg" href="#prueba-gratis" data-trial>Prueba 7 días gratis</a></div>
-          <div className="fine">Todo activado · Sin tarjeta · Sin permanencia</div>
         </div>
       </section>
 
