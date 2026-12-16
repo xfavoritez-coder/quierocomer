@@ -224,14 +224,14 @@ export default function SelectorFechas({
 
 const CSS = `
 .sf{position:relative;display:inline-flex;min-width:0}
-.sf .sf-b{display:inline-flex;align-items:center;gap:8px;min-width:0;max-width:100%;height:38px;border:1px solid #E2DFD8;background:#fff;border-radius:10px;padding:0 10px 0 11px;font:inherit;font-size:13.5px;color:#4C4A44;cursor:pointer;white-space:nowrap;box-shadow:0 1px 2px rgba(68,64,60,.06);transition:border-color .15s,box-shadow .15s,background .15s}
-.sf .sf-b:hover{border-color:#D6D3D1;background:#FAFAF9}
+.sf .sf-b{display:inline-flex;align-items:center;gap:7px;min-width:0;max-width:100%;height:34px;border:1px solid #E4E1DB;background:transparent;border-radius:9px;padding:0 9px 0 10px;font:inherit;font-size:13px;color:#57534E;cursor:pointer;white-space:nowrap;transition:border-color .15s,background .15s}
+.sf .sf-b:hover{border-color:#D6D3D1;background:rgba(87,83,78,.04)}
 .sf .sf-b[aria-expanded="true"]{border-color:#F7DD9A;box-shadow:0 0 0 3px #FFF4D6}
 .sf .sf-b:focus-visible{outline:2px solid #FEAC01;outline-offset:1px}
-.sf .sf-b b{font-weight:600;color:#17160F}
-.sf .sf-dt{color:#6B675F;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.sf .sf-b svg{flex:none;color:#9a968d}
-.sf .sf-b .sf-ic{color:#78716C}
+.sf .sf-b b{font-weight:600;color:#44403C}
+.sf .sf-dt{color:#78716C;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.sf .sf-b svg{flex:none;color:#A8A29E;width:14px;height:14px}
+.sf .sf-b .sf-ic{color:#8A857D;width:15px;height:15px}
 .sf .sf-scr{display:none}
 .sf .sf-pop{position:absolute;top:calc(100% + 8px);left:0;z-index:80;background:#fff;border:1px solid #ECEAE5;border-radius:16px;box-shadow:0 18px 50px rgba(68,64,60,.16),0 2px 6px rgba(68,64,60,.06);display:flex;flex-direction:column;width:max-content;max-width:calc(100vw - 32px);text-align:left;font-size:14px;color:#17160F;cursor:default}
 .sf .sf-mh{display:none}
