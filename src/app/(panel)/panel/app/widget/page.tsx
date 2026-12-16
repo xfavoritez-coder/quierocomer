@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState, useCallback } from "react";
-import { LayoutGrid, Save, Clock, Tag, MessageSquare } from "lucide-react";
+import { LayoutGrid, Save, Clock, Tag, MessageSquare, Users, Smartphone, Apple } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { DEFAULT_WIDGET_CONFIG, type ResolvedWidgetConfig } from "@/lib/ecommerce/config";
 
@@ -8,6 +8,13 @@ const F = "var(--font-display)";
 const FB = "var(--font-body)";
 
 type Dish = { id: string; name: string; price: number; originalPrice: number; image: string | null; promoId: string | null };
+
+type InstallResumen = { total: number; activos: number; ios: number; android: number; identificados: number; anonimos: number };
+type InstallRow = { platform: string; activo: boolean; nombre: string | null; email: string | null; telefono: string | null; identificado: boolean; primeraVez: string; ultimaVez: string };
+
+function fechaCorta(iso: string): string {
+  try { return new Date(iso).toLocaleDateString("es-CL", { day: "2-digit", month: "short" }); } catch { return ""; }
+}
 
 const clp = (n: number) => "$" + Math.round(n).toLocaleString("es-CL");
 
@@ -29,6 +36,8 @@ export default function WidgetAdminPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [result, setResult] = useState<string | null>(null);
+  const [resumen, setResumen] = useState<InstallResumen | null>(null);
+  const [instalaciones, setInstalaciones] = useState<InstallRow[]>([]);
 
   const load = useCallback(async () => {
     if (!restaurantId) return;
@@ -44,6 +53,17 @@ export default function WidgetAdminPage() {
   }, [restaurantId]);
 
   useEffect(() => { setCfg(null); setDishes([]); setResult(null); load(); }, [load]);
+
+  useEffect(() => {
+    if (!restaurantId) return;
+    let alive = true;
+    setResumen(null); setInstalaciones([]);
+    fetch(`/api/panel/app/widget/installs?restaurantId=${restaurantId}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (alive && d) { setResumen(d.resumen ?? null); setInstalaciones(Array.isArray(d.instalaciones) ? d.instalaciones : []); } })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [restaurantId]);
 
   function setMsg(key: keyof ResolvedWidgetConfig["messages"], v: string) {
     setCfg((c) => c && ({ ...c, messages: { ...c.messages, [key]: v } }));
@@ -97,6 +117,53 @@ export default function WidgetAdminPage() {
           <h1 style={{ fontFamily: F, fontSize: "1.3rem", fontWeight: 800, color: "var(--adm-text)", margin: 0 }}>Widget</h1>
           <p style={{ fontFamily: FB, fontSize: "0.82rem", color: "var(--adm-text2)", margin: "2px 0 0" }}>Personaliza lo que muestra el widget de la app en la pantalla de inicio.</p>
         </div>
+      </div>
+
+      {/* Registro de instalaciones del widget */}
+      <div style={{ ...card, display: "grid", gap: 14 }}>
+        {sectionTitle(<Users size={17} color="var(--adm-text2)" />, "Instalaciones del widget")}
+        {!resumen ? (
+          <p style={{ fontFamily: FB, fontSize: "0.82rem", color: "var(--adm-text3)", margin: 0 }}>Cargando…</p>
+        ) : resumen.total === 0 ? (
+          <p style={{ fontFamily: FB, fontSize: "0.82rem", color: "var(--adm-text3)", margin: 0 }}>
+            Aún no se registran instalaciones del widget. Cuando un cliente agregue el widget desde la app, aparecerá aquí.
+          </p>
+        ) : (
+          <>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))", gap: 10 }}>
+              {([
+                ["Activos", resumen.activos, "#6366f1"],
+                ["Android", resumen.android, "#16a34a"],
+                ["iPhone", resumen.ios, "#0ea5e9"],
+                ["Identificados", resumen.identificados, "#f59e0b"],
+              ] as const).map(([t, n, col]) => (
+                <div key={t} style={{ background: "var(--adm-hover)", border: "1px solid var(--adm-card-border)", borderRadius: 12, padding: "12px 10px", textAlign: "center" }}>
+                  <div style={{ fontFamily: F, fontSize: "1.5rem", fontWeight: 800, color: col }}>{n}</div>
+                  <div style={{ fontFamily: FB, fontSize: "0.72rem", color: "var(--adm-text2)", marginTop: 2 }}>{t}</div>
+                </div>
+              ))}
+            </div>
+            <p style={hint}>
+              «Activos» = widgets vistos en los últimos 14 días ({resumen.anonimos} sin sesión, {resumen.identificados} identificados). iPhone no avisa al quitar el widget, así que se estima por actividad reciente.
+            </p>
+            {instalaciones.length > 0 && (
+              <div style={{ display: "grid", gap: 2, marginTop: 4 }}>
+                {instalaciones.slice(0, 50).map((r, i) => (
+                  <div key={i} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 2px", borderTop: i === 0 ? "none" : "1px solid var(--adm-card-border)", opacity: r.activo ? 1 : 0.5 }}>
+                    {r.platform === "ios" ? <Apple size={15} color="var(--adm-text3)" /> : <Smartphone size={15} color="var(--adm-text3)" />}
+                    <span style={{ minWidth: 0, flex: 1 }}>
+                      <span style={{ display: "block", fontFamily: F, fontSize: "0.84rem", fontWeight: 700, color: "var(--adm-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                        {r.nombre || "Anónimo"}{!r.activo && <span style={{ fontWeight: 400, color: "var(--adm-text3)", marginLeft: 6 }}>· inactivo</span>}
+                      </span>
+                      {(r.email || r.telefono) && <span style={{ display: "block", fontFamily: FB, fontSize: "0.74rem", color: "var(--adm-text2)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.email || r.telefono}</span>}
+                    </span>
+                    <span style={{ fontFamily: FB, fontSize: "0.72rem", color: "var(--adm-text3)", flexShrink: 0 }}>{fechaCorta(r.ultimaVez)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
+        )}
       </div>
 
       {/* Mensajes por situación */}
