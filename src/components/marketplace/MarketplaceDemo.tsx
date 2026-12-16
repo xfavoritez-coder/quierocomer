@@ -718,24 +718,31 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   };
   const stepper = (d: MkPlato, cls = "stp") => (
     <div className={cls} onClick={(e) => e.stopPropagation()}>
-      <i onClick={() => dec(d)}><Ic n="minus" s={cls === "qt" ? 16 : 14} c={cls === "qt" ? "#57534E" : "#A86E00"} w={2.8} /></i><b>{qty(d)}</b><i onClick={() => inc(d)}><Ic n="plus" s={cls === "qt" ? 16 : 14} c={cls === "qt" ? "#fff" : "#A86E00"} w={2.8} /></i>
+      <i onClick={() => dec(d)} role="button" aria-label="Quitar uno"><Ic n="minus" s={cls === "stp" ? 14 : 16} c={cls === "stp" ? "#A86E00" : "#57534E"} w={2.8} /></i><b>{qty(d)}</b><i onClick={() => inc(d)} role="button" aria-label="Agregar uno"><Ic n="plus" s={cls === "stp" ? 14 : 16} c={cls === "stp" ? "#A86E00" : "#fff"} w={2.8} /></i>
     </div>
   );
+  // Nombre del plato; si es vegano o vegetariano, una hojita verde a la derecha (sin etiqueta sobre la foto, dueño dic 2026).
+  const nombre = (d: MkPlato, onClick?: () => void) => {
+    const h = <h4 onClick={onClick} style={onClick ? { cursor: "pointer" } : undefined}>{d.n}</h4>;
+    if (d.dt !== "VEGAN" && d.dt !== "VEGETARIAN") return h;
+    const t = d.dt === "VEGAN" ? "Vegano" : "Vegetariano";
+    return <div className="nv">{h}<span className="hv" title={t} aria-label={t} role="img"><Leaf /></span></div>;
+  };
   // Ficha de plato (dic 2026, QuieroComer + toque Airbnb): foto cuadrada grande sin marco, nombre y precio.
   // Sin el nombre del local: somos un buscador de platos; quién lo prepara se ve al entrar al plato.
   const dcard = (d: MkPlato, rk = 0, pub = true, en = "") => {
     const l = loc(d.l);
-    // Ya en el carrito: el contador − 1 + va sobre la foto (abajo a la derecha), con espacio para tocar cómodo.
+    // Ya en el carrito: el + se convierte ahí mismo en − 1 + (el + queda donde estaba y crece hacia la izquierda).
     const enQt = puedeAgregar(d.l) && !d.so && qty(d) > 0 && d.oq === 0;
     let act: React.ReactNode = null;
-    if (puedeAgregar(d.l) && !enQt) act = d.so ? <span className="scb">Agotado</span> : <div className="add" role="button" aria-label="Agregar" onClick={(e) => { e.stopPropagation(); inc(d); }}><Ic n="plus" s={18} c="#fff" w={2.8} /></div>;
+    if (puedeAgregar(d.l)) act = d.so ? <span className="scb">Agotado</span> : enQt ? stepper(d, "qf") : <div className="add" role="button" aria-label="Agregar" onClick={(e) => { e.stopPropagation(); inc(d); }}><Ic n="plus" s={18} c="#fff" w={2.8} /></div>;
     const pc = pct(d);
     // Si no se puede pedir, lo dice este texto gris (sin otra etiqueta al lado).
     const est = (pub && l.cli && mode !== "local" && !puedeAgregar(d.l) && !estCorto(l) ? "No disponible" : null) || lineaDc(l);
     return (
       <div key={d.id} className="dc" onClick={() => verPlato(d)}>
-        <div className="ph"><img src={img(d.im)} alt="" loading="lazy" />{rk ? <span className="rkp"><Fire s={12} />{rk === 1 ? "El más pedido" : `${rk}.º más pedido`}</span> : pc >= 5 ? <span className="dsc">-{pc}%</span> : null}{vegB(d)}{enQt ? stepper(d, "qt") : null}</div>
-        <h4>{d.n}</h4>
+        <div className="ph"><img src={img(d.im)} alt="" loading="lazy" />{rk ? <span className="rkp"><Fire s={12} />{rk === 1 ? "El más pedido" : `${rk}.º más pedido`}</span> : pc >= 5 ? <span className="dsc">-{pc}%</span> : null}</div>
+        {nombre(d)}
         {en ? <span className="mpc"><Fire s={12} />Más pedido en {en}</span> : null}
         {est ? <div className="dst">{est}</div> : null}
         <div className="dcf">{precio(d)}{act}</div>
@@ -760,9 +767,9 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     const mt = lineaDc(l);
     return (
       <div key={d.id} className="ri">
-        <div className="ph" onClick={() => verPlato(d)}><img src={img(d.im, 640)} alt="" loading="lazy" />{pc >= 5 ? <span className="dsc">-{pc}%</span> : null}{top ? <span className={`rkp${pc >= 5 ? " b" : ""}`}><Fire s={12} />Más pedido en {top}</span> : null}{vegB(d)}</div>
+        <div className="ph" onClick={() => verPlato(d)}><img src={img(d.im, 640)} alt="" loading="lazy" />{pc >= 5 ? <span className="dsc">-{pc}%</span> : null}{top ? <span className={`rkp${pc >= 5 ? " b" : ""}`}><Fire s={12} />Más pedido en {top}</span> : null}</div>
         <div className="i">
-          <h4 onClick={() => verPlato(d)} style={{ cursor: "pointer" }}>{d.n}</h4>
+          {nombre(d, () => verPlato(d))}
           {d.ds ? <div className="ds">{d.ds}</div> : null}
           {mt ? <div className="mtl">{mt}</div> : null}
           <div className="bt">{precio(d)}{bt}</div>
@@ -1245,18 +1252,16 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     const d = it, pc = pct(d), np = (data.pop || {})[d.id] || 0;
     const enQt = puedeAgregar(d.l) && !d.so && qty(d) > 0 && d.oq === 0;
     let act: React.ReactNode = null;
-    if (puedeAgregar(d.l) && !enQt) act = d.so ? <span className="scb">Agotado</span> : <div className="add" role="button" aria-label="Agregar" onClick={(e) => { e.stopPropagation(); muroEv(d.id, "c"); inc(d); }}><Ic n="plus" s={18} c="#fff" w={2.8} /></div>;
+    if (puedeAgregar(d.l)) act = d.so ? <span className="scb">Agotado</span> : enQt ? stepper(d, "qf") : <div className="add" role="button" aria-label="Agregar" onClick={(e) => { e.stopPropagation(); muroEv(d.id, "c"); inc(d); }}><Ic n="plus" s={18} c="#fff" w={2.8} /></div>;
     const ln = lineaDc(loc(d.l));
     return (
       <div key={d.id} className="mur" data-id={d.id} onClick={() => verPlato(d, "muro")}>
         <div className="ph" style={{ aspectRatio: `1 / ${pinR(d.id)}` }}>
           <img ref={fotoOk} src={img(d.im, 640)} alt="" loading="lazy" onLoad={fotoLista} onError={sinFoto} />
           {pc >= 5 ? <span className="dsc">-{pc}%</span> : np >= 5 ? <span className="rkp"><Fire s={12} />Más pedido</span> : null}
-          {vegB(d)}
-          {enQt ? stepper(d, "qt") : null}
         </div>
         <div className="mb">
-          <h4>{d.n}</h4>
+          {nombre(d)}
           {ln ? <div className="dst">{ln}</div> : null}
           <div className="dcf">{precio(d)}{act}</div>
         </div>

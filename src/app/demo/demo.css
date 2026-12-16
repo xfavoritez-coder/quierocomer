@@ -945,3 +945,27 @@
   .mk .car .rail::after,.mk .chips::after{content:"";flex:0 0 max(1px,calc(var(--gr) - 14px))}
   .mk .chips::after{flex-basis:max(1px,calc(var(--gr) - 8px))}
 }
+
+/* Contador − 1 + en el mismo lugar del + (dueño, dic 2026): el + queda donde estaba y el contador crece hacia la
+   izquierda, sin caja apretada. Hoja verde al lado del nombre en vez de la etiqueta «Vegano» sobre la foto. */
+.mk .qf{flex:none;margin-left:auto;display:flex;align-items:center;gap:2px;height:34px}
+.mk .qf i{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#F3F1EC;cursor:pointer;transition:transform .12s}
+.mk .qf i:last-child{width:34px;height:34px;background:var(--a)}
+.mk .qf i:active{transform:scale(.92)}
+.mk .qf b{min-width:22px;text-align:center;font-size:15px;font-weight:700;color:#44403C;font-variant-numeric:tabular-nums}
+.mk .nv{display:flex;align-items:flex-start;gap:5px;min-width:0}
+.mk .nv h4{flex:0 1 auto;min-width:0}
+.mk .nv .hv{flex:none;display:inline-flex;margin-top:3px}
+.mk .nv .hv svg{width:14px;height:14px}
+.mk .dc .nv{margin-top:10px}.mk .dc .nv h4{margin-top:0}
+.mk .ri .nv{max-width:100%}
+/* Con el contador puesto, precio y contador siguen en la misma línea (el + no salta abajo). En el muro de 2 columnas
+   del celular el contador es un poco más compacto para que quepa al lado del precio. */
+.mk .dc .dcf:has(.qf),.mk .mur .dcf:has(.qf){flex-wrap:nowrap;gap:4px}
+.mk .dcf:has(.qf) .pr{flex:0 1 auto}
+@media (max-width:640px){
+  .mk .mur .qf{gap:1px}
+  .mk .mur .qf i{width:28px;height:28px}
+  .mk .mur .qf i:last-child{width:32px;height:32px}
+  .mk .mur .qf b{min-width:18px;font-size:14.5px}
+}
