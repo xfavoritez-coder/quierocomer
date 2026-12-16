@@ -262,7 +262,7 @@ async function construir(): Promise<MkData> {
   const pr = await pedidosReales(locales.filter((l) => l.cli).map((l) => l.id).sort()).catch(() => ({ pop: {}, jun: {} } as { pop: Record<string, number>; jun: Record<string, string[]> }));
   const pop: Record<string, number> = {}, jun: Record<string, string[]> = {};
   for (const [id, c] of Object.entries(pr.pop)) if (hay.has(id)) pop[id] = c;
-  for (const [id, xs] of Object.entries(pr.jun)) { if (!hay.has(id)) continue; const ok = xs.filter((x) => hay.has(x)).slice(0, 4); if (ok.length) jun[id] = ok; }
+  // «Los que pidieron lo mismo» ya no se muestra en /demo: no se manda (página más liviana).
   const fotos: Record<string, [number, number]> = {};
   for (const f of await statsAntojos()) if (hay.has(f.plato)) fotos[f.antojo + "|" + f.plato] = [f.vistas, f.clics];
   const notas = await notasLocales();
