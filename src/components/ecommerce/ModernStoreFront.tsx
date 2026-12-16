@@ -579,8 +579,8 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
       {/* Desktop: tipografía más grande para mejor legibilidad */}
       <style>{`
         @media (min-width: 768px) {
-          .qc-storefront .qc-product-name { font-size: 16.5px !important; }
-          .qc-storefront .qc-product-desc { font-size: 13.5px !important; }
+          .qc-storefront .qc-product-name { font-size: 17.5px !important; }
+          .qc-storefront .qc-product-desc { font-size: 14.5px !important; }
           .qc-storefront .qc-product-price { font-size: 16.5px !important; }
           .qc-storefront .qc-cat-title { font-size: 15px !important; letter-spacing: 0.18em !important; }
         }
@@ -1182,12 +1182,12 @@ function ModernProductCard({
       <div className="flex-1 min-w-0 p-3 flex flex-col justify-center">
         <button onClick={soldOut ? undefined : onClickDetails} disabled={soldOut} className="text-left w-full">
           <span className={`flex items-center gap-1.5 ${showFav ? "pr-10" : ""}`}>
-            <span className="qc-product-name font-bold text-gray-900 text-[15px] leading-snug line-clamp-2 min-w-0">{product.name}</span>
+            <span className="qc-product-name font-bold text-gray-900 text-[16.5px] leading-snug line-clamp-2 min-w-0">{product.name}</span>
             {product.diet === "VEGAN" && <span title="Vegano" style={{ fontSize: 14, lineHeight: 1, flexShrink: 0 }}>🍃</span>}
             {product.diet === "VEGETARIAN" && <span title="Vegetariano" style={{ fontSize: 14, lineHeight: 1, flexShrink: 0 }}>🌱</span>}
           </span>
           {product.description && (
-            <p className="qc-product-desc text-[11px] text-gray-400 mt-1 line-clamp-2 leading-relaxed">{product.description}</p>
+            <p className="qc-product-desc text-[13px] text-gray-500 mt-1 line-clamp-2 leading-snug">{product.description}</p>
           )}
         </button>
         <div className="mt-1.5 flex items-baseline gap-1.5">

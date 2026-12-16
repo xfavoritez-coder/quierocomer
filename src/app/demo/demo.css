@@ -1500,3 +1500,5 @@
 /* La primera sección («Para ti») más cerca del header: antes quedaba mucho blanco */
 .mk main > .w > .sec:first-child{margin-top:0;padding-top:12px}
 @media (min-width:980px){ .mk main > .w > .sec:first-child{padding-top:22px} }
+/* Todos los títulos de la portada del mismo tamaño que «Dónde cenar hoy» («Para ti» quedaba más grande) */
+.mk .ide-h h2{font-size:clamp(21px,2.8vw,30px);letter-spacing:-.03em}
