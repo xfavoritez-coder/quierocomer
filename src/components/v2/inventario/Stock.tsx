@@ -196,14 +196,10 @@ export default function StockV2() {
     <div className="q">
       <V2Styles />
       <PageHead title="Bodega" lead="Lo que tienes en stock. Súbelo con tus compras y ajústalo con un conteo."
-        actions={<>
-          <Btn className="q-only-d" onClick={() => (window.location.href = "/panel/bodega/conteo")}>Ajustar por conteo</Btn>
-          <Btn kind="pri" onClick={() => (window.location.href = "/panel/bodega/compras/nueva")}><Plus />Registrar compra</Btn>
-        </>} />
+        actions={<Btn kind="pri" onClick={() => setSp({ insumo: "nuevo" })}><Plus />Nuevo insumo</Btn>} />
 
       {insumos === null ? <CargaQC enPagina /> : !activos.length && ver !== "inactivos" ? (
-        <Box><Empty title="Aún no hay insumos" text="Agrega tu primer insumo o registra una compra: el stock sube solo."
-          action={<Btn kind="pri" onClick={() => setSp({ insumo: "nuevo" })}><Plus />Nuevo insumo</Btn>} /></Box>
+        <Box><Empty title="Aún no hay insumos" text="Agrega tu primer insumo con el botón de arriba. Después, cada compra que registres le sube el stock solo." /></Box>
       ) : (<>
         <Stats items={[
           { label: "Valor en bodega", value: fmt(valor * f), sub: cfg.conIva ? "con IVA, al precio de compra" : "sin IVA, al precio de compra" },
@@ -212,7 +208,6 @@ export default function StockV2() {
         ]} />
         <div className="q-sbar">
           <label className="q-srch"><Search /><input value={buscar} onChange={(e) => setSp({ buscar: e.target.value || null })} placeholder="Buscar insumo o familia…" aria-label="Buscar insumo" /></label>
-          <Btn onClick={() => setSp({ insumo: "nuevo" })} aria-label="Nuevo insumo"><Plus /><span className="q-hide-m">Nuevo insumo</span></Btn>
         </div>
         <div className="q-filrow">
           <div className="q-sfil"><Seg value={ver} onChange={(v) => setSp({ ver: v === "todo" ? null : v, cat: null })}
