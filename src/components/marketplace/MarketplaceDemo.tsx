@@ -969,6 +969,26 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   const nCli = prevIds.filter((id) => loc(id).cli).length;
   const prevFit = useMemo(() => [...near.cli.filter((l) => (l.km ?? 99) < 5).slice(0, 3), ...near.sc.slice(0, 6)].map((l) => l.id), [near]);
   const rail = (ds: MkPlato[], rk = false) => <Carrusel cls="rail" n={ds.length} foto>{ds.map((d, i) => dcard(d, rk && i < 3 ? i + 1 : 0))}</Carrusel>;
+  // Mosaico «Para ti»: foto completa con nombre, local, tiempo y precio encima.
+  const btile = (d: MkPlato, big: boolean) => {
+    const l = loc(d.l);
+    let m = "";
+    if (mode !== "local" && l.cli) {
+      const e0 = estadoTxt(l);
+      if (e0 && !l.open) { const h = /a las (\d{1,2}:\d{2})/.exec(e0)?.[1]; m = h ? `Abre ${h}` : "Cerrado"; }
+      else if (e0) m = e0;
+      else { const t = mode === "retiro" ? tiempo(l.tPick) : tiempo(l.tDel); if (t) m = big ? `${mode === "retiro" ? "Listo en" : "Despacho"} ${t}` : t; }
+    } else if (l.km != null) m = kmTxt(l.km);
+    const pc = pct(d);
+    const tag = pc >= 5 ? `-${pc}%` : d.dt === "VEGAN" ? "Vegano" : d.dt === "VEGETARIAN" ? "Vegetariano" : "";
+    return (
+      <button key={d.id} type="button" className={`bt${big ? " bt-l" : ""}`} onClick={() => verPlato(d)}>
+        <img src={img(d.im, big ? 828 : 640)} alt="" loading="lazy" />
+        {tag ? <span className="bt-tg">{tag}</span> : null}
+        <span className="bt-tx"><b>{d.n}</b><small>{l.n}{m ? ` · ${m}` : ""}</small><em>{$$(d.p)}{d.op ? <s>{$$(d.op)}</s> : null}</em></span>
+      </button>
+    );
+  };
   const seccion = (id: string, titulo: string, sub: string, ds: MkPlato[], ver?: () => void, rk = false) => (
     <div className="sec" id={id}>
       <div className="sh"><h2>{titulo}{sub ? <small>{sub}</small> : null}</h2>{ver ? <a onClick={ver}>Ver todo</a> : null}</div>
@@ -1504,15 +1524,22 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
             </div></div>
 
             {antojos.length ? (
-              <div className="sec" id="mk-antojos"><div className="sh"><h2>¿Qué se te antoja?</h2><a onClick={() => go("")}>Ver todo</a></div>
-                <Carrusel cls="cats" n={antojos.length}>{antojos.map((a) => (
-                  <button key={a.k + a.p} ref={semilla ? antRef : undefined} data-a={a.k} data-p={a.p} className="cat" onClick={() => { antClic(a); go(a.k); }}><img src={img(a.im, 384)} alt="" loading="lazy" /><span>{a.n}<small>{a.c} {a.c === 1 ? "plato" : "platos"}</small></span></button>
-                )).concat(<button key="__todos" type="button" className="cat cat-fin" onClick={() => go("")} aria-label="Ver todos los platos"><i><Ic n="right" s={22} c="#A86E00" w={2.6} /></i><b>Ver todos</b><small>Sigue viendo más platos</small></button>)}</Carrusel>
+              <div className="sec" id="mk-antojos"><div className="sh"><h2>¿Qué se te antoja?<small>Elige uno y te mostramos dónde lo tienen</small></h2><a onClick={() => go("")}>Ver todo</a></div>
+                {/* Grilla de fotos con el nombre abajo (diseño v2 aprobado por el dueño, dic 2026). */}
+                <div className="ants">{antojos.map((a) => (
+                  <button key={a.k + a.p} ref={semilla ? antRef : undefined} data-a={a.k} data-p={a.p} className="ant" onClick={() => { antClic(a); go(a.k); }}><span className="ant-ph"><img src={img(a.im, 384)} alt="" loading="lazy" /></span><b>{a.n}</b><small>{a.c} {a.c === 1 ? "plato" : "platos"}</small></button>
+                ))}</div>
               </div>
             ) : null}
 
             {secciones.volver.length ? seccion("mk-volver", "Volver a pedir", "Lo que ya pediste, a un toque", secciones.volver) : null}
-            {secciones.paraTi.length >= 2 ? seccion("mk-parati", "Para ti", secciones.personal ? "Inspirado en lo que pediste y buscaste" : `Lo más rico cerca de ${short}`, secciones.paraTi) : null}
+            {secciones.paraTi.length >= 5 ? (
+              <div className="sec" id="mk-parati">
+                <div className="sh"><h2>Para ti<small>{secciones.personal ? "Inspirado en lo que pediste y buscaste" : `Lo más rico cerca de ${short}`}</small></h2></div>
+                {/* Mosaico: un plato grande y cuatro chicos (diseño v2 aprobado por el dueño, dic 2026). */}
+                <div className="bento">{secciones.paraTi.slice(0, 5).map((d, i) => btile(d, i === 0))}</div>
+              </div>
+            ) : secciones.paraTi.length >= 2 ? seccion("mk-parati", "Para ti", secciones.personal ? "Inspirado en lo que pediste y buscaste" : `Lo más rico cerca de ${short}`, secciones.paraTi) : null}
             {destacado ? (
               <div className="sec" id="mk-dest">
                 <div className="sh"><h2>Local destacado</h2></div>
