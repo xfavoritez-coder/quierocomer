@@ -17,8 +17,8 @@ export async function PUT(req: NextRequest) {
   if (!def) return NextResponse.json({ error: "Automática desconocida" }, { status: 400 });
   const f = await filaAuto(rid, def.key as AutoKey);
   const activa = typeof b!.activa === "boolean" ? b!.activa : f.activa;
-  if (activa && !f.activa && (def.key === "extranamos" || !(await tieneCampanas(rid)))) {
-    return NextResponse.json({ error: def.key === "extranamos" ? "«Te extrañamos» ahora es parte de Recuperación" : "Activa Campañas y recuperación para encender las automáticas" }, { status: 402 });
+  if (activa && !f.activa && (def.key === "extranamos" || def.key === "bienvenida" || !(await tieneCampanas(rid)))) {
+    return NextResponse.json({ error: def.key === "extranamos" ? "«Te extrañamos» ahora es parte de Recuperación" : def.key === "bienvenida" ? "«Bienvenida» ya no está disponible" : "Activa Campañas y recuperación para encender las automáticas" }, { status: 402 });
   }
   const asunto = "asunto" in b! ? texto(b!.asunto, 200).trim() || def.asunto : f.asunto;
   const cuerpo = "cuerpo" in b! ? texto(b!.cuerpo, 5000).trim() || def.cuerpo : f.cuerpo;

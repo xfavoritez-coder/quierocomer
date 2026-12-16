@@ -70,7 +70,7 @@ export async function GET(req: NextRequest) {
     const z = { enviados: 0, abiertos: 0, pidieron: 0, ventas: 0 };
     const sum = (xs: (Stat | undefined)[]) => xs.reduce((a, s) => (s ? { enviados: a.enviados + s.enviados, abiertos: a.abiertos + s.abiertos, pidieron: a.pidieron + s.pidieron, ventas: a.ventas + s.ventas } : a), { ...z });
     const camp = sum(stats);
-    const autos = AUTOS.filter((a) => a.key !== "extranamos").map((a) => {
+    const autos = AUTOS.filter((a) => a.key !== "extranamos" && a.key !== "bienvenida").map((a) => {
       const fs = filas.filter((f) => f.tipo === "auto" && f.autoKey === a.key);
       const s = sum(fs.map((f) => st.get(f.id)));
       const f0 = fs[0];

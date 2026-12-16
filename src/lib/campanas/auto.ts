@@ -113,8 +113,9 @@ export async function correrAutomaticas(hasta: number): Promise<{ inscritos: num
   const conModulo = await localesConCampanas([...new Set(autos.map((a) => a.restaurantId))]);
   for (const c of autos) {
     if (Date.now() > hasta) break;
-    // «Te extrañamos» se fusionó con Recuperación (dic 2026): ya no se envía aparte.
-    if (c.autoKey === "extranamos" || !conModulo.has(c.restaurantId)) continue;
+    // «Te extrañamos» se fusionó con Recuperación (dic 2026): ya no se envía aparte. «Bienvenida» se sacó (dueño, dic
+    // 2026): aunque haya quedado encendida, ya no se envía.
+    if (c.autoKey === "extranamos" || c.autoKey === "bienvenida" || !conModulo.has(c.restaurantId)) continue;
     try {
       if (await esLocalDemo(c.restaurantId)) continue; // la demo no envía nada real
       const cfg = (c.config || {}) as AutoCfg;

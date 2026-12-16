@@ -66,7 +66,7 @@ export default function ResumenCampanas() {
             <b>Empieza en 3 pasos</b>
             <div className="rs-ini-g">
               <Link href="/panel/campanas/recuperacion"><span>1</span><div><b>Enciende Recuperación</b><small>Le escribimos solos a quien dejó de venir.</small></div><ChevronRight /></Link>
-              <Link href="/panel/campanas/automaticas"><span>2</span><div><b>Enciende bienvenida y cumpleaños</b><small>Se envían solos, una vez por cliente.</small></div><ChevronRight /></Link>
+              <Link href="/panel/campanas/automaticas"><span>2</span><div><b>Enciende cumpleaños y cliente fiel</b><small>Se envían solos, una vez por cliente.</small></div><ChevronRight /></Link>
               <Link href="/panel/campanas/lista?nueva=1&paso=1"><span>3</span><div><b>Manda tu primera campaña</b><small>A los que más gastan, a los nuevos o a quien quieras.</small></div><ChevronRight /></Link>
             </div>
           </div>

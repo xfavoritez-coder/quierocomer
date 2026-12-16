@@ -257,10 +257,11 @@ function Inicio({ d, setSp }: { d: Datos; setSp: SetSp }) {
 
 // ───────────────────────── Automáticas ─────────────────────────
 // Recuperación arriba (es la que más vende y tiene su propia pantalla) y abajo las que se envían solas.
-// «Te extrañamos» se fusionó con Recuperación (dic 2026): no se muestra.
+// «Te extrañamos» se fusionó con Recuperación (dic 2026): no se muestra. «Bienvenida» se sacó (dueño, dic 2026: es raro
+// mandar un correo de bienvenida a alguien que solo compró una vez).
 const AUTO_ICO: Record<string, [string, string]> = { bienvenida: ["👋", "#E9F6EC"], cumple: ["🎂", "#FBE9F3"], fiel: ["⭐", "#FFF3D6"] };
 function Automaticas({ d, rid, setSp, aviso, recargar }: { d: Datos; rid: string; setSp: SetSp; aviso: (t: string) => void; recargar: () => Promise<void> }) {
-  const autos = d.autos.filter((a) => a.key !== "extranamos");
+  const autos = d.autos.filter((a) => a.key !== "extranamos" && a.key !== "bienvenida");
   const [on, setOn] = useState<Record<string, boolean>>({});
   const [ocup, setOcup] = useState<string | null>(null);
   const esOn = (a: Auto) => on[a.key] ?? a.activa;
