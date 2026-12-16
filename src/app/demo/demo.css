@@ -1359,3 +1359,16 @@
   .mk .kp b{font-size:15.5px}
   .mk .kp s,.mk .kd{font-size:14px}
 }
+
+/* ══ Portada v4 (dic 2026): en el celular la ubicación va dentro del buscador (opción D del dueño) ══ */
+/* Así la primera fila queda solo con menú, logo, carro y perfil, y al bajar la ubicación sigue a mano */
+.mk .top.hi .sbox .sdv,.mk .top.hi .sbox .sloc{display:none}
+@media (max-width:979px){
+  .mk .top.hi .loc.hl{display:none}
+  .mk .top.hi .sbox .sdv{display:block;flex:none;width:1px;height:22px;background:#DEDAD4}
+  .mk .top.hi .sbox .sloc{display:flex;flex:0 1 auto;min-width:0;max-width:42%;width:auto;height:38px;margin:0;padding:0 2px 0 4px;gap:4px;background:none;justify-self:auto}
+  .mk .top.hi .sbox .sloc .lt{flex:0 1 auto}
+  .mk .top.hi .sbox .sloc .la{font-size:14.5px;font-weight:600;color:#44403C}
+  .mk .top.hi .sbox .sloc>svg{flex:none}
+}
+@media (max-width:979px){ .mk .top.hi .sbox input{text-overflow:ellipsis} }

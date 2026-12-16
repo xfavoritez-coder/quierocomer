@@ -719,7 +719,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   const modoTxt = mode === "despacho" ? "Despacho a" : mode === "retiro" ? "Retiro cerca de" : "Ir a comer cerca de";
   // Celular: ícono del modo + «Despacho a / Providencia». Computador: pin + lugar + chip del modo.
   const locBtn = (c = "") => (
-    <button className={`loc ${c}`} onClick={abrirWhere} aria-label={`${modoTxt} ${short}. Cambiar`}>
+    <button type="button" className={`loc ${c}`} onClick={abrirWhere} aria-label={`${modoTxt} ${short}. Cambiar`}>
       <span className="lpin"><PinF /></span>
       <span className="lmi"><ModoIc n={mn[2]} c="#57534E" /></span>
       <span className="lt"><span className="la">{short}</span></span>
@@ -2222,7 +2222,10 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
             <div className="hsr">
               <form className="sbox" onSubmit={(e) => { e.preventDefault(); go(qIn); }}>
                 <Ic n="search" s={18} c="#A8A29E" />
-                <input value={qIn} onChange={(e) => setQIn(e.target.value)} enterKeyHint="search" placeholder="Buscar platos o restaurantes" aria-label="Buscar platos o restaurantes" />
+                <input value={qIn} onChange={(e) => setQIn(e.target.value)} enterKeyHint="search" placeholder={narrow ? "Buscar platos" : "Buscar platos o restaurantes"} aria-label="Buscar platos o restaurantes" />
+                {/* Celular: la ubicación va dentro del buscador (opción D); en el computador sigue al lado del logo */}
+                <span className="sdv" aria-hidden="true" />
+                {locBtn("sloc")}
                 <button type="button" className="sfil" onClick={() => setModal({ k: "fil" })} aria-label={nFil ? `Filtros (${nFil})` : "Filtros"}><Ic n="fil" s={19} />{nFil ? <span>{nFil}</span> : null}</button>
               </form>
             </div>
