@@ -217,8 +217,12 @@ export default function StockV2() {
         <div className="q-sfil"><Seg value={ver} onChange={(v) => setSp({ ver: v === "todo" ? null : v, cat: null })}
           options={[["todo", `Todo · ${activos.length}`], ["bajo-el-minimo", `Bajo el mínimo · ${nBajo}`], ["sin-familia", `Sin familia · ${nSinFam}`], ["inactivos", "Inactivos"]]} /></div>
         {catChips.length > 1 && (
-          <div className="q-sfil"><Seg value={catSel || "todas"} onChange={(v) => setSp({ cat: v === "todas" ? null : v })}
-            options={[["todas", `Todas · ${visBase.length}`], ...catChips]} /></div>
+          <div className="q-catrow"><label className="q-catsel">
+            <select value={catSel} onChange={(e) => setSp({ cat: e.target.value || null })} aria-label="Filtrar por categoría">
+              <option value="">Todas las categorías · {visBase.length}</option>
+              {catChips.map(([c, l]) => <option key={c} value={c}>{l}</option>)}
+            </select>
+          </label></div>
         )}
 
         {ver === "inactivos" && inactivos === null ? <Girando chico /> : !grupos.length ? (
@@ -617,6 +621,10 @@ function StockStyles() {
     .q-srch svg{width:16px;height:16px;color:var(--mute);flex:none}.q-srch input{flex:1;min-width:0;border:0;outline:0;font:inherit;font-size:14.5px;padding:10px 0;background:none;color:var(--ink)}
     .q-srch:focus-within{border-color:var(--amber);box-shadow:0 0 0 4px var(--amber-tint2)}
     .q-sfil{margin-bottom:4px;overflow-x:auto;scrollbar-width:none}
+    .q-catrow{margin:8px 0 2px}
+    .q-catsel{display:inline-flex;max-width:100%}
+    .q-catsel select{font:inherit;font-size:14px;font-weight:600;color:var(--ink);max-width:100%;padding:9px 34px 9px 13px;border:1px solid var(--pline);border-radius:10px;background:#fff url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2378716C' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>") no-repeat right 12px center;-webkit-appearance:none;appearance:none;cursor:pointer;outline:none}
+    .q-catsel select:focus{border-color:var(--amber);box-shadow:0 0 0 4px var(--amber-tint2)}
     .q-ith{border-radius:10px;flex:none;display:grid;place-items:center;font-weight:800;font-size:12px;color:#57534E;object-fit:cover;box-shadow:inset 0 0 0 1px rgba(41,37,36,.06)}
     .q-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(212px,1fr));gap:14px}
     .q-grid .q-card{display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:100%;text-align:left;background:#fff;border:1px solid #E7E2D8;border-radius:14px;padding:14px 14px 13px;box-shadow:0 1px 2px rgba(41,37,36,.05),0 2px 6px rgba(41,37,36,.04);transition:box-shadow .15s,transform .15s,border-color .15s}
