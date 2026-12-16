@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { marcarCambioCrm } from "../RefrescoCrm";
 
 // «Correo» de la ficha del CRM (dueño, dic 2026): escribir y enviar un correo al dueño desde ventas@quierocomer.com,
 // a mano o partiendo de una plantilla. Las plantillas usan {local} {nombre} {vendedor} {carta}; al elegir una se
@@ -78,7 +79,7 @@ function Redactor({ id, para, local, nombre, vendedor, carta, cerrar }: Props & 
     try {
       await pedir(`/api/ventas/crm/${id}/correo`, "POST", { asunto, cuerpo });
       setEstado("enviado");
-      router.refresh();
+      marcarCambioCrm(); router.refresh();
       setTimeout(cerrar, 1400);
     } catch (e) { setError((e as Error).message); setEstado(""); }
   };

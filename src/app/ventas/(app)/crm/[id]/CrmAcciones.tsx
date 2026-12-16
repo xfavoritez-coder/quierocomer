@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { marcarCambioCrm } from "../RefrescoCrm";
 import { CRM_ESTADOS } from "@/lib/ventas/crm";
 
 // «martes 16 de diciembre, 13:00»
@@ -30,7 +31,7 @@ export default function CrmAcciones({ id, estado, seguimiento, children }: { id:
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error || "No se pudo guardar");
       if (que === "nota") { setNota(""); setConSeg(false); setFecha(""); }
-      router.refresh();
+      marcarCambioCrm(); router.refresh();
     } catch (e) {
       setError((e as Error).message);
       if (cambio.crmStatus) setActual(estado);

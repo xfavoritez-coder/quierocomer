@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { marcarCambioCrm } from "../RefrescoCrm";
 import { motivoCarta } from "@/lib/ventas/motivo-carta";
 
 // «Reintentar» la carta que no se pudo leer, desde la ficha del CRM (dueño, dic 2026). Usa el mismo conversor que
@@ -29,7 +30,7 @@ export default function ReintentarCarta({ id }: { id: string }) {
     } catch {
       setError("Se cortó la conexión; revisa en unos minutos si quedó lista."); setEstado("error");
     }
-    router.refresh();
+    marcarCambioCrm(); router.refresh();
   };
 
   const leyendo = estado === "procesando";

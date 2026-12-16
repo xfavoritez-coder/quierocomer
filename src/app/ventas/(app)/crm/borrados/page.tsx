@@ -2,6 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getCurrentSeller } from "@/lib/ventas/session";
+import RefrescoCrm from "../RefrescoCrm";
+
+const msAhora = () => Date.now();
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Borrados · CRM · QuieroComer Ventas" };
@@ -21,6 +24,7 @@ export default async function CrmBorradosPage() {
 
   return (
     <div className="vx">
+      <RefrescoCrm t={msAhora()} />
       <Link href="/ventas/crm" style={{ color: "var(--ink-2)", fontSize: 14, textDecoration: "none" }}>← CRM</Link>
       <div className="crm-hd" style={{ marginTop: 10 }}>
         <div>

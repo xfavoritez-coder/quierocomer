@@ -5,6 +5,7 @@ import { CRM_ESTADOS, CRM_GRUPOS, ESTADOS_COMO_NUEVO, estadoCrm } from "@/lib/ve
 import { sincronizarLocalesSinLead } from "@/lib/ventas/crm-sync";
 import { aplicarDireccionesPendientes } from "@/lib/ventas/direcciones-pendientes";
 import FiltrosAuto from "./FiltrosAuto";
+import RefrescoCrm from "./RefrescoCrm";
 import { leadContact } from "@/lib/ventas/leads";
 import { getCurrentSeller } from "@/lib/ventas/session";
 import { CRM_CON_CONTACTO, NIVEL_QC, PRODUCTOS_QC, clientesQC, etiquetaQC, nivelesQC, type ProductoQC } from "@/lib/ventas/crm-clientes";
@@ -168,6 +169,7 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
           <option value="registro">Fecha de registro</option>
         </select>
         <FiltrosAuto />
+        <RefrescoCrm t={ahora} />
         {(q || origen || estado || qcf || prodf || orden !== "seguir") && <Link href={href({ q: null, origen: null, estado: null, qc: null, prod: null, orden: null, p: null })} className="ventas-btn ghost">Limpiar</Link>}
       </form>
 

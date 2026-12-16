@@ -2,6 +2,9 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { getCurrentSeller } from "@/lib/ventas/session";
 import { statusInfo } from "@/lib/ventas/status";
+import RefrescoCrm from "./crm/RefrescoCrm";
+
+const msAhora = () => Date.now();
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +24,7 @@ export default async function VentasHomePage() {
 
   return (
     <div>
+      <RefrescoCrm t={msAhora()} />
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, flexWrap: "wrap", marginBottom: 22 }}>
         <div>
           <h1 style={{ fontSize: 26, fontWeight: 800, margin: 0, letterSpacing: "-.02em" }}>Hola, {seller.name.split(" ")[0]}</h1>

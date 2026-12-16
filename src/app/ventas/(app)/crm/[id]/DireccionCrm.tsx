@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { marcarCambioCrm } from "../RefrescoCrm";
 import DireccionInput, { DIR_VACIA, type Direccion } from "@/components/marketplace/DireccionInput";
 import MapaCrm from "./MapaCrm";
 
@@ -23,7 +24,7 @@ export default function DireccionCrm({ id, texto, lat, lng }: { id: string; text
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error || "No se pudo guardar");
       setEdit(false);
-      router.refresh();
+      marcarCambioCrm(); router.refresh();
     } catch (e) {
       setErr((e as Error).message);
     } finally {

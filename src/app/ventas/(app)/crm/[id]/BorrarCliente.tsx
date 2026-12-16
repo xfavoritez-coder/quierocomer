@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { marcarCambioCrm } from "../RefrescoCrm";
 
 // «Borrar cliente», al final de la ficha (dueño, dic 2026). No se borra de la base de datos: queda con estado
 // «eliminado», fuera del CRM y del inicio de ventas, guardado aparte en «Borrados» (solo lo ven los administradores).
@@ -24,7 +25,7 @@ export default function BorrarCliente({ id, nombre }: { id: string; nombre: stri
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error || "No se pudo borrar");
       router.push("/ventas/crm");
-      router.refresh();
+      marcarCambioCrm(); router.refresh();
     } catch (e) {
       setError((e as Error).message);
       setAbierto(false);
@@ -72,7 +73,7 @@ export function RestaurarCliente({ id, cuando }: { id: string; cuando: string })
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error || "No se pudo restaurar");
       router.replace(`/ventas/crm/${id}`);
-      router.refresh();
+      marcarCambioCrm(); router.refresh();
     } catch (e) {
       setError((e as Error).message);
       setBusy(false);

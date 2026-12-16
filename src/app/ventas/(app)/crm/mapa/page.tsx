@@ -7,6 +7,9 @@ import { CRM_CON_CONTACTO } from "@/lib/ventas/crm-clientes";
 import { ubicacionLead } from "@/lib/ventas/crm-ubicacion";
 import { aplicarDireccionesPendientes } from "@/lib/ventas/direcciones-pendientes";
 import FiltrosAuto from "../FiltrosAuto";
+import RefrescoCrm from "../RefrescoCrm";
+
+const msAhora = () => Date.now();
 import MapaTodos from "./MapaTodos";
 import UbicarGoogle from "./UbicarGoogle";
 import type { PinCrm } from "./MapaTodosLeaflet";
@@ -61,6 +64,7 @@ export default async function CrmMapaPage({ searchParams }: { searchParams: Prom
 
   return (
     <div className="vx">
+      <RefrescoCrm t={msAhora()} />
       <div className="crm-hd">
         <div>
           <h1>Mapa del CRM</h1>
