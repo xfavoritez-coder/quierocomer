@@ -2394,6 +2394,9 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
   const [delifastAuthError, setDelifastAuthError] = useState(false)
   const [authAlertDismissed, setAuthAlertDismissed] = useState(false)
   const [delifastPaused, setDelifastPaused] = useState(false)
+  // «Todas las sucursales»: sucursales con Delifast activo (y no pausado). Solo se usa para
+  // mostrar la pastilla «llega en…» en la tarjeta de cada pedido según SU sucursal.
+  const [delifastBranchIds, setDelifastBranchIds] = useState<Set<string>>(() => new Set())
   const [uberEnabled, setUberEnabled] = useState(false)
   const [pedidosyaEnabled, setPedidosyaEnabled] = useState(false)
   // Vista del tablero (config del local): 'list' = pedidos corridos; 'grouped' =
@@ -2662,11 +2665,16 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
           allBranches!.map(b =>
             fetchCompartido(`/api/panel/ecommerce/pos-orders?restaurantId=${b.id}&scope=activos`)
               .then(r => r.ok ? r.json() : null)
-              .then(d => Array.isArray(d?.orders) ? (d.orders as PosOrderLite[]).map(o => ({ ...o, _branchId: b.id })) : [])
-              .catch(() => [])
+              .then(d => ({
+                orders: Array.isArray(d?.orders) ? (d.orders as PosOrderLite[]).map(o => ({ ...o, _branchId: b.id })) : [],
+                delifast: !!d?.delifastEnabled && !d?.delifastTrackingPaused,
+              }))
+              .catch(() => ({ orders: [] as PosOrderLite[], delifast: false }))
           )
         )
-        const merged = results.flat()
+        const merged = results.flatMap(x => x.orders)
+        const conDelifast = allBranches!.filter((_, i) => results[i].delifast).map(b => b.id)
+        setDelifastBranchIds(prev => (prev.size === conDelifast.length && conDelifast.every(id => prev.has(id))) ? prev : new Set(conDelifast))
         setOrders(merged)
         onOrdersUpdate?.(merged)
         setDelifastEnabled(false)
@@ -2681,6 +2689,7 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
           setOrders(d.orders)
           onOrdersUpdate?.(d.orders)
           setDelifastEnabled(!!d.delifastEnabled)
+          setDelifastBranchIds(prev => prev.size ? new Set() : prev)
           setDelifastAuthError(!!d.delifastAuthError)
           setDelifastPaused(!!d.delifastTrackingPaused)
           setUberEnabled(!!d.uberEnabled); setPedidosyaEnabled(!!d.pedidosyaEnabled)
@@ -2916,7 +2925,7 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
       pedidosyaEnabled={pedidosyaEnabled}
       onCourierChanged={fetchOrders}
       delifastPaused={delifastPaused}
-      delifastEnabled={delifastEnabled}
+      delifastEnabled={delifastEnabled || (!!o._branchId && delifastBranchIds.has(o._branchId))}
       mesaReadyButton={mesaReadyButton}
       grouped={boardView === 'grouped'}
       delifastStuck={delifastAlertVisible && (stuckOrderIds.has(o.id) || noTrackingOrderIds.has(o.id))}
