@@ -6,7 +6,7 @@
 // El descuento automático por venta todavía no está conectado: la franja lo dice («apagado»).
 // Dirección: ?pestana=preparaciones|por-revisar &plato=<id> &preparacion=<id>|nueva &producir=<id>
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronRight, Minus, Plus, Search, X } from "lucide-react";
+import { ChevronRight, ImagePlus, Loader2, Minus, Plus, Search, X } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Box, Btn, Empty, PageHead, Panel, Toast, V2Styles, fmt, qty } from "@/components/v2/ui";
 import { UNIDAD_LABEL } from "@/lib/bodega/labels";
@@ -271,7 +271,7 @@ export default function RecetasV2() {
                   return (
                     <div key={p.id} className="rc2-row rc2-prow" role="button" tabIndex={0} onClick={() => go({ preparacion: p.id, plato: null, producir: null })}
                       onKeyDown={(e) => { if (e.key === "Enter") go({ preparacion: p.id }); }}>
-                      <Thumb name={i.nombre} prep />
+                      <Thumb name={i.nombre} foto={i.fotoUrl} prep />
                       <span className="rc2-nm"><b>{i.nombre}</b><small>Rinde {fq(p.rinde, i.unidadBase)} por lote · {plural(p.lineas.length, "ingrediente")}{anid && <> · <em className="rc2-iv">usa otra preparación</em></>}</small></span>
                       <span className="rc2-cst is-hay"><small>Hay</small><b className={i.stockActual < 0 ? "rc2-dn" : ""}>{fq(i.stockActual, i.unidadBase)}</b></span>
                       <span className="rc2-cst rc2-d"><small>Costo</small><b>{c.sinPrecio ? "—" : `${fmt(c.valor)}/${u(i.unidadBase)}`}</b></span>
@@ -602,7 +602,21 @@ function PanelPrep({ restaurantId, prep, preps, insumos, platos, recetas, prepBy
   const [ls, setLs] = useState<Borrador[]>(aBorr(prep?.lineas || [], "ingrediente"));
   const [err, setErr] = useState("");
   const [saving, setSaving] = useState(false);
+  const [fotoUrl, setFotoUrl] = useState<string | null>(yo?.fotoUrl ?? null);
+  const [uploading, setUploading] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
   const yoId = prep?.insumoId || "__nueva";
+
+  async function subirFoto(file: File) {
+    setUploading(true); setErr("");
+    try {
+      const fd = new FormData(); fd.append("file", file); fd.append("folder", "preparaciones");
+      const r = await fetch("/api/upload", { method: "POST", body: fd });
+      const x = await r.json().catch(() => ({}));
+      if (!r.ok || !x.url) setErr(x.error || "No se pudo subir la foto"); else setFotoUrl(x.url);
+    } catch { setErr("Error de conexión"); }
+    setUploading(false);
+  }
 
   // Calculadora con el borrador en lugar de la preparación guardada (costo en cadena en vivo).
   const calc = useMemo(() => {
@@ -642,7 +656,7 @@ function PanelPrep({ restaurantId, prep, preps, insumos, platos, recetas, prepBy
 
   const guardar = async () => {
     setSaving(true); setErr("");
-    const body = JSON.stringify({ restaurantId, nombre: nombre.trim(), rinde: num(rinde), unidad, lineas: deBorr(ls, "ingrediente") });
+    const body = JSON.stringify({ restaurantId, nombre: nombre.trim(), rinde: num(rinde), unidad, lineas: deBorr(ls, "ingrediente"), fotoUrl });
     const r = await fetch(nueva ? "/api/panel/bodega/preparaciones" : `/api/panel/bodega/preparaciones/${prep!.id}`, { method: nueva ? "POST" : "PUT", headers: { "Content-Type": "application/json" }, body }).catch(() => null);
     const d = r ? await r.json().catch(() => ({})) : {};
     setSaving(false);
@@ -658,9 +672,16 @@ function PanelPrep({ restaurantId, prep, preps, insumos, platos, recetas, prepBy
   };
 
   return (
-    <Panel open onClose={onClose} title={nueva ? "Nueva preparación" : yo?.nombre || "Preparación"} lead={nueva ? undefined : <Thumb name={yo?.nombre || ""} prep size={36} />}
+    <Panel open onClose={onClose} title={nueva ? "Nueva preparación" : yo?.nombre || "Preparación"} lead={nueva ? undefined : <Thumb name={yo?.nombre || ""} foto={fotoUrl} prep size={36} />}
       footer={<><Btn onClick={onClose}>Cancelar</Btn><Btn kind="pri" disabled={saving || !nombre.trim() || !(num(rinde) > 0)} onClick={guardar}>{saving ? "Guardando…" : nueva ? "Crear preparación" : "Guardar"}</Btn></>}>
       {err && <div className="q-err" style={{ marginTop: 16 }}>{err}</div>}
+      <div className="rc2-fotor">
+        <button type="button" className="rc2-fotob" onClick={() => fileRef.current?.click()} aria-label="Subir foto">
+          {uploading ? <Loader2 className="rc2-spin" /> : fotoUrl ? <img src={fotoUrl} alt="" /> : <ImagePlus />}
+        </button>
+        <span className="rc2-fnote">Foto de la preparación, opcional.<br />{fotoUrl ? <button type="button" className="rc2-flink" onClick={() => setFotoUrl(null)}>Quitar foto</button> : "Tócala para subirla."}</span>
+        <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { const x = e.target.files?.[0]; if (x) subirFoto(x); e.target.value = ""; }} />
+      </div>
       <div className="rc2-sec">
         <label className="rc2-lbl rc2-lbl0">Nombre</label>
         <input className="rc2-in" value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Ej: Salsa tahini, Garbanzos cocidos" />
@@ -784,6 +805,12 @@ function RecetasStyles() {
 .rc2-row{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:12px 16px;border-top:1px solid #F3F1EC!important;background:#fff;cursor:pointer}
 .rc2-list>.rc2-row:first-child{border-top:0!important}
 .rc2-row:hover{background:#FCFBF9}
+.rc2-fotor{display:flex;align-items:center;gap:12px;margin:16px 0 6px}
+.rc2-fotob{width:64px;height:64px;border-radius:12px;border:1px dashed var(--pline);background:#FAF9F7;display:grid;place-items:center;overflow:hidden;flex:none;color:var(--mute);cursor:pointer}
+.rc2-fotob img{width:100%;height:100%;object-fit:cover}.rc2-fotob svg{width:22px;height:22px}
+.rc2-fnote{font-size:13px;color:var(--ink3);line-height:1.5}
+.rc2-flink{background:none;border:0;padding:0;color:var(--amber);font:inherit;font-weight:600;cursor:pointer}
+.rc2-spin{animation:rc2spin 1s linear infinite}@keyframes rc2spin{to{transform:rotate(360deg)}}
 .rc2-th{border-radius:10px;flex:none;position:relative;box-shadow:inset 0 0 0 1px rgba(41,37,36,.06);display:block}
 .rc2-th img{width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block}
 .rc2-th.is-sm{border-radius:7px}
