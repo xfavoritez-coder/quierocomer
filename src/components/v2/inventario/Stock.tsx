@@ -114,6 +114,7 @@ export default function StockV2() {
   const [sp, setSp] = useParams();
   const ver = (["bajo-el-minimo", "sin-familia", "inactivos"].includes(sp.get("ver") || "") ? sp.get("ver") : "todo") as Ver;
   const buscar = sp.get("buscar") || "";
+  const cat = sp.get("cat") || "";
   const sel = sp.get("insumo");
   const accion = (sp.get("accion") as Accion | null) || null;
 
@@ -162,14 +163,29 @@ export default function StockV2() {
   const nSinFam = activos.filter(sinFam).length;
   const valor = activos.reduce((s, it) => s + (it.valorStock || 0), 0);
 
-  const grupos = useMemo(() => {
+  // Items que pasan el filtro de vista + búsqueda (antes de filtrar por categoría).
+  const visBase = useMemo(() => {
     const q = buscar.trim().toLowerCase();
-    const vis = base.filter((it) => (ver !== "bajo-el-minimo" || isLow(it)) && (ver !== "sin-familia" || sinFam(it)) && (!q || it.nombre.toLowerCase().includes(q) || (it.familia || "").toLowerCase().includes(q)));
+    return base.filter((it) => (ver !== "bajo-el-minimo" || isLow(it)) && (ver !== "sin-familia" || sinFam(it)) && (!q || it.nombre.toLowerCase().includes(q) || (it.familia || "").toLowerCase().includes(q)));
+  }, [base, buscar, ver, famMap]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Chips de categoría: las categorías presentes en lo visible, en orden, con su conteo.
+  const catChips = useMemo(() => {
+    const cnt: Record<string, number> = {};
+    visBase.forEach((it) => { cnt[it.categoria] = (cnt[it.categoria] || 0) + 1; });
+    const cats = [...CATEGORIA_ORDER.filter((c) => cnt[c]), ...Object.keys(cnt).filter((c) => !CATEGORIA_ORDER.includes(c))];
+    return cats.map((c) => [c, `${CATEGORIA_LABEL[c] || c} · ${cnt[c]}`] as [string, string]);
+  }, [visBase]);
+
+  // Categoría elegida, válida solo si sigue existiendo entre lo visible; si no, "todas".
+  const catSel = cat && catChips.some(([c]) => c === cat) ? cat : "";
+
+  const grupos = useMemo(() => {
     const g: Record<string, Insumo[]> = {};
-    vis.forEach((it) => (g[it.categoria] ||= []).push(it));
+    visBase.forEach((it) => { if (!catSel || it.categoria === catSel) (g[it.categoria] ||= []).push(it); });
     const cats = [...CATEGORIA_ORDER.filter((c) => g[c]), ...Object.keys(g).filter((c) => !CATEGORIA_ORDER.includes(c))];
     return cats.map((c) => ({ c, items: g[c].sort((a, b) => Number(isLow(b)) - Number(isLow(a)) || a.nombre.localeCompare(b.nombre)), total: g[c].reduce((s, it) => s + (it.valorStock || 0), 0) }));
-  }, [base, buscar, ver, famMap]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [visBase, catSel]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const current = sel && sel !== "nuevo" ? [...activos, ...(inactivos || [])].find((x) => x.id === sel) || null : null;
   const open = sel === "nuevo" || !!current;
@@ -198,8 +214,16 @@ export default function StockV2() {
           <label className="q-srch"><Search /><input value={buscar} onChange={(e) => setSp({ buscar: e.target.value || null })} placeholder="Buscar insumo o familia…" aria-label="Buscar insumo" /></label>
           <Btn onClick={() => setSp({ insumo: "nuevo" })} aria-label="Nuevo insumo"><Plus /><span className="q-hide-m">Nuevo insumo</span></Btn>
         </div>
-        <div className="q-sfil"><Seg value={ver} onChange={(v) => setSp({ ver: v === "todo" ? null : v })}
+        <div className="q-sfil"><Seg value={ver} onChange={(v) => setSp({ ver: v === "todo" ? null : v, cat: null })}
           options={[["todo", `Todo · ${activos.length}`], ["bajo-el-minimo", `Bajo el mínimo · ${nBajo}`], ["sin-familia", `Sin familia · ${nSinFam}`], ["inactivos", "Inactivos"]]} /></div>
+        {catChips.length > 1 && (
+          <div className="q-catrow"><label className="q-catsel">
+            <select value={catSel} onChange={(e) => setSp({ cat: e.target.value || null })} aria-label="Filtrar por categoría">
+              <option value="">Todas las categorías · {visBase.length}</option>
+              {catChips.map(([c, l]) => <option key={c} value={c}>{l}</option>)}
+            </select>
+          </label></div>
+        )}
 
         {ver === "inactivos" && inactivos === null ? <Girando chico /> : !grupos.length ? (
           <Box><Empty title={buscar ? `Sin resultados para «${buscar}»` : ver === "inactivos" ? "No hay insumos inactivos" : ver === "sin-familia" ? "Todos tienen familia" : "Nada bajo el mínimo"}
@@ -597,6 +621,10 @@ function StockStyles() {
     .q-srch svg{width:16px;height:16px;color:var(--mute);flex:none}.q-srch input{flex:1;min-width:0;border:0;outline:0;font:inherit;font-size:14.5px;padding:10px 0;background:none;color:var(--ink)}
     .q-srch:focus-within{border-color:var(--amber);box-shadow:0 0 0 4px var(--amber-tint2)}
     .q-sfil{margin-bottom:4px;overflow-x:auto;scrollbar-width:none}
+    .q-catrow{margin:8px 0 2px}
+    .q-catsel{display:inline-flex;max-width:100%}
+    .q-catsel select{font:inherit;font-size:14px;font-weight:600;color:var(--ink);max-width:100%;padding:9px 34px 9px 13px;border:1px solid var(--pline);border-radius:10px;background:#fff url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2378716C' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>") no-repeat right 12px center;-webkit-appearance:none;appearance:none;cursor:pointer;outline:none}
+    .q-catsel select:focus{border-color:var(--amber);box-shadow:0 0 0 4px var(--amber-tint2)}
     .q-ith{border-radius:10px;flex:none;display:grid;place-items:center;font-weight:800;font-size:12px;color:#57534E;object-fit:cover;box-shadow:inset 0 0 0 1px rgba(41,37,36,.06)}
     .q-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(212px,1fr));gap:14px}
     .q-grid .q-card{display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:100%;text-align:left;background:#fff;border:1px solid #E7E2D8;border-radius:14px;padding:14px 14px 13px;box-shadow:0 1px 2px rgba(41,37,36,.05),0 2px 6px rgba(41,37,36,.04);transition:box-shadow .15s,transform .15s,border-color .15s}

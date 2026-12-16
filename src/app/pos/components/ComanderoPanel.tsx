@@ -146,6 +146,8 @@ export default function ComanderoPanel({
           await printComanda({
             jobId: roundId,
             type: 'mostrador',
+            customerName: account?.customer_name,
+            customerPhone: account?.customer_phone,
             accountId: targetAccountId,
             roundNumber: 1,
             sentBy: TEST_USER_ID,

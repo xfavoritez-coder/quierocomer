@@ -223,7 +223,7 @@ export async function iminPrintKitchenComanda(c: KitchenComandaPayload, opts?: {
 
     if (c.customerName) { d.blank(); d.big(c.customerName.toUpperCase()); }
     if (c.type === "delivery" && c.customerAddress) d.wrap(c.customerAddress, true);
-    if (c.customerPhone) d.line("Tel: " + c.customerPhone);
+    // El teléfono del cliente NO va en la comanda de cocina: es dato de caja.
     if (c.type === "retiro" && c.pickupTime) d.bold("Retiro: " + c.pickupTime);
 
     d.left().div("=");
@@ -265,6 +265,7 @@ export async function iminPrintComanda(c: ComandaPayload, opts?: { paperWidth?: 
 
     d.center().big(titulo);
     if (c.customerName) d.bold(c.customerName);
+    if (c.customerPhone) d.line("Tel: " + c.customerPhone);
     if (c.type === "retiro" && c.pickupTime) d.bold("Retiro: " + c.pickupTime);
     d.line("Ronda " + c.roundNumber + "  ·  " + hora);
     if (c.sentBy) d.line("Por: " + c.sentBy);

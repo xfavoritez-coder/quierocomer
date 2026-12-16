@@ -230,6 +230,7 @@ export function encodeComanda(c: ComandaPayload): Uint8Array {
   e.boldOff().line(subline);
 
   e.alignLeft().line(lineColumns("Garzon: " + (c.sentBy || "sistema"), "Ronda " + (c.roundNumber || 1)));
+  if (c.customerPhone) e.line("Tel: " + c.customerPhone);
   e.line("=".repeat(WIDTH));
 
   // Ítems
@@ -355,7 +356,7 @@ export function encodeKitchenComanda(c: KitchenComandaPayload): Uint8Array {
   if (c.type === "delivery" && c.customerAddress) {
     e.boldOn().line(wrapText(c.customerAddress, WIDTH, 0)).boldOff();
   }
-  if (c.customerPhone) e.line("Tel: " + c.customerPhone);
+  // El teléfono del cliente NO va en la comanda de cocina: es dato de caja.
   if (c.type === "retiro" && c.pickupTime) e.boldOn().line("Retiro: " + c.pickupTime).boldOff();
 
   e.alignLeft().line("=".repeat(WIDTH));
