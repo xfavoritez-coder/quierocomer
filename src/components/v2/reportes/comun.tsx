@@ -21,7 +21,7 @@ export type Agg = {
 export type ClientesRep = {
   compradores: number; nuevos: number; vuelven: number; sinIdentificar: number;
   nuevosPorCanal: { key: Canal; label: string; n: number }[];
-  top: { nombre: string; pedidos: number; gastado: number; ultima: string; canal: string }[];
+  top: { id?: string; nombre: string; pedidos: number; gastado: number; ultima: string; canal: string }[];
 };
 export type Reporte = { desde: string; hasta: string; canalesConVenta: Canal[]; actual: Agg; comparar: Agg | null; clientes: ClientesRep | null;
   /** Período en curso: lo del período comparado hasta el mismo momento (corte = instante equivalente a «ahora»). */

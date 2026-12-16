@@ -2,6 +2,7 @@
 // Reportes v2: pestañas Resumen, Clientes, Delivery, Mesas, Menú digital, Tienda online, Loyalty, Finanzas y Sugerencias.
 // Regla del dueño: 3 o 4 números, un gráfico principal y como mucho una tabla o dos cuadros. Sin datos reales → estado vacío.
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -149,6 +150,7 @@ function VisitantesCarta({ c }: { c: Ctx }) {
 
 function ClientesVentas({ c }: { c: Ctx }) {
   const { data, error } = useReporte(c, true);
+  const router = useRouter();
   // Estado de cada cliente (activo, en riesgo…) y nuevos vs recurrentes: por sucursal; con varias no se muestran.
   const est = useJson<CliV2>(c.ids ? null : `/api/panel/clientes-v2?restaurantId=${c.rid}`);
   if (!data || !data.clientes) return <Cargando error={error} />;
@@ -181,7 +183,12 @@ function ClientesVentas({ c }: { c: Ctx }) {
       {!cl.top.length ? <SinDatos t="Sin compradores identificados" txt="Aparecen cuando el pedido tiene correo o teléfono." /> : (
         <div className="q-rp-sc"><table className="q-rp-t">
           <thead><tr>{o.th("cliente", "Cliente", "fx")}{o.th("pedidos", "Pedidos")}{o.th("gastado", "Gastado")}{o.th("ultima", "Última vez")}{o.th("canal", "Por dónde")}</tr></thead>
-          <tbody>{o.filas.map((x, i) => <tr key={i}><td className="fx"><b>{x.nombre}</b></td><td>{x.pedidos}</td><td>{fmt(x.gastado)}</td><td>{diaSem(x.ultima.slice(0, 10))}</td><td>{x.canal}</td></tr>)}</tbody>
+          <tbody>{o.filas.map((x, i) => {
+            const ficha = x.id ? () => router.push(`/panel/clientes?cliente=${encodeURIComponent(x.id!)}`) : undefined;
+            return <tr key={x.id || i} className={ficha ? "q-rp-clic" : undefined} tabIndex={ficha ? 0 : undefined} role={ficha ? "button" : undefined} aria-label={ficha ? `Ver la ficha de ${x.nombre}` : undefined}
+              onClick={ficha} onKeyDown={ficha ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); ficha(); } } : undefined}>
+              <td className="fx"><b>{x.nombre}</b></td><td>{x.pedidos}</td><td>{fmt(x.gastado)}</td><td>{diaSem(x.ultima.slice(0, 10))}</td><td>{x.canal}</td></tr>;
+          })}</tbody>
         </table></div>
       )}
     </Caja>

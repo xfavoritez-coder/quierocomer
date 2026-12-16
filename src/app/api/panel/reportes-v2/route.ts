@@ -159,10 +159,10 @@ function agregar(vs: Venta[], from: string, to: string, catalogoGrupos?: Map<str
 /** Clientes del período: quién compró, quién es nuevo (no tenía compras antes) y los que más compran. */
 async function clientes(ids: string[], vs: Venta[], from: string) {
   const restaurantId = ids.length === 1 ? ids[0] : { in: ids };
-  const por = new Map<string, { nombre: string; pedidos: number; gastado: number; ultima: number; canales: Map<string, number> }>();
+  const por = new Map<string, { k: string; nombre: string; pedidos: number; gastado: number; ultima: number; canales: Map<string, number> }>();
   for (const v of vs) {
     const k = clave(v); if (!k) continue;
-    const x = por.get(k) || { nombre: "", pedidos: 0, gastado: 0, ultima: 0, canales: new Map() };
+    const x = por.get(k) || { k, nombre: "", pedidos: 0, gastado: 0, ultima: 0, canales: new Map() };
     x.pedidos++; x.gastado += v.neto; if (v.t > x.ultima) { x.ultima = v.t; if (v.nombre) x.nombre = v.nombre; } else if (!x.nombre && v.nombre) x.nombre = v.nombre;
     x.canales.set(v.canal, (x.canales.get(v.canal) || 0) + 1); por.set(k, x);
   }
@@ -187,7 +187,8 @@ async function clientes(ids: string[], vs: Venta[], from: string) {
     compradores: por.size, nuevos, vuelven, sinIdentificar: vs.filter((v) => !clave(v)).length,
     nuevosPorCanal: CANALES.map(([k, l]) => ({ key: k, label: l, n: nuevosPorCanal.get(k) || 0 })).filter((x) => x.n > 0),
     top: [...por.values()].sort((a, b) => b.gastado - a.gastado).slice(0, 10).map((x) => ({
-      nombre: x.nombre || "Sin nombre", pedidos: x.pedidos, gastado: x.gastado, ultima: new Date(x.ultima).toISOString(),
+      // id de la ficha en Clientes: «e:correo» → «e_correo», «t:fono» → «t_fono».
+      id: x.k.replace(":", "_"), nombre: x.nombre || "Sin nombre", pedidos: x.pedidos, gastado: x.gastado, ultima: new Date(x.ultima).toISOString(),
       canal: CANALES.find((c) => c[0] === [...x.canales.entries()].sort((a, b) => b[1] - a[1])[0][0])![1],
     })),
   };
