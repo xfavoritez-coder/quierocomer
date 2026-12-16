@@ -1707,15 +1707,15 @@ export function OrderDetailPanel({
         />
 
         {/* Totals */}
-        <div style={{ borderTop: '1px dashed var(--line)', paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 6 }}>
+        <div style={{ borderTop: '1px dashed var(--line)', paddingTop: 14, display: 'flex', flexDirection: 'column', gap: 11 }}>
           {order.deliveryFee > 0 && (
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, color: 'var(--ink-2)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 15, color: 'var(--ink-2)' }}>
               <span>Despacho</span>
               <span style={{ fontFamily: 'var(--mono)' }}>{clp(order.deliveryFee)}</span>
             </div>
           )}
-          <CouponDiscountRow discountAmount={order.discountAmount} couponCode={order.couponCode} totalAmount={order.totalAmount} />
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: isDineIn ? 24 : 18, fontWeight: 800, color: 'var(--ink)', letterSpacing: isDineIn ? '-.02em' : undefined }}>
+          <CouponDiscountRow discountAmount={order.discountAmount} couponCode={order.couponCode} totalAmount={order.totalAmount} fontSize={15} />
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: isDineIn ? 24 : 20, fontWeight: 800, color: 'var(--ink)', letterSpacing: isDineIn ? '-.02em' : undefined }}>
             {isDineIn
               ? <span style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--ink-3)', letterSpacing: 0 }}>Total · {lines.reduce((n, l) => n + l.qty, 0)} {lines.reduce((n, l) => n + l.qty, 0) === 1 ? 'producto' : 'productos'}</span>
               : <span>Total</span>}
@@ -1741,7 +1741,7 @@ export function OrderDetailPanel({
           )}
           {/* Cobro hecho en caja: con qué se cobró y «Corregir cobro» (abre el cobro de nuevo). */}
           {pagoCaja && medioCobro && (
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, fontSize: 12.5, color: 'var(--ink-3)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, fontSize: 14, color: 'var(--ink-3)', marginTop: 2 }}>
               <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Cobrado con {medioCobro}</span>
               {puedeCorregir && (
                 <button
@@ -1750,8 +1750,8 @@ export function OrderDetailPanel({
                   style={{
                     flexShrink: 0, padding: 0, border: 'none', background: 'none', whiteSpace: 'nowrap',
                     color: '#A86E00', cursor: unpaying ? 'wait' : 'pointer', opacity: unpaying ? 0.6 : 1,
-                    fontFamily: 'var(--sans)', fontSize: 12.5, fontWeight: 700,
-                    textDecoration: 'underline', textUnderlineOffset: 2,
+                    fontFamily: 'var(--sans)', fontSize: 14, fontWeight: 700,
+                    textDecoration: 'underline', textUnderlineOffset: 3,
                   }}
                 >
                   {unpaying ? 'Deshaciendo…' : 'Corregir cobro'}
