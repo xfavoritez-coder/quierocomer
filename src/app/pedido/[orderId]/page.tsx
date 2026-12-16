@@ -9,6 +9,7 @@ import { DEFAULT_TRACKING_TEXTS, trackingStatusText, type TrackingTexts } from "
 import { useFavicon } from "@/lib/ecommerce/useFavicon";
 import { useCartStore } from "@/lib/ecommerce/cart-store";
 import { juntarOpciones } from "@/lib/modificadores/texto";
+import { fbAppLogPurchase } from "@/lib/ecommerce/fbAppEvents";
 
 const OrderTrackingMap = dynamic(() => import("@/components/ecommerce/OrderTrackingMap"), { ssr: false });
 
@@ -384,6 +385,22 @@ export default function PedidoPage({ params }: { params: Promise<{ orderId: stri
       value: o.total || 0, currency: "CLP", content_type: "product",
       content_ids: items.map((i) => i.dishName).filter(Boolean), num_items: items.reduce((n, i) => n + (i.quantity || 1), 0),
     }, { eventID: `order-${orderId}` });
+  }, [order, vieneDePago, orderId]);
+
+  // Evento de COMPRA de la APP de Facebook (fb_mobile_purchase). Igual que el Purchase
+  // web de arriba, el retorno de Webpay ya no pasa por /checkout (donde se disparaba
+  // fbAppLogPurchase), así que se dispara aquí una sola vez por pedido PAGADO al volver
+  // del pago. No-op fuera de la app (isInApp). Independiente de metaPixelId: es evento
+  // de app, no del Pixel web. El pago offline ya lo dispara en CheckoutForm (sin
+  // ?pagado=1), así que aquí no se duplica.
+  const appCompraEnviada = useRef(false);
+  useEffect(() => {
+    if (!vieneDePago || !order || appCompraEnviada.current) return;
+    if (order.paymentStatus && order.paymentStatus !== "paid") return;
+    appCompraEnviada.current = true;
+    const clave = `qc-fbapp-purchase:${orderId}`;
+    try { if (localStorage.getItem(clave)) return; localStorage.setItem(clave, "1"); } catch { /* sin almacenamiento */ }
+    fbAppLogPurchase(order.total || 0, orderId);
   }, [order, vieneDePago, orderId]);
 
   // Polling fallback cada 12 segundos
