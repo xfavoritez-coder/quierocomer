@@ -394,6 +394,47 @@ function Buscador({ placeholder, opciones, insById, prepByIns, calc, onPick }: {
   );
 }
 
+// Buscador de platos para armar un combo (en vez de una lista desplegable larga).
+// Busca sin tildes por nombre o categoría; Enter agrega el primero y el foco queda para buscar el siguiente.
+function BuscaPlato({ opciones, recByDish, onPick }: { opciones: Plato[]; recByDish: Map<string, Receta>; onPick: (p: Plato) => void }) {
+  const [q, setQ] = useState("");
+  const ref = useRef<HTMLDivElement>(null);
+  const inp = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setQ(""); };
+    document.addEventListener("mousedown", h); return () => document.removeEventListener("mousedown", h);
+  }, []);
+  const subir = () => {
+    if (!window.matchMedia("(pointer: coarse)").matches) return;
+    setTimeout(() => ref.current?.scrollIntoView({ block: "start", behavior: "smooth" }), 280);
+  };
+  const t = sinTildes(q.trim());
+  const res = t
+    ? opciones.filter((x) => sinTildes(x.nombre).includes(t) || sinTildes(x.categoria || "").includes(t))
+        .sort((a, b) => Number(!sinTildes(a.nombre).startsWith(t)) - Number(!sinTildes(b.nombre).startsWith(t))).slice(0, 8)
+    : [];
+  const elegir = (x: Plato) => { onPick(x); setQ(""); inp.current?.focus(); };
+  return (
+    <div className="rc2-pkr" ref={ref}>
+      <label className="rc2-srch"><Search /><input ref={inp} value={q} placeholder="Buscar plato para agregar…" autoComplete="off" aria-label="Buscar plato para agregar al combo"
+        onChange={(e) => { if (!q && e.target.value) subir(); setQ(e.target.value); }} onFocus={subir}
+        onKeyDown={(e) => { if (e.key === "Enter" && res[0]) { e.preventDefault(); elegir(res[0]); } else if (e.key === "Escape") setQ(""); }} /></label>
+      {t && (
+        <div className="rc2-pl">
+          {res.length ? res.map((x) => (
+            <button type="button" key={x.id} className="rc2-po" onClick={() => elegir(x)}>
+              <Thumb name={x.nombre} foto={x.foto} size={24} />
+              <b>{x.nombre}</b>
+              {!recByDish.get(x.id) && <span className="rc2-tag">Sin receta</span>}
+              <small>{fmt(x.precio)}</small>
+            </button>
+          )) : <small className="rc2-none">No hay platos con «{q.trim()}» en tu carta.</small>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 const aBorr = (ls: Linea[], tipo: Tipo): Borrador[] => ls.filter((l) => (l.tipo || "ingrediente") === tipo).map((l) => ({ insumoId: l.insumoId, cant: qty(l.cantidad), unidad: l.unidad }));
 const deBorr = (ls: Borrador[], tipo: Tipo): Linea[] => ls.map((l) => ({ insumoId: l.insumoId, cantidad: num(l.cant), unidad: l.unidad, tipo })).filter((l) => l.cantidad > 0);
 const nuevaLinea = (i: Ins): Borrador => { const d = lineaPorDefectoInsumo(i); return { insumoId: i.id, cant: qty(d.cantidad), unidad: d.unidad }; };
@@ -560,9 +601,7 @@ function PanelPlato({ restaurantId, plato, receta, insumos, prepByIns, calc, onC
               </div>
             );
           })}
-          <select className="rc2-sel" value="" onChange={(e) => { if (e.target.value) setPartes([...partes, { dishId: e.target.value, cant: "1" }]); }} aria-label="Agregar plato al combo" style={{ marginTop: 8 }}>
-            <option value="">Agregar plato…</option>{elegibles.map((x) => <option key={x.id} value={x.id}>{x.nombre}{recByDish.get(x.id) ? "" : " (sin receta)"}</option>)}
-          </select>
+          <BuscaPlato opciones={elegibles} recByDish={recByDish} onPick={(x) => setPartes([...partes, { dishId: x.id, cant: "1" }])} />
           <small className="rc2-ph">Los envases se descuentan con la receta de cada plato (solo para llevar). Si el combo trae algo a elección (la bebida), agrégalo abajo como opción.</small>
         </div>
         {modsSec}
