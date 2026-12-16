@@ -636,7 +636,6 @@
 .mk .wm-i{width:44px;height:44px;border-radius:50%;background:var(--b2);display:flex;align-items:center;justify-content:center}
 .mk .wm-m.on{border-color:var(--a);background:#FFFCF3}
 .mk .wm-m.on .wm-i{background:#fff;box-shadow:0 2px 8px rgba(254,172,1,.25)}
-.mk .wm-sub{font-size:12.5px;color:var(--t2);text-align:center;margin-top:8px;min-height:18px}
 .mk .wm-t{font-weight:800;margin-top:18px}
 .mk .wm-t2{font-size:12.5px;font-weight:700;color:var(--t2);margin-top:14px}
 .mk .wm-dir{display:flex;gap:8px;align-items:stretch;margin-top:8px}
@@ -969,3 +968,6 @@
   .mk .mur .qf i:last-child{width:32px;height:32px}
   .mk .mur .qf b{min-width:18px;font-size:14.5px}
 }
+
+/* Separador antes de «Contacto», al final del menú (dic 2026). */
+.mk .dpn .dsep{height:1px;background:#F1EFEE;margin:12px 4px 8px}

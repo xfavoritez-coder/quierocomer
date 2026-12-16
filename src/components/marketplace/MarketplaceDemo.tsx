@@ -1412,7 +1412,6 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   // «¿Cómo quieres tu comida?» (dic 2026, más compacto): 3 modos lado a lado con su ícono relleno, dirección con
   // botón de ubicación dentro, comunas en una fila deslizable y el botón «Listo» siempre visible abajo.
   const whereModal = () => {
-    const sub = MODES.find((m) => m[0] === tmpMode)?.[3] || "";
     const usarUbic = () => {
       setGeoErr(null);
       if (!navigator.geolocation) { setGeoErr("Tu navegador no comparte ubicación."); return; }
@@ -1446,7 +1445,6 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
             </button>
           ))}
         </div>
-        <div className="wm-sub">{sub}</div>
 
         <div className="wm-t">{tmpMode === "despacho" ? "¿Dónde estás?" : "¿Desde dónde buscas?"}</div>
         <div className="wm-dir">
@@ -1658,12 +1656,13 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
           {ofertas.length >= 2 ? <button onClick={() => irA("mk-ofertas")}><Ic n="tag" />Ofertas hoy</button> : null}
           {mode !== "local" ? <button onClick={() => { setMenu(false); setF((x) => ({ ...x, onl: true })); go(""); }}><Ic n="bag" />Pide online</button> : null}
           {conCarrito ? <button onClick={() => { setMenu(false); setModal({ k: "cart" }); }}><Ic n="bag" />Mis pedidos <span className="dn">{cartIds.length}</span></button> : null}
-          <h6>Ayuda</h6>
-          <a href="/contacto"><Ic n="help" />Ayuda y contacto</a>
           {/* Para restaurantes: solo entrar al panel y ver de qué se trata (dueño, dic 2026). */}
           <h6>Para restaurantes</h6>
           <a href="/entrar"><Ic n="user" />Ingresar a mi panel</a>
           <a href="/"><Ic n="store" />Cómo funciona QuieroComer</a>
+          {/* Contacto al final (dueño, dic 2026): página propia del marketplace con formulario. */}
+          <div className="dsep" />
+          <a href="/demo/contacto"><Ic n="help" />Contacto</a>
         </div>
       </nav>
     </div>
@@ -1734,8 +1733,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
             <a href="/">Cómo funciona</a>
           </div>
           <div className="fc"><h6>QuieroComer</h6>
-            <a href="/contacto">Contacto</a>
-            <a href="/soporte">Ayuda</a>
+            <a href="/demo/contacto">Contacto</a>
           </div>
         </div>
         <div className="fl"><span>© {data.generado.slice(0, 4)} QuieroComer · Hecho en Chile</span></div>
