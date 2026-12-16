@@ -1,16 +1,16 @@
 "use client";
-// Portada: el panel real pasando en un notebook, con avisos que van llegando y la carta en un teléfono encima.
+// Portada: el panel real pasando en un notebook y la carta en un teléfono encima (sin avisos flotantes: tapaban el panel).
 /* eslint-disable @next/next/no-img-element */
 import { useEffect, useRef, useState } from "react";
 import { TelReal } from "./Telefono";
 
-const LIVE: [img: string, nombre: string, aviso: [ic: string, fondo: string, t: string, s: string]][] = [
-  ["s-inicio", "Inicio", ["📈", "#E7F6EC", "Ventas de hoy: $1.284.000", "12% más que el sábado pasado"]],
-  ["s-pedidos", "Pedidos", ["🛵", "#FFF3DA", "Nuevo pedido · Tienda online", "Delivery · 2 productos · $18.900"]],
-  ["s-mesas", "Mesas", ["🔔", "#FDECEC", "Mesa 7 llamó al garzón", "Desde la carta digital"]],
-  ["s-cocina", "Cocina", ["🍳", "#EAF1FD", "Pedido #1042 listo", "Avisamos al garzón"]],
-  ["s-reportes", "Reportes", ["💡", "#F1ECFB", "Jueves fue tu mejor día", "Diavola: el plato más pedido"]],
-  ["s-pos", "Todo junto", ["✅", "#E7F6EC", "Caja cuadrada", "Efectivo y tarjeta al día"]],
+const LIVE: [img: string, nombre: string][] = [
+  ["s-inicio", "Inicio"],
+  ["s-pedidos", "Pedidos"],
+  ["s-mesas", "Mesas"],
+  ["s-cocina", "Cocina"],
+  ["s-reportes", "Reportes"],
+  ["s-pos", "Todo junto"],
 ];
 const RD = 2600;
 const TEL = ["c-base", "c-en", "c-garzon"];
@@ -18,16 +18,12 @@ const TEL = ["c-base", "c-en", "c-garzon"];
 export default function PortadaEnVivo() {
   const [cur, setCur] = useState(0);
   const [vuelta, setVuelta] = useState(0); // reinicia la barrita del botón activo
-  const [avisos, setAvisos] = useState<{ k: number; i: number; out?: boolean }[]>([]);
   const [tel, setTel] = useState(0);
   const t = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const k = useRef(0);
   const quieto = useRef(false);
 
   function ir(i: number, usuario = false) {
     setCur(i); setVuelta((v) => v + 1);
-    const key = ++k.current;
-    setAvisos((a) => [{ k: key, i }, ...a.map((x, j) => (j >= 1 ? { ...x, out: true } : x))].slice(0, 3));
     if (i % 2 === 0) setTel((p) => (p + 1) % TEL.length);
     if (t.current) clearTimeout(t.current);
     if (!quieto.current) t.current = setTimeout(() => ir((i + 1) % LIVE.length), usuario ? RD * 2 : RD);
@@ -52,18 +48,6 @@ export default function PortadaEnVivo() {
             </div>
           </div>
           <div className="base" />
-        </div>
-        <div className="toasts" aria-hidden="true">
-          {avisos.map(({ k: key, i, out }) => {
-            const [ic, bg, tt, s] = LIVE[i][2];
-            return (
-              <div key={key} className={`toast${out ? " out" : ""}`}>
-                <span className="ic" style={{ background: bg }}>{ic}</span>
-                <span><b>{tt}</b><small>{s}</small></span>
-                <em>ahora</em>
-              </div>
-            );
-          })}
         </div>
         <TelReal vistas={TEL} activa={tel} />
       </div>
