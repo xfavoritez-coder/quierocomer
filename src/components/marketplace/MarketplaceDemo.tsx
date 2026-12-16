@@ -142,13 +142,13 @@ const momentoDe = (iso: string): Momento => {
 };
 // si: antojos que calzan con el momento; no: los que no se proponen a esa hora; re: palabras que calzan aunque no sean antojo.
 // estricto: a esa hora solo se proponen platos que calzan (si hay pocos, el título pasa a «Ideas para hoy»).
-// lug: título de la fila de lugares para ir a comer.
-const MOMENTO: Record<Momento, { t: string; lug: string; si: string[]; no: string[]; re?: RegExp; sec: string[]; estricto?: boolean }> = {
-  desayuno: { t: "Ideas para desayunar", lug: "Dónde tomar desayuno", si: ["cafe", "sandwich", "postre"], no: ["sushi", "pizza", "hamburguesa", "pasta", "taco", "completo", "pollo"], re: /desayuno|huevo|tostada|croissant|medialuna|avena|yogur|granola|panqueque|waffle|bagel|queque|scon/, sec: ["dulce", "mas", "ofertas"], estricto: true },
-  almuerzo: { t: "Ideas para almorzar", lug: "Dónde almorzar hoy", si: ["ensalada", "pasta", "pollo", "sandwich", "empanada", "completo", "hamburguesa", "sushi", "pizza", "taco"], no: ["postre", "cafe"], re: /almuerzo|menu del dia|plato del dia|colacion|ejecutivo/, sec: ["mas", "ofertas", "dulce"] },
-  once: { t: "Ideas para la once", lug: "Dónde tomar once", si: ["cafe", "postre", "sandwich", "empanada", "completo"], no: [], re: /tostada|queque|kuchen|\bpie\b|croissant|marraqueta|hallulla/, sec: ["dulce", "mas", "ofertas"], estricto: true },
-  cena: { t: "Ideas para cenar", lug: "Dónde cenar hoy", si: ["sushi", "pizza", "hamburguesa", "pasta", "taco", "pollo"], no: ["cafe", "postre"], sec: ["mas", "compartir", "ofertas", "gusto", "dulce"] },
-  noche: { t: "Antojos de noche", lug: "Dónde comer esta noche", si: ["hamburguesa", "pizza", "completo", "sushi", "taco", "postre", "pollo"], no: ["cafe", "ensalada"], sec: ["mas", "dulce", "compartir", "ofertas"] },
+// lug: título de la fila de lugares para ir a comer. sal: saludo grande del encabezado.
+const MOMENTO: Record<Momento, { t: string; lug: string; sal: string; si: string[]; no: string[]; re?: RegExp; sec: string[]; estricto?: boolean }> = {
+  desayuno: { t: "Ideas para desayunar", lug: "Dónde tomar desayuno", sal: "¿Qué desayunamos hoy?", si: ["cafe", "sandwich", "postre"], no: ["sushi", "pizza", "hamburguesa", "pasta", "taco", "completo", "pollo"], re: /desayuno|huevo|tostada|croissant|medialuna|avena|yogur|granola|panqueque|waffle|bagel|queque|scon/, sec: ["dulce", "mas", "ofertas"], estricto: true },
+  almuerzo: { t: "Ideas para almorzar", lug: "Dónde almorzar hoy", sal: "¿Qué almorzamos hoy?", si: ["ensalada", "pasta", "pollo", "sandwich", "empanada", "completo", "hamburguesa", "sushi", "pizza", "taco"], no: ["postre", "cafe"], re: /almuerzo|menu del dia|plato del dia|colacion|ejecutivo/, sec: ["mas", "ofertas", "dulce"] },
+  once: { t: "Ideas para la once", lug: "Dónde tomar once", sal: "¿Qué tomamos de once?", si: ["cafe", "postre", "sandwich", "empanada", "completo"], no: [], re: /tostada|queque|kuchen|\bpie\b|croissant|marraqueta|hallulla/, sec: ["dulce", "mas", "ofertas"], estricto: true },
+  cena: { t: "Ideas para cenar", lug: "Dónde cenar hoy", sal: "¿Qué cenamos hoy?", si: ["sushi", "pizza", "hamburguesa", "pasta", "taco", "pollo"], no: ["cafe", "postre"], sec: ["mas", "compartir", "ofertas", "gusto", "dulce"] },
+  noche: { t: "Antojos de noche", lug: "Dónde comer esta noche", sal: "¿Algo rico esta noche?", si: ["hamburguesa", "pizza", "completo", "sushi", "taco", "postre", "pollo"], no: ["cafe", "ensalada"], sec: ["mas", "dulce", "compartir", "ofertas"] },
 };
 // Lo que no se propone como idea de comida (bebidas, salsas, agregados, acompañamientos sueltos).
 const NO_IDEA = /bebida|bebestible|jugo|agua|gaseosa|cerveza|vino|trago|coctel|salsa|agregado|adicional|extra|topping|aderezo|acompanamiento|porcion|palitos|wasabi|jengibre|papas fritas|\bsoya\b|\b([6-9]|\d\d) ?personas\b/;
@@ -955,12 +955,14 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   const [subir, setSubir] = useState(false);
   const [mapaF, setMapaF] = useState(false); // botón flotante «Ver mapa» (después de las ideas)
   const [topSc, setTopSc] = useState(false); // la barra de arriba muestra su línea solo al bajar
+  const [topPg, setTopPg] = useState(false); // ya solo queda pegado el buscador (se fue el saludo)
   useEffect(() => {
-    if (view !== "inicio") { setSubir(false); setMapaF(false); setTopSc(false); return; }
+    if (view !== "inicio") { setSubir(false); setMapaF(false); setTopSc(false); setTopPg(false); return; }
     let raf = 0;
     const f = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => {
       const el = document.getElementById("mk-feed"); setSubir(!!el && el.getBoundingClientRect().top < -innerHeight * 0.6);
       const id = document.getElementById("mk-ideas"); setMapaF(!!id && id.getBoundingClientRect().bottom < 80); setTopSc(scrollY > 8);
+      const th = document.querySelector(".top.hi"); setTopPg(!!th && th.getBoundingClientRect().top < -60);
     }); };
     addEventListener("scroll", f, { passive: true }); f();
     return () => { removeEventListener("scroll", f); cancelAnimationFrame(raf); };
@@ -2201,22 +2203,25 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
           </div>
         </header>
       ) : (
-        <header className={`top hi${topSc ? " sc" : ""}`}>
+        <header className={`top hi${topSc ? " sc" : ""}${topPg ? " pg" : ""}`}>
           <div className="w">
             <div className="hl1">
               <button className="hb" onClick={() => setMenu(true)} aria-label="Abrir menú"><span className="mn2" aria-hidden="true" /></button>
               <a className="qc" href="/demo" onClick={(e) => { e.preventDefault(); home(); }} aria-label="QuieroComer, inicio"><img src="/logo.png" alt="" /><span>Quiero<b>Comer</b></span></a>
             </div>
             {locBtn("hl")}
+            <h1 className="sal">{MOMENTO[momento].sal}</h1>
             <div className="hsr">
+              <a className="qc qcp" href="/demo" onClick={(e) => { e.preventDefault(); scrollTo({ top: 0, behavior: "smooth" }); }} aria-label="QuieroComer, volver arriba" tabIndex={topPg ? 0 : -1}><img src="/logo.png" alt="" /></a>
               <form className="sbox" onSubmit={(e) => { e.preventDefault(); go(qIn); }}>
                 <Ic n="search" s={18} c="#A8A29E" />
-                <input value={qIn} onChange={(e) => setQIn(e.target.value)} enterKeyHint="search" placeholder={narrow ? "Buscar platos" : "Buscar platos o restaurantes"} aria-label="Buscar platos o restaurantes" />
+                <input value={qIn} onChange={(e) => setQIn(e.target.value)} enterKeyHint="search" placeholder={narrow ? "Buscar platos" : "Busca sushi, ramen, una hamburguesa…"} aria-label="Buscar platos o restaurantes" />
                 {/* Celular: la ubicación va dentro del buscador (opción D); en el computador sigue al lado del logo */}
                 <span className="sdv" aria-hidden="true" />
                 {locBtn("sloc")}
                 <button type="button" className="sfil" onClick={() => setModal({ k: "fil" })} aria-label={nFil ? `Filtros (${nFil})` : "Filtros"}><Ic n="fil" s={19} />{nFil ? <span>{nFil}</span> : null}</button>
               </form>
+              <div className="hrp">{cartIco}<a className="av" href="/entrar" aria-label="Entrar" tabIndex={topPg ? 0 : -1}><Ic n="user" s={18} c="#78716C" /></a></div>
             </div>
             <div className="hr1">
               {cartIco}
