@@ -30,7 +30,81 @@ type Modal =
   | { k: "opts"; plato: MkPlato; prod: StoreProduct }
   | { k: "cart" }
   | { k: "fil" }
+  | { k: "login"; d?: MkPlato }
+  | { k: "cuenta" }
   | null;
+// ── Cuenta del cliente (dic 2026) ─────────────────────────
+// Es la misma cuenta de las tiendas y la carta QR (QRUser): el cliente entra con su correo y un código de 6 números,
+// sin contraseña (/api/qr/user/send-otp y verify-otp, que dejan la cookie qr_user_id). Los favoritos quedan en su
+// cuenta (/api/qr/favorites), así lo siguen en cualquier local de QuieroComer.
+const Corazon = ({ s = 18, on = true }: { s?: number; on?: boolean }) => (
+  <svg viewBox="0 0 24 24" width={s} height={s} aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" fill={on ? "#FEAC01" : "none"} stroke={on ? "#FEAC01" : "#57534E"} strokeWidth="2" strokeLinejoin="round" /></svg>
+);
+type Cuenta = { name: string | null; email: string };
+function LoginCliente({ foto, onOk }: { foto?: string; onOk: (u: Cuenta) => void }) {
+  const [paso, setPaso] = useState<"mail" | "cod">("mail");
+  const [mail, setMail] = useState("");
+  const [cod, setCod] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const [nota, setNota] = useState("");
+  const [foco, setFoco] = useState(false);
+  const codRef = useRef<HTMLInputElement>(null);
+  const okMail = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail.trim());
+  const post = async (url: string, body: unknown) => {
+    const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+    const j = (r ? await r.json().catch(() => ({})) : {}) as { error?: string; user?: Cuenta };
+    return { ok: !!r && r.ok, j };
+  };
+  const enviar = async (otra = false) => {
+    if (!okMail || busy) return;
+    setBusy(true); setErr(""); setNota("");
+    const { ok, j } = await post("/api/qr/user/send-otp", { email: mail.trim() });
+    setBusy(false);
+    if (!ok) { setErr(j.error || "No pudimos enviar el código. Inténtalo de nuevo."); return; }
+    setCod(""); setPaso("cod");
+    if (otra) setNota("Te enviamos un código nuevo.");
+  };
+  const verificar = async (c: string) => {
+    if (c.length !== 6 || busy) return;
+    setBusy(true); setErr(""); setNota("");
+    const { ok, j } = await post("/api/qr/user/verify-otp", { email: mail.trim(), code: c });
+    if (!ok || !j.user) { setBusy(false); setCod(""); setErr(j.error || "Código incorrecto o vencido."); codRef.current?.focus(); return; }
+    onOk({ name: j.user.name ?? null, email: j.user.email });
+  };
+  if (paso === "cod") return (
+    <div className="lgn">
+      <h2>Revisa tu correo</h2>
+      <p>Escribe el código que enviamos a <b>{mail.trim()}</b></p>
+      <div className={`lg-cd${busy ? " bz" : ""}`} onClick={() => codRef.current?.focus()}>
+        {Array.from({ length: 6 }, (_, i) => <span key={i} className={foco && i === Math.min(cod.length, 5) ? "f" : ""}>{cod[i] || ""}</span>)}
+        <input ref={codRef} value={cod} autoFocus inputMode="numeric" autoComplete="one-time-code" maxLength={6} aria-label="Código de 6 números"
+          onFocus={() => setFoco(true)} onBlur={() => setFoco(false)}
+          onChange={(e) => { const v = e.target.value.replace(/\D/g, "").slice(0, 6); setCod(v); if (v.length === 6) verificar(v); }} />
+      </div>
+      {err ? <div className="lg-err" role="alert">{err}</div> : nota ? <div className="lg-ok">{nota}</div> : null}
+      <div className="lg-lk">
+        <button type="button" onClick={() => { setPaso("mail"); setErr(""); setNota(""); }}>Cambiar correo</button>
+        <i aria-hidden="true">·</i>
+        <button type="button" onClick={() => enviar(true)} disabled={busy}>Reenviar código</button>
+      </div>
+      <p className="lg-ft">{foto ? "Al entrar, el plato queda guardado en tus favoritos." : "Si no te llega, revisa la carpeta de spam."}</p>
+    </div>
+  );
+  return (
+    <div className="lgn">
+      <div className="lg-pic">{foto ? <img src={foto} alt="" /> : <img className="lg-lg" src="/logo.png" alt="" />}{foto ? <b><Corazon s={20} /></b> : null}</div>
+      <h2>{foto ? "Guarda tus favoritos" : "Entra a QuieroComer"}</h2>
+      <p>{foto ? "Entra con tu correo y tus platos guardados te esperan en cualquier local de QuieroComer." : "Guarda tus platos favoritos y encuéntralos en cualquier local de QuieroComer."}</p>
+      <form onSubmit={(e) => { e.preventDefault(); enviar(); }}>
+        <input className="lg-in" type="email" inputMode="email" autoComplete="email" autoFocus placeholder="tu@correo.cl" aria-label="Tu correo" value={mail} onChange={(e) => { setMail(e.target.value); setErr(""); }} />
+        {err ? <div className="lg-err" role="alert">{err}</div> : null}
+        <button type="submit" className="btn lg-bt" disabled={!okMail || busy}>{busy ? "Enviando…" : "Recibir código"}</button>
+      </form>
+      <p className="lg-ft">Te mandamos un código de 6 números. Sin contraseñas.</p>
+    </div>
+  );
+}
 // Fichas (dic 2026, tipo Pinterest): plato y local se abren como páginas encima y se apilan (plato → local → plato…).
 type Ficha = { k: "plato"; id: string; l: string } | { k: "local"; id: string };
 
@@ -142,13 +216,13 @@ const momentoDe = (iso: string): Momento => {
 };
 // si: antojos que calzan con el momento; no: los que no se proponen a esa hora; re: palabras que calzan aunque no sean antojo.
 // estricto: a esa hora solo se proponen platos que calzan (si hay pocos, el título pasa a «Ideas para hoy»).
-// lug: título de la fila de lugares para ir a comer. sal: saludo grande del encabezado.
-const MOMENTO: Record<Momento, { t: string; lug: string; sal: string; si: string[]; no: string[]; re?: RegExp; sec: string[]; estricto?: boolean }> = {
-  desayuno: { t: "Ideas para desayunar", lug: "Dónde tomar desayuno", sal: "¿Qué desayunamos hoy?", si: ["cafe", "sandwich", "postre"], no: ["sushi", "pizza", "hamburguesa", "pasta", "taco", "completo", "pollo"], re: /desayuno|huevo|tostada|croissant|medialuna|avena|yogur|granola|panqueque|waffle|bagel|queque|scon/, sec: ["dulce", "mas", "ofertas"], estricto: true },
-  almuerzo: { t: "Ideas para almorzar", lug: "Dónde almorzar hoy", sal: "¿Qué almorzamos hoy?", si: ["ensalada", "pasta", "pollo", "sandwich", "empanada", "completo", "hamburguesa", "sushi", "pizza", "taco"], no: ["postre", "cafe"], re: /almuerzo|menu del dia|plato del dia|colacion|ejecutivo/, sec: ["mas", "ofertas", "dulce"] },
-  once: { t: "Ideas para la once", lug: "Dónde tomar once", sal: "¿Qué tomamos de once?", si: ["cafe", "postre", "sandwich", "empanada", "completo"], no: [], re: /tostada|queque|kuchen|\bpie\b|croissant|marraqueta|hallulla/, sec: ["dulce", "mas", "ofertas"], estricto: true },
-  cena: { t: "Ideas para cenar", lug: "Dónde cenar hoy", sal: "¿Qué cenamos hoy?", si: ["sushi", "pizza", "hamburguesa", "pasta", "taco", "pollo"], no: ["cafe", "postre"], sec: ["mas", "compartir", "ofertas", "gusto", "dulce"] },
-  noche: { t: "Antojos de noche", lug: "Dónde comer esta noche", sal: "¿Algo rico esta noche?", si: ["hamburguesa", "pizza", "completo", "sushi", "taco", "postre", "pollo"], no: ["cafe", "ensalada"], sec: ["mas", "dulce", "compartir", "ofertas"] },
+// lug: título de la fila de lugares para ir a comer.
+const MOMENTO: Record<Momento, { t: string; lug: string; si: string[]; no: string[]; re?: RegExp; sec: string[]; estricto?: boolean }> = {
+  desayuno: { t: "Ideas para desayunar", lug: "Dónde tomar desayuno", si: ["cafe", "sandwich", "postre"], no: ["sushi", "pizza", "hamburguesa", "pasta", "taco", "completo", "pollo"], re: /desayuno|huevo|tostada|croissant|medialuna|avena|yogur|granola|panqueque|waffle|bagel|queque|scon/, sec: ["dulce", "mas", "ofertas"], estricto: true },
+  almuerzo: { t: "Ideas para almorzar", lug: "Dónde almorzar hoy", si: ["ensalada", "pasta", "pollo", "sandwich", "empanada", "completo", "hamburguesa", "sushi", "pizza", "taco"], no: ["postre", "cafe"], re: /almuerzo|menu del dia|plato del dia|colacion|ejecutivo/, sec: ["mas", "ofertas", "dulce"] },
+  once: { t: "Ideas para la once", lug: "Dónde tomar once", si: ["cafe", "postre", "sandwich", "empanada", "completo"], no: [], re: /tostada|queque|kuchen|\bpie\b|croissant|marraqueta|hallulla/, sec: ["dulce", "mas", "ofertas"], estricto: true },
+  cena: { t: "Ideas para cenar", lug: "Dónde cenar hoy", si: ["sushi", "pizza", "hamburguesa", "pasta", "taco", "pollo"], no: ["cafe", "postre"], sec: ["mas", "compartir", "ofertas", "gusto", "dulce"] },
+  noche: { t: "Antojos de noche", lug: "Dónde comer esta noche", si: ["hamburguesa", "pizza", "completo", "sushi", "taco", "postre", "pollo"], no: ["cafe", "ensalada"], sec: ["mas", "dulce", "compartir", "ofertas"] },
 };
 // Lo que no se propone como idea de comida (bebidas, salsas, agregados, acompañamientos sueltos).
 const NO_IDEA = /bebida|bebestible|jugo|agua|gaseosa|cerveza|vino|trago|coctel|salsa|agregado|adicional|extra|topping|aderezo|acompanamiento|porcion|palitos|wasabi|jengibre|papas fritas|\bsoya\b|\b([6-9]|\d\d) ?personas\b/;
@@ -1125,21 +1199,72 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   // Sin pestañas en la portada: el modo (despacho, retiro, ir al local) se elige en el selector de ubicación.
   // Despacho muestra todo; Retiro muestra solo lo que se puede pedir para retirar.
   const soloPedir = mode === "retiro";
-  // Favoritos (corazón en las tarjetas): quedan en este navegador.
+  // Cuenta del cliente y favoritos. Sin la cookie de sesión no se pide nada al servidor (no frena la página).
+  // Los favoritos piden sesión: sin cuenta, el corazón abre «Guarda tus favoritos».
+  const [cta, setCta] = useState<Cuenta | null>(null);
   const [favs, setFavs] = useState<string[]>([]);
-  useEffect(() => { setFavs(leer<string[]>("qc-demo-fav", []).filter((x) => typeof x === "string").slice(0, 200)); }, []);
-  const togFav = (d: MkPlato) => {
-    const on = favs.includes(d.id), n = on ? favs.filter((x) => x !== d.id) : [d.id, ...favs].slice(0, 200);
-    setFavs(n); guardar("qc-demo-fav", n); setToast(on ? "Lo quitamos de tus favoritos." : "Guardado en tus favoritos.");
+  const [favT, setFavT] = useState<{ d: MkPlato; on: boolean; k: number } | null>(null);
+  const [nomEd, setNomEd] = useState<string | null>(null);
+  const cargarFavs = useCallback(async () => {
+    const j = await fetch("/api/qr/favorites").then((r) => (r.ok ? r.json() : null)).catch(() => null) as { dishIds?: unknown[] } | null;
+    if (j?.dishIds) setFavs(j.dishIds.filter((x): x is string => typeof x === "string").slice(0, 200));
+  }, []);
+  useEffect(() => {
+    if (!/(?:^|;\s*)qr_user_id=/.test(document.cookie)) return;
+    fetch("/api/qr/user/me").then((r) => (r.ok ? r.json() : null)).then((j: { user?: Cuenta | null } | null) => {
+      if (j?.user?.email) { setCta({ name: j.user.name ?? null, email: j.user.email }); cargarFavs(); }
+    }).catch(() => {});
+  }, [cargarFavs]);
+  useEffect(() => { if (!favT) return; const t = setTimeout(() => setFavT(null), 4200); return () => clearTimeout(t); }, [favT]);
+  const marcarFav = async (d: MkPlato, on: boolean) => {
+    setFavs((f) => (on ? [d.id, ...f.filter((x) => x !== d.id)] : f.filter((x) => x !== d.id)));
+    setFavT({ d, on, k: Date.now() });
+    const r = await fetch(on ? "/api/qr/favorites" : `/api/qr/favorites?dishId=${encodeURIComponent(d.id)}`, on
+      ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dishId: d.id, restaurantId: d.l }) }
+      : { method: "DELETE" }).catch(() => null);
+    if (!r || !r.ok) {
+      setFavs((f) => (on ? f.filter((x) => x !== d.id) : [d.id, ...f.filter((x) => x !== d.id)]));
+      setFavT(null); setToast("No pudimos guardar el cambio. Inténtalo de nuevo.");
+    }
+  };
+  const togFav = (d: MkPlato) => { if (!cta) { setModal({ k: "login", d }); return; } marcarFav(d, !favs.includes(d.id)); };
+  // Al entrar: el plato que tocó queda guardado y los favoritos que habían quedado solo en este navegador pasan a la cuenta.
+  const entro = async (u: Cuenta, d?: MkPlato) => {
+    setCta(u); setModal(null);
+    const viejos = leer<string[]>("qc-demo-fav", []).filter((x) => typeof x === "string").slice(0, 40);
+    const subir = [...(d ? [d.id] : []), ...viejos.filter((x) => x !== d?.id)];
+    await Promise.all(subir.map((id) => {
+      const x = porId.get(id);
+      return x ? fetch("/api/qr/favorites", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dishId: x.id, restaurantId: x.l }) }).catch(() => null) : null;
+    }));
+    if (viejos.length) guardar("qc-demo-fav", []);
+    await cargarFavs();
+    if (d) setFavT({ d, on: true, k: Date.now() }); else setToast(`Listo, entraste como ${u.email}.`);
+  };
+  const salir = async () => {
+    await fetch("/api/qr/user/logout", { method: "DELETE" }).catch(() => null);
+    setCta(null); setFavs([]); setFavT(null); setNomEd(null); setModal(null); setToast("Cerraste sesión.");
+  };
+  const guardarNom = async () => {
+    const n = (nomEd || "").trim().slice(0, 60);
+    const r = await fetch("/api/qr/user/update", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: n || null }) }).catch(() => null);
+    if (!r || !r.ok) { setToast("No pudimos guardar tu nombre. Inténtalo de nuevo."); return; }
+    setCta((c) => (c ? { ...c, name: n || null } : c)); setNomEd(null);
   };
   const favBtn = (d: MkPlato) => {
-    const on = favs.includes(d.id);
+    const on = favs.includes(d.id), pop = on && favT?.on && favT.d.id === d.id;
     return (
-      <button type="button" className={`fav${on ? " on" : ""}`} aria-label={on ? "Quitar de favoritos" : "Guardar en favoritos"} aria-pressed={on} onClick={(e) => { e.stopPropagation(); togFav(d); }}>
+      <button type="button" className={`fav${on ? " on" : ""}${pop ? " pop" : ""}`} aria-label={on ? "Quitar de favoritos" : "Guardar en favoritos"} aria-pressed={on} onClick={(e) => { e.stopPropagation(); togFav(d); }}>
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" fill={on ? "#FEAC01" : "none"} stroke={on ? "#FEAC01" : "#44403C"} strokeWidth="2" strokeLinejoin="round" /></svg>
       </button>
     );
   };
+  // Botón de cuenta del encabezado: sin sesión abre «Entra a QuieroComer»; con sesión muestra la inicial y abre «Tu cuenta».
+  const usrBtn = (cls: string, tab?: number) => (
+    <button type="button" className={`av ${cls}${cta ? " avc" : ""}`} onClick={() => setModal({ k: cta ? "cuenta" : "login" })} aria-label={cta ? "Tu cuenta" : "Entrar"} tabIndex={tab}>
+      {cta ? <span className="avi">{((cta.name || cta.email).trim()[0] || "?").toUpperCase()}</span> : <Ic n="user" s={18} c="#78716C" />}
+    </button>
+  );
   // Fotos que no cargan: ese plato (o local) sale de «Ideas» y de «Lugares» y su lugar lo toma otro.
   const [fotoMala, setFotoMala] = useState<string[]>([]);
   const marcarMala = (id: string) => setFotoMala((x) => (x.includes(id) ? x : [...x, id]));
@@ -2004,6 +2129,29 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   };
   const favDs = favs.map((id) => porId.get(id)).filter((d): d is MkPlato => !!d);
   // Filtros de la portada: precio y preferencias (cómo lo quieres va en las pestañas). Se aplican al tiro.
+  // «Tu cuenta»: nombre y correo, favoritos, editar el nombre, cerrar sesión y, abajo, el panel para restaurantes.
+  const verFavs = () => { setModal(null); setPila([]); if (favs.length) irA("mk-favs"); else setToast("Todavía no guardas favoritos. Toca el corazón de un plato."); };
+  const cuentaModal = () => cta ? (
+    <div className="cta">
+      <div className="cta-hd">
+        <span className="cta-av">{((cta.name || cta.email).trim()[0] || "?").toUpperCase()}</span>
+        <div><b>{cta.name || "Tu cuenta"}</b><small>{cta.email}</small></div>
+      </div>
+      <button type="button" className="cta-r" onClick={verFavs}>Tus favoritos<span className="cta-c">{favs.length ? <span className="cta-n">{favs.length}</span> : null}<Ic n="right" s={17} c="#A8A29E" /></span></button>
+      {nomEd === null ? (
+        <button type="button" className="cta-r" onClick={() => setNomEd(cta.name || "")}>Tus datos<span className="cta-c"><small>Nombre y correo</small><Ic n="right" s={17} c="#A8A29E" /></span></button>
+      ) : (
+        <form className="cta-ed" onSubmit={(e) => { e.preventDefault(); guardarNom(); }}>
+          <label>Tu nombre<input value={nomEd} onChange={(e) => setNomEd(e.target.value)} maxLength={60} autoFocus autoComplete="name" placeholder="Cómo te llamamos" /></label>
+          <div className="cta-ml">Correo: <b>{cta.email}</b></div>
+          <div className="cta-eb"><button type="button" className="gh" onClick={() => setNomEd(null)}>Cancelar</button><button type="submit" className="btn">Guardar</button></div>
+        </form>
+      )}
+      <div className="cta-sp" />
+      <button type="button" className="cta-r cta-out" onClick={salir}>Cerrar sesión</button>
+      <a className="cta-pn" href="/entrar">¿Tienes un restaurante? <b>Entra a tu panel</b></a>
+    </div>
+  ) : null;
   const filModal = () => (
     <div className="flm">
       <h2>Filtros</h2>
@@ -2093,6 +2241,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
           {locBtn("dloc")}
           <h6>Descubre</h6>
           <button onClick={home}><Ic n="home" />Inicio</button>
+          <button onClick={() => { setMenu(false); setModal({ k: cta ? "cuenta" : "login" }); }}><Ic n="user" />{cta ? "Tu cuenta" : "Entrar con tu correo"}</button>
           {favs.length ? <button onClick={() => irA("mk-favs")}><Ic n="heart" />Tus favoritos <span className="dn">{favs.length}</span></button> : null}
           <button onClick={() => { setMenu(false); go("", "mapa"); }}><Ic n="map" />Mapa de locales</button>
           {rank.por.chile.length ? <button onClick={() => { setMenu(false); abrirVista("mas"); }}><Fire s={18} />Lo más pedido</button> : null}
@@ -2199,7 +2348,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
             {locBtn("onlyd rs")}
             {cartIco}
             {cartBtn}
-            <a className="av onlyd" href="/entrar" aria-label="Entrar"><Ic n="user" s={18} c="#78716C" /></a>
+            {usrBtn("onlyd")}
           </div>
         </header>
       ) : (
@@ -2210,7 +2359,6 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
               <a className="qc" href="/demo" onClick={(e) => { e.preventDefault(); home(); }} aria-label="QuieroComer, inicio"><img src="/logo.png" alt="" /><span>Quiero<b>Comer</b></span></a>
             </div>
             {locBtn("hl")}
-            <h1 className="sal">{MOMENTO[momento].sal}</h1>
             <div className="hsr">
               <a className="qc qcp" href="/demo" onClick={(e) => { e.preventDefault(); scrollTo({ top: 0, behavior: "smooth" }); }} aria-label="QuieroComer, volver arriba" tabIndex={topPg ? 0 : -1}><img src="/logo.png" alt="" /></a>
               <form className="sbox" onSubmit={(e) => { e.preventDefault(); go(qIn); }}>
@@ -2221,12 +2369,12 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
                 {locBtn("sloc")}
                 <button type="button" className="sfil" onClick={() => setModal({ k: "fil" })} aria-label={nFil ? `Filtros (${nFil})` : "Filtros"}><Ic n="fil" s={19} />{nFil ? <span>{nFil}</span> : null}</button>
               </form>
-              <div className="hrp">{cartIco}<a className="av" href="/entrar" aria-label="Entrar" tabIndex={topPg ? 0 : -1}><Ic n="user" s={18} c="#78716C" /></a></div>
+              <div className="hrp">{cartIco}{usrBtn("", topPg ? 0 : -1)}</div>
             </div>
             <div className="hr1">
               {cartIco}
               {cartBtn}
-              <a className="av usr" href="/entrar" aria-label="Entrar"><Ic n="user" s={18} c="#78716C" /></a>
+              {usrBtn("usr")}
             </div>
           </div>
         </header>
@@ -2347,15 +2495,22 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
       {pila.length ? fichas() : null}
 
       {modal ? (
-        <div className={`mod${modal.k === "cart" ? " mcart" : ""}`} onClick={() => setModal(null)}>
+        <div className={`mod${modal.k === "cart" ? " mcart" : modal.k === "login" ? " mlg" : modal.k === "cuenta" ? " mcta" : ""}`} onClick={() => { setModal(null); setNomEd(null); }}>
           <div className="mbox" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
             <button className="mx" onClick={() => setModal(null)} aria-label="Cerrar"><Ic n="x" s={18} /></button>
-            {modal.k === "where" ? whereModal() : modal.k === "fil" ? filModal() : modal.k === "opts" ? <OptsModal key={modal.prod.id} prod={modal.prod} localName={loc(modal.plato.l).n} onAdd={(it) => { addLine(modal.plato.l, it); setModal(null); }} /> : cartInner()}
+            {modal.k === "where" ? whereModal() : modal.k === "fil" ? filModal() : modal.k === "login" ? <LoginCliente foto={modal.d ? img(modal.d.im, 384) : undefined} onOk={(u) => entro(u, modal.d)} /> : modal.k === "cuenta" ? cuentaModal() : modal.k === "opts" ? <OptsModal key={modal.prod.id} prod={modal.prod} localName={loc(modal.plato.l).n} onAdd={(it) => { addLine(modal.plato.l, it); setModal(null); }} /> : cartInner()}
           </div>
         </div>
       ) : null}
 
       {toast ? <div className="toast" role="status">{toast}</div> : null}
+      {favT && !toast ? (
+        <div className="ftoast" role="status" key={favT.k}>
+          <span className="fti"><img src={img(favT.d.im, 128)} alt="" className={favT.on ? "" : "off"} /><b><Corazon s={13} on={favT.on} /></b></span>
+          <span className="ftx"><b>{favT.on ? "Guardado en Favoritos" : "Quitado de Favoritos"}</b><small>{favT.d.n} · {loc(favT.d.l).n}</small></span>
+          <button type="button" className="fta" onClick={() => { const t = favT; setFavT(null); if (t.on) { setPila([]); irA("mk-favs"); } else marcarFav(t.d, true); }}>{favT.on ? "Ver" : "Deshacer"}</button>
+        </div>
+      ) : null}
     </div>
   );
 }
