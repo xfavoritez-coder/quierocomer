@@ -71,6 +71,11 @@ export interface ToteatPosCreds {
   xiu?: string; // User ID (por defecto = xil)
   token?: string; // xapitoken
   discountCode?: string; // código de producto Toteat para la línea de descuento (default "DESCUENTO")
+  // Formas de pago: ID numérico de Toteat por método de QuieroComer (webpay→5000 "Web Pay",
+  // efectivo→1000, etc.). Override para locales con medios de pago customizados. Si el
+  // método no está mapeado, se usa paymentTypeDefault; si tampoco, no se manda el pago.
+  paymentTypeIds?: Record<string, number>;
+  paymentTypeDefault?: number;
 }
 
 /** Credenciales del POS Fudo (https://dev.fu.do/integrations-api) para inyectar

@@ -95,6 +95,21 @@ function buildLine(fields: {
   };
 }
 
+// IDs de forma de pago de Toteat (doc oficial "Métodos de Pago Disponibles").
+// Web Pay = 5000. Mapea el método de pago de QuieroComer → ID de Toteat para que
+// el pedido llegue PAGADO (document.payments). Un local puede sobreescribirlos en
+// creds.paymentTypeIds si usa medios de pago customizados con otros IDs.
+const TOTEAT_PAYMENT_IDS: Record<string, number> = {
+  efectivo: 1000,
+  debito: 3000,
+  credito: 2000,
+  tarjeta: 2000,
+  transferencia: 9001,
+  webpay: 5000, // "Web Pay"
+  flow: 5000, // pasarela online → Web Pay
+  mercadopago: 5000, // pasarela online → Web Pay
+};
+
 /** Envía un pedido al POS Toteat. Devuelve el id del pedido en Toteat si tuvo éxito. */
 export async function sendOrderToToteat(order: PosOrder, items: PosOrderItem[], creds: ToteatPosCreds): Promise<ToteatResult> {
   const apiUrl = (creds.apiUrl || TOTEAT_DEFAULT_API_URL).replace(/\/$/, "");
@@ -237,6 +252,21 @@ export async function sendOrderToToteat(order: PosOrder, items: PosOrderItem[], 
   const isPaid = order.paymentStatus === "paid" || ["flow", "webpay"].includes(order.paymentMethod);
   const payNote = isPaid ? `PAGADO: ${payLabel}` : `POR PAGAR: ${payLabel}`;
 
+  // Pago real a Toteat: si el pedido está pagado y conocemos el ID de la forma de pago,
+  // se envía document.payments para que el pedido llegue PAGADO a la caja (no solo como
+  // nota). amount = amountPaid = total de las líneas (lo que Toteat computa), así siempre
+  // calza. paymentType = ID de Toteat (webpay → 5000 "Web Pay").
+  const paymentTypeId =
+    creds.paymentTypeIds?.[order.paymentMethod] ??
+    TOTEAT_PAYMENT_IDS[order.paymentMethod] ??
+    creds.paymentTypeDefault ??
+    null;
+  const linesTotal = Math.round(lines.reduce((s, l) => s + l.amountAfterTax, 0) * 100) / 100;
+  const payments =
+    isPaid && paymentTypeId != null && linesTotal > 0
+      ? [{ amount: linesTotal, amountPaid: linesTotal, paymentType: paymentTypeId }]
+      : null;
+
   // Origen: "QC-<local>". Va en vendorName y, además, al inicio del comentario para
   // que sea visible en la comanda aunque Toteat muestre el canal en la columna vendor.
   const vendorName = order.vendorName?.trim() || "QuieroComer";
@@ -261,23 +291,22 @@ export async function sendOrderToToteat(order: PosOrder, items: PosOrderItem[], 
     channel: "app",
     vendorName,
     comment,
-    document: { customer, line: lines },
+    document: { customer, line: lines, ...(payments ? { payments } : {}) },
     operationDate: now,
     modifiedDate: now,
   };
 
   const url = `${apiUrl}/orders?xir=${xir}&xil=${xil}&xiu=${xiu}&xapitoken=${token}`;
 
-  try {
+  // Un intento de POST + detección de error (equivalente al PHP de referencia).
+  async function postOnce(p: Record<string, unknown>): Promise<{ hasError: boolean; msgTexto: string; status: number; data: Record<string, unknown> }> {
     const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(p),
       signal: AbortSignal.timeout(15000),
     });
     const data = await res.json().catch(() => ({} as Record<string, unknown>));
-
-    // Detección de error (equivalente al PHP de referencia).
     const msgTexto = ((data as { msg?: { texto?: string } })?.msg?.texto as string) ?? "";
     const errorsField = (data as { errors?: unknown }).errors;
     const errorsIsNonEmptyArray = Array.isArray(errorsField) && errorsField.length > 0;
@@ -287,13 +316,33 @@ export async function sendOrderToToteat(order: PosOrder, items: PosOrderItem[], 
       errorsIsNonEmptyArray ||
       (typeof (data as { error?: string }).error === "string" && (data as { error?: string }).error !== "") ||
       (msgTexto !== "" && /\berror\b/i.test(msgTexto));
+    return { hasError, msgTexto, status: res.status, data };
+  }
+
+  try {
+    let { hasError, msgTexto, status, data } = await postOnce(payload);
+
+    // Red de seguridad: si falló CON pagos, reintenta SIN pagos para que el pedido
+    // igual llegue (aunque sea impago) en vez de no llegar. Así, si Toteat rechaza el
+    // formato de document.payments, no se cae todo el envío.
+    if (hasError && payments) {
+      const fallbackDoc = { ...(payload.document as Record<string, unknown>) };
+      delete fallbackDoc.payments;
+      const retry = await postOnce({ ...payload, document: fallbackDoc });
+      if (!retry.hasError) {
+        const d = retry.data as Record<string, unknown> & { data?: Record<string, unknown> };
+        const toteatId = String(d.id ?? d.orderId ?? d.data?.id ?? d.data?.orderId ?? "");
+        return { ok: true, toteat_id: toteatId || null, message: "OK (sin pago: Toteat rechazó document.payments)", raw: retry.data };
+      }
+      ({ hasError, msgTexto, status, data } = retry);
+    }
 
     if (!hasError) {
       const d = data as Record<string, unknown> & { data?: Record<string, unknown> };
       const toteatId = String(d.id ?? d.orderId ?? d.data?.id ?? d.data?.orderId ?? "");
       return { ok: true, toteat_id: toteatId || null, message: "OK", raw: data };
     }
-    return { ok: false, toteat_id: null, message: msgTexto || `HTTP ${res.status}`, raw: data };
+    return { ok: false, toteat_id: null, message: msgTexto || `HTTP ${status}`, raw: data };
   } catch (err) {
     return { ok: false, toteat_id: null, message: err instanceof Error ? err.message : "Error Toteat" };
   }
