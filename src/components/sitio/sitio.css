@@ -129,6 +129,9 @@
 .qs .hero .h1{max-width:900px;margin:10px auto 0;font-size:clamp(40px,5.4vw,66px)}
 .qs .hero .lead{color:rgba(255,255,255,.82);max-width:640px;margin:16px auto 0}
 .qs .hero .ey{font-size:15px;font-weight:600;color:#FFC24D}
+/* Portada sin el bloque del notebook: fondo oscuro completo */
+.qs .hero.solo{padding:88px 0 96px}.qs .hero.solo .hero-bg{height:100%!important}
+.qs .hero.solo:before{background:linear-gradient(180deg,rgba(31,29,27,.6) 0%,rgba(31,29,27,.4) 45%,rgba(31,29,27,.82) 100%)}
 .qs .ctas{display:flex;justify-content:center;align-items:center;gap:14px;margin-top:34px;flex-wrap:wrap}
 .qs .fine{font-size:13px;color:var(--ink3);margin-top:16px}.qs .hero .fine{color:rgba(255,255,255,.62)}
 .qs .comp{position:relative;max-width:1040px;margin:44px auto 0}
@@ -431,6 +434,7 @@
  .qs .hero{padding-top:52px}.qs .hero:before{background:linear-gradient(180deg,rgba(31,29,27,.55) 0%,rgba(31,29,27,.35) 35%,rgba(31,29,27,.9) 70%,#fff 70.1%)}
  .qs .ctas{flex-direction:column;gap:12px}.qs .ctas .btn{width:100%;max-width:340px;justify-content:center}
  .qs .comp{margin-top:40px}.qs .comp>.ph{display:none}
+ .qs .hero.solo{padding:64px 0 72px}
  .qs .rail{margin-top:34px;flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;scrollbar-width:none;margin-left:calc(-1 * max(5vw,20px));margin-right:calc(-1 * max(5vw,20px));padding:0 max(5vw,20px)}.qs .rail::-webkit-scrollbar{display:none}.qs .rail button{flex:none}
  .qs .lap .scr{padding:6px 6px 8px;border-radius:12px 12px 3px 3px}.qs .lap .base{height:10px}
  .qs .clients{padding:52px 0 60px}.qs .lgc{width:92px;padding:12px 6px}.qs .lgc img{width:40px;height:40px}

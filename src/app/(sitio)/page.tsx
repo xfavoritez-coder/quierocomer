@@ -3,7 +3,6 @@ import EnVivo from "@/components/sitio/EnVivo";
 import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
-import PortadaEnVivo from "@/components/sitio/PortadaEnVivo";
 import { CartaInteractiva, PosPestanas, Revelar } from "@/components/sitio/Interactivos";
 import Ecosistema from "@/components/sitio/Ecosistema";
 import { TiendaVitrina, RecuperacionVitrina } from "@/components/sitio/Vitrinas";
@@ -47,7 +46,7 @@ export default function Inicio() {
       <ExpContador variante="a" />
 
       {/* Portada */}
-      <section className="hero">
+      <section className="hero solo">
         <Image src="/lp/salon.jpg" alt="" fill priority sizes="100vw" className="hero-bg" />
         <div className="w c">
           <div className="ey">Para restaurantes, cafés, bares y dark kitchens</div>
@@ -55,7 +54,6 @@ export default function Inicio() {
           <p className="lead">Carta digital, punto de venta, tienda online y fidelización conectados. Vende más, trabaja más ordenado y haz que tus clientes vuelvan.</p>
           <div className="ctas"><a className="btn lg" href="#prueba-gratis" data-trial>Prueba 7 días gratis</a></div>
           <div className="fine">Todo activado · Sin tarjeta · Sin permanencia</div>
-          <PortadaEnVivo />
         </div>
       </section>
 
