@@ -34,7 +34,7 @@ export async function guardarPreparacion(
   tx: Tx,
   bodegaId: string,
   id: string | null,
-  d: { nombre: string; rinde: number; unidad: string; lineas: LineaIn[] }
+  d: { nombre: string; rinde: number; unidad: string; lineas: LineaIn[]; fotoUrl?: string | null }
 ): Promise<string> {
   const lineas = d.lineas.filter((l) => l.tipo !== "envase");
   const ids = Array.from(new Set(lineas.map((l) => l.insumoId)));
@@ -69,12 +69,12 @@ export async function guardarPreparacion(
 
   try {
     if (id) {
-      await tx.insumo.update({ where: { id: insumoId }, data: { nombre: d.nombre, unidadBase: d.unidad, activo: true } });
+      await tx.insumo.update({ where: { id: insumoId }, data: { nombre: d.nombre, unidadBase: d.unidad, activo: true, ...(d.fotoUrl !== undefined ? { fotoUrl: d.fotoUrl } : {}) } });
       await tx.preparacion.update({ where: { id }, data: { rinde: d.rinde } });
       await tx.recetaLinea.deleteMany({ where: { preparacionId: id } });
     } else {
       const ins = await tx.insumo.create({
-        data: { bodegaId, nombre: d.nombre, categoria: "OTRO", unidadBase: d.unidad, familia: FAMILIA_PREPARACIONES, rendimiento: 100, stockActual: 0 },
+        data: { bodegaId, nombre: d.nombre, categoria: "OTRO", unidadBase: d.unidad, familia: FAMILIA_PREPARACIONES, rendimiento: 100, stockActual: 0, fotoUrl: d.fotoUrl ?? null },
         select: { id: true },
       });
       insumoId = ins.id;
@@ -93,13 +93,17 @@ export async function guardarPreparacion(
 }
 
 /** Lee y valida el cuerpo común de crear y editar una preparación. */
-export function leerPreparacion(body: any): { nombre: string; rinde: number; unidad: string; lineas: LineaIn[] } | { error: string } {
+export function leerPreparacion(body: any): { nombre: string; rinde: number; unidad: string; lineas: LineaIn[]; fotoUrl?: string | null } | { error: string } {
   const nombre = (body?.nombre || "").toString().trim().slice(0, 80);
   const rinde = Number(body?.rinde);
   const unidad = UNIDADES_OK.includes(body?.unidad) ? (body.unidad as string) : "";
+  // fotoUrl: ausente → undefined (no tocar); presente → string recortado o null (quitar).
+  const fotoUrl = body?.fotoUrl === undefined
+    ? undefined
+    : (typeof body.fotoUrl === "string" && body.fotoUrl.trim() ? body.fotoUrl.trim().slice(0, 500) : null);
   if (!nombre) return { error: "Ponle un nombre" };
   if (!Number.isFinite(rinde) || rinde <= 0) return { error: "Escribe cuánto rinde un lote" };
   if (!unidad) return { error: "Elige la unidad" };
-  return { nombre, rinde, unidad, lineas: leerLineas(body?.lineas) };
+  return { nombre, rinde, unidad, lineas: leerLineas(body?.lineas), fotoUrl };
 }
 
