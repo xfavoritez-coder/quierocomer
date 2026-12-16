@@ -1300,3 +1300,43 @@
   .mk .top.hi .loc{gap:4px;padding:0}
   .mk .top.hi .loc .la{font-size:15px}
 }
+
+/* ══ Portada v3 (dic 2026): header más limpio, filtros dentro del buscador, menú de dos rayas ══ */
+/* Menú de dos rayas, la de arriba más larga (igual que en el panel) */
+.mk .mn2{display:flex;flex-direction:column;gap:5px}
+.mk .mn2::before,.mk .mn2::after{content:"";width:20px;height:2.2px;border-radius:2px;background:#4C4A44}
+.mk .mn2::after{width:13px}
+/* Logo: el ícono en proporción al nombre (antes se veía más grande que «QuieroComer») */
+.mk .top .qc{gap:7px}
+.mk .top .qc img{width:23px;height:23px}
+/* Carrito y perfil: íconos limpios, sin círculo gris */
+.mk .top.hi .hr1{gap:2px}
+.mk .top.hi .hr1 .av{background:none;width:40px;height:40px;border-radius:12px;transition:background .15s}
+@media (hover:hover){ .mk .top.hi .hr1 .av:hover{background:var(--b2)} }
+.mk .top.hi .hr1 .av svg{stroke:#44403C}
+/* Filtros: un ícono dentro del buscador */
+.mk .sfil{position:relative;flex:none;width:38px;height:38px;margin-right:-9px;border:0;background:none;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#57534E;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.mk .sfil svg{stroke:#57534E}
+@media (hover:hover){ .mk .sfil:hover{background:rgba(87,83,78,.08)} }
+.mk .sfil span{position:absolute;top:1px;right:1px;min-width:16px;height:16px;border-radius:8px;background:var(--sa);color:var(--sat);border:1px solid var(--sab);font-size:10.5px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 4px}
+@media (min-width:980px){ .mk .sfil{display:none} }
+@media (max-width:979px){
+  /* Al bajar queda el buscador con aire arriba (antes quedaba pegado al borde, como cortado) */
+  .mk .top.hi{top:calc(env(safe-area-inset-top,0px) - 52px)}
+  .mk .top.hi .w{padding-top:8px;padding-bottom:10px;row-gap:8px;column-gap:6px}
+  .mk .top.hi .hb{width:30px;margin-left:-4px}
+  .mk .top.hi .qc{font-size:17px;gap:6px}
+  .mk .top.hi .qc img{width:20px;height:20px}
+  .mk .top.hi .usr{display:flex}
+  .mk .top.hi .hr1{margin-right:-7px;gap:0}
+  .mk .top.hi .hr1 .av{width:34px}
+}
+@media (max-width:384px){ .mk .top.hi .loc>svg{display:none} }
+/* Ficha del plato: la foto sin bordes redondeados abajo */
+.mk .fp-ph{border-radius:0}
+/* Tarjeta de antojo en el muro: texto sobre la foto y botón «Ver N platos», para que no parezca un plato */
+.mk .mant .ph{aspect-ratio:3/4;position:relative}
+.mk .mant-o{position:absolute;left:0;right:0;bottom:0;padding:48px 14px 14px;background:linear-gradient(180deg,rgba(41,37,36,0) 0%,rgba(41,37,36,.74) 100%);display:flex;flex-direction:column;align-items:flex-start}
+.mk .mant-o small{font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.85)}
+.mk .mant-o b{margin-top:2px;font-size:22px;font-weight:800;line-height:1.1;letter-spacing:-.01em;color:#fff;text-transform:none}
+.mk .mant-b{margin-top:10px;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:999px;background:#fff;color:#44403C;font-size:13px;font-weight:700}

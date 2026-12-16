@@ -142,12 +142,13 @@ const momentoDe = (iso: string): Momento => {
 };
 // si: antojos que calzan con el momento; no: los que no se proponen a esa hora; re: palabras que calzan aunque no sean antojo.
 // estricto: a esa hora solo se proponen platos que calzan (si hay pocos, el título pasa a «Ideas para hoy»).
-const MOMENTO: Record<Momento, { t: string; si: string[]; no: string[]; re?: RegExp; sec: string[]; estricto?: boolean }> = {
-  desayuno: { t: "Ideas para desayunar", si: ["cafe", "sandwich", "postre"], no: ["sushi", "pizza", "hamburguesa", "pasta", "taco", "completo", "pollo"], re: /desayuno|huevo|tostada|croissant|medialuna|avena|yogur|granola|panqueque|waffle|bagel|queque|scon/, sec: ["dulce", "baratos", "mas", "ofertas"], estricto: true },
-  almuerzo: { t: "Ideas para almorzar", si: ["ensalada", "pasta", "pollo", "sandwich", "empanada", "completo", "hamburguesa", "sushi", "pizza", "taco"], no: ["postre", "cafe"], re: /almuerzo|menu del dia|plato del dia|colacion|ejecutivo/, sec: ["mas", "ofertas", "liviano", "baratos", "dulce"] },
-  once: { t: "Ideas para la once", si: ["cafe", "postre", "sandwich", "empanada", "completo"], no: [], re: /tostada|queque|kuchen|\bpie\b|croissant|marraqueta|hallulla/, sec: ["dulce", "mas", "baratos", "ofertas"], estricto: true },
-  cena: { t: "Ideas para cenar", si: ["sushi", "pizza", "hamburguesa", "pasta", "taco", "pollo"], no: ["cafe", "postre"], sec: ["mas", "compartir", "ofertas", "gusto", "dulce"] },
-  noche: { t: "Antojos de noche", si: ["hamburguesa", "pizza", "completo", "sushi", "taco", "postre", "pollo"], no: ["cafe", "ensalada"], sec: ["mas", "dulce", "compartir", "ofertas"] },
+// lug: título de la fila de lugares para ir a comer.
+const MOMENTO: Record<Momento, { t: string; lug: string; si: string[]; no: string[]; re?: RegExp; sec: string[]; estricto?: boolean }> = {
+  desayuno: { t: "Ideas para desayunar", lug: "Dónde tomar desayuno", si: ["cafe", "sandwich", "postre"], no: ["sushi", "pizza", "hamburguesa", "pasta", "taco", "completo", "pollo"], re: /desayuno|huevo|tostada|croissant|medialuna|avena|yogur|granola|panqueque|waffle|bagel|queque|scon/, sec: ["dulce", "baratos", "mas", "ofertas"], estricto: true },
+  almuerzo: { t: "Ideas para almorzar", lug: "Dónde almorzar hoy", si: ["ensalada", "pasta", "pollo", "sandwich", "empanada", "completo", "hamburguesa", "sushi", "pizza", "taco"], no: ["postre", "cafe"], re: /almuerzo|menu del dia|plato del dia|colacion|ejecutivo/, sec: ["mas", "ofertas", "baratos", "dulce"] },
+  once: { t: "Ideas para la once", lug: "Dónde tomar once", si: ["cafe", "postre", "sandwich", "empanada", "completo"], no: [], re: /tostada|queque|kuchen|\bpie\b|croissant|marraqueta|hallulla/, sec: ["dulce", "mas", "baratos", "ofertas"], estricto: true },
+  cena: { t: "Ideas para cenar", lug: "Dónde cenar hoy", si: ["sushi", "pizza", "hamburguesa", "pasta", "taco", "pollo"], no: ["cafe", "postre"], sec: ["mas", "compartir", "ofertas", "gusto", "dulce"] },
+  noche: { t: "Antojos de noche", lug: "Dónde comer esta noche", si: ["hamburguesa", "pizza", "completo", "sushi", "taco", "postre", "pollo"], no: ["cafe", "ensalada"], sec: ["mas", "dulce", "compartir", "ofertas"] },
 };
 // Lo que no se propone como idea de comida (bebidas, salsas, agregados, acompañamientos sueltos).
 const NO_IDEA = /bebida|bebestible|jugo|agua|gaseosa|cerveza|vino|trago|coctel|salsa|agregado|adicional|extra|topping|aderezo|acompanamiento|porcion|palitos|wasabi|jengibre|papas fritas|\bsoya\b|\b([6-9]|\d\d) ?personas\b/;
@@ -1251,10 +1252,9 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     const txt = (d: MkPlato) => norm(d.n + " " + d.cat + " " + (d.ds || ""));
     const COMP = /compartir|para (2|dos|3|tres|4|cuatro)\b|familiar|tabla|picoteo|bandeja|\bdu[oó]\b|\b([3-9]\d|1\d\d) ?(piezas|pzs|pz|bocados|cortes)\b/;
     const baratos = mixTipos(byOrder(ps.filter((d) => d.p >= 2500 && d.p < 7000)));
-    const liviano = mixTipos(byOrder(ps.filter((d) => d.p >= 3000 && /ensalada|bowl|poke|wrap|ceviche|sopa|crema de|quinoa|vegetal|tartar|sashimi/.test(norm(d.n + " " + d.cat)) && !/frit|apanad|panko|tempura|crispy|hot ?roll/.test(txt(d)))));
     const compartir = mixTipos(byOrder(ps.filter((d) => d.p >= 12000 && COMP.test(txt(d)))));
     const gusto = mixTipos(byOrder(ps.filter((d) => d.p >= 12000 && d.p <= 30000 && !COMP.test(txt(d)) && !AFICHE.test(norm(d.n)))));
-    return { baratos, liviano, compartir, gusto };
+    return { baratos, compartir, gusto };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data.platos, L, mode, antIdx]);
 
@@ -1455,9 +1455,10 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     if ("ant" in it) {
       const a = it.ant;
       return (
-        <div key={"a-" + a.k} className="mur mant" onClick={() => go(a.k)}>
-          <div className="ph"><img ref={fotoOk} src={img(a.im, 640)} alt="" loading="lazy" onLoad={fotoLista} onError={sinFoto} /></div>
-          <div className="mb"><small>{a.c} platos cerca</small><b>{a.n}</b></div>
+        <div key={"a-" + a.k} className="mur mant" role="button" tabIndex={0} aria-label={`Ver ${a.c} platos de ${a.n}`} onClick={() => go(a.k)} onKeyDown={(e) => { if (e.key === "Enter") go(a.k); }}>
+          <div className="ph"><img ref={fotoOk} src={img(a.im, 640)} alt="" loading="lazy" onLoad={fotoLista} onError={sinFoto} />
+            <div className="mant-o"><small>Explora</small><b>{a.n}</b><span className="mant-b">Ver {a.c} platos <Ic n="arr" s={14} w={2.4} /></span></div>
+          </div>
         </div>
       );
     }
@@ -1967,7 +1968,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   );
   const lugaresSec = () => (lugares.length >= 3 ? (
     <div className="sec" id="mk-lugares">
-      <div className="sh"><h2><span className="onlyd">Lugares para ir a comer</span><span className="onlym">Para ir a comer</span></h2><button type="button" className="vmap" onClick={() => go("", "mapa")}><Ic n="map" s={17} /> Ver mapa <Ic n="arr" s={15} w={2.2} /></button></div>
+      <div className="sh"><h2>{MOMENTO[momento].lug}</h2><button type="button" className="vmap" onClick={() => go("", "mapa")}><Ic n="map" s={17} /> Ver mapa <Ic n="arr" s={15} w={2.2} /></button></div>
       <Carrusel cls="rail lugr" n={lugares.length} foto>{lugares.map(lugarCard)}</Carrusel>
     </div>
   ) : null);
@@ -2192,7 +2193,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
         <header className="top">
           <div className="w">
             <button className="hb onlym" onClick={home} aria-label="Volver"><Ic n="back" s={22} /></button>
-            <button className="hb onlyd" onClick={() => setMenu(true)} aria-label="Abrir menú"><Ic n="menu" s={22} /></button>
+            <button className="hb onlyd" onClick={() => setMenu(true)} aria-label="Abrir menú"><span className="mn2" aria-hidden="true" /></button>
             <a className="qc onlyd" href="/demo" onClick={(e) => { e.preventDefault(); home(); }} aria-label="QuieroComer, inicio"><img src="/logo.png" alt="" /><span>Quiero<b>Comer</b></span></a>
             <form className="sbox" onSubmit={(e) => { e.preventDefault(); go(qIn, tab); }}>
               <Ic n="search" s={18} c="#A8A29E" />
@@ -2208,7 +2209,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
         <header className={`top hi${topSc ? " sc" : ""}`}>
           <div className="w">
             <div className="hl1">
-              <button className="hb" onClick={() => setMenu(true)} aria-label="Abrir menú"><Ic n="menu" s={22} /></button>
+              <button className="hb" onClick={() => setMenu(true)} aria-label="Abrir menú"><span className="mn2" aria-hidden="true" /></button>
               <a className="qc" href="/demo" onClick={(e) => { e.preventDefault(); home(); }} aria-label="QuieroComer, inicio"><img src="/logo.png" alt="" /><span>Quiero<b>Comer</b></span></a>
             </div>
             {locBtn("hl")}
@@ -2216,8 +2217,8 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
               <form className="sbox" onSubmit={(e) => { e.preventDefault(); go(qIn); }}>
                 <Ic n="search" s={18} c="#A8A29E" />
                 <input value={qIn} onChange={(e) => setQIn(e.target.value)} enterKeyHint="search" placeholder="Buscar platos o restaurantes" aria-label="Buscar platos o restaurantes" />
+                <button type="button" className="sfil" onClick={() => setModal({ k: "fil" })} aria-label={nFil ? `Filtros (${nFil})` : "Filtros"}><Ic n="fil" s={19} />{nFil ? <span>{nFil}</span> : null}</button>
               </form>
-              <button type="button" className="fbt onlym" onClick={() => setModal({ k: "fil" })} aria-label="Filtros"><Ic n="fil" s={19} />{nFil ? <span>{nFil}</span> : null}</button>
             </div>
             <div className="hr1">
               {cartIco}
@@ -2246,7 +2247,6 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
             {secciones.personal && secciones.paraTi.length >= 2 ? seccion("mk-parati", "Para ti", "Inspirado en lo que pediste y buscaste", secciones.paraTi) : null}
             {MOMENTO[momento].sec.map((k) => (
               k === "baratos" ? secS("mk-baratos", "Algo rico por menos de $7.000", extras.baratos, () => go("menos de $7.000"))
-              : k === "liviano" ? secS("mk-liviano", "Algo liviano", extras.liviano)
               : k === "compartir" ? secS("mk-compartir", "Para compartir", extras.compartir)
               : k === "gusto" ? secS("mk-gusto", "Para darse un gusto", extras.gusto)
               : k === "mas" ? secS("mk-mas", "Lo más pedido cerca de ti", secciones.masPedido, () => abrirVista("mas"))
