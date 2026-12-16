@@ -146,6 +146,9 @@ export default function NuevoPedidoModal({ restaurantId, open, onClose, onMinimi
   // Track client name from PosQuickOrder via ref callback
   const clientNameRef = useRef('')
   const orderLabelRef = useRef(isMesa ? mesaTitle(tableLabel) : 'Nuevo pedido')
+  // Nombre del cliente mostrado EN GRANDE en el encabezado (se actualiza en vivo
+  // desde PosQuickOrder vía onClientInfo). Solo para pedidos (no mesa).
+  const [clientName, setClientName] = useState('')
 
   useEffect(() => {
     if (isMesa && !existingOrderId) setMesaSetup({ show: true, covers: 2, garzon: defaultGarzon })
@@ -209,9 +212,16 @@ export default function NuevoPedidoModal({ restaurantId, open, onClose, onMinimi
               </div>
             )}
             <div style={{ minWidth: 0 }}>
-              <div style={{ fontFamily: F, fontSize: isMesa ? 19 : 16, fontWeight: 800, color: '#111827', letterSpacing: '-.02em' }}>
-                {isMesa ? mesaTitle(tableLabel) : 'Nuevo pedido'}
-              </div>
+              {isMesa ? (
+                <div style={{ fontFamily: F, fontSize: 19, fontWeight: 800, color: '#111827', letterSpacing: '-.02em' }}>{mesaTitle(tableLabel)}</div>
+              ) : (
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, minWidth: 0 }}>
+                  <span style={{ fontFamily: F, fontSize: 16, fontWeight: 800, color: '#111827', letterSpacing: '-.02em', whiteSpace: 'nowrap', flexShrink: 0 }}>Nuevo pedido</span>
+                  {clientName.trim() && (
+                    <span style={{ fontFamily: F, fontSize: 24, fontWeight: 800, color: '#111827', letterSpacing: '-.03em', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>{clientName.trim()}</span>
+                  )}
+                </div>
+              )}
               {isMesa && !mesaSetup.show && (
                 <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '2px 6px', fontFamily: F, fontSize: 12.5, color: '#8a8780', marginTop: 2 }}>
                   {existingOrderId ? <span>Agregar a la cuenta abierta</span> : (
@@ -259,7 +269,7 @@ export default function NuevoPedidoModal({ restaurantId, open, onClose, onMinimi
                 existingOrderId={existingOrderId}
                 covers={mesaSetup.covers}
                 garzon={mesaSetup.garzon}
-                onClientInfo={(name, label) => { clientNameRef.current = name; orderLabelRef.current = label || (isMesa ? mesaTitle(tableLabel) : name || 'Nuevo pedido') }}
+                onClientInfo={(name, label) => { clientNameRef.current = name; orderLabelRef.current = label || (isMesa ? mesaTitle(tableLabel) : name || 'Nuevo pedido'); setClientName(name) }}
               />
             )}
           </div>
