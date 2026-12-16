@@ -810,6 +810,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   const [nFeed, setNFeed] = useState(20);
   const [cols, setCols] = useState(0);
   const feedEnd = useRef<HTMLDivElement | null>(null);
+  const feedY = useRef(0);
   // «Volver arriba»: aparece cuando ya bajaste harto en el muro.
   const [subir, setSubir] = useState(false);
   useEffect(() => {
@@ -962,13 +963,10 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     const baratos = unoPorLocal(byOrder(data.platos.filter((d) => d.p < 9000 && d.p >= 1500 && cerca(d) && !/bebida|jugo|agua|gaseosa|cerveza|vino/.test(norm(d.cat + " " + d.n)))));
     const dulces = unoPorLocal(byOrder(data.platos.filter((d) => cerca(d) && ANTOJOS[9][2].test(norm(d.n + " " + d.cat)))));
     const ofertas = unoPorLocal(byOrder(data.platos.filter((d) => d.op && loc(d.l).cli && cerca(d))));
-    // Recomendados de la semana: de los 40 mejores cerca (con foto y sin repetir lo de arriba), 5 que rotan cada semana (máx. 2 por local).
-    const yaArriba = new Set([...volver.slice(0, 12), ...paraTi.slice(0, 12), ...masPedido].map((d) => norm(d.n)));
+    // Mezcla que cambia cada semana, para que el muro no muestre siempre lo mismo.
     const sem = Math.floor((Date.now() / 864e5 + 3) / 7);
     const mezcla = (id: string) => { let h = sem * 2654435761; for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619); return h >>> 0; };
-    const mejores = data.platos.filter((d) => d.im && !d.so && cerca(d) && !yaArriba.has(norm(d.n))).sort((a, b) => puntos(b) - puntos(a)).slice(0, 40);
-    const semana = variado(mejores.sort((a, b) => mezcla(a.id) - mezcla(b.id)), 2, 5);
-    const arriba = new Set([...volver.slice(0, 12), ...paraTi.slice(0, 12), ...masPedido, ...semana, ...ofertas, ...dulces].map((d) => norm(d.n)));
+    const arriba = new Set([...volver.slice(0, 12), ...paraTi.slice(0, 12), ...masPedido, ...ofertas, ...dulces].map((d) => norm(d.n)));
     // Solo platos (sin bebidas, salsas ni agregados sueltos) para que el muro se vea apetitoso.
     const noMuro = /bebida|bebestible|jugo|agua|gaseosa|cerveza|vino|trago|coctel|salsa|agregado|adicional|extra|topping|aderezo/;
     const resto = data.platos.filter((d) => d.im && !d.so && cerca(d) && d.p >= 2500 && !noMuro.test(norm(d.cat + " " + d.n)) && !arriba.has(norm(d.n)))
@@ -981,7 +979,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
       const k = norm(d.n); if (vistos.has(k)) continue;
       vistos.add(k); feed.push(d);
     }
-    return { volver: volver.slice(0, 12), masPedido, paraTi, personal, baratos, dulces, ofertas, semana, feed };
+    return { volver: volver.slice(0, 12), masPedido, paraTi, personal, baratos, dulces, ofertas, feed };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, L, mode, porId, antIdx, senal, pedidos, hist]);
   const ofertas = secciones.ofertas;
@@ -1011,21 +1009,6 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
 
   const prevFit = useMemo(() => [...near.cli.filter((l) => (l.km ?? 99) < 5).slice(0, 3), ...near.sc.slice(0, 6)].map((l) => l.id), [near]);
   const rail = (ds: MkPlato[], rk = false) => <Carrusel cls="rail" n={ds.length} foto>{ds.map((d, i) => dcard(d, rk && i < 3 ? i + 1 : 0))}</Carrusel>;
-  // Mosaico «Recomendados de la semana»: foto completa con nombre y precio encima (sin el local).
-  const btile = (d: MkPlato, big: boolean) => {
-    const l = loc(d.l);
-    // Sin el nombre del local (buscador de platos): solo avisamos si está cerrado o sin despacho/retiro hoy.
-    const m = lineaDc(l);
-    const pc = pct(d);
-    const tag: React.ReactNode = pc >= 5 ? <span className="dsc">-{pc}%</span> : d.dt === "VEGAN" ? <span className="bt-tg veg"><Leaf />Vegano</span> : d.dt === "VEGETARIAN" ? <span className="bt-tg veg"><Leaf />Vegetariano</span> : null;
-    return (
-      <button key={d.id} type="button" className={`bto${big ? " bt-l" : ""}`} onClick={() => verPlato(d)}>
-        <img src={img(d.im, big ? 828 : 640)} alt="" loading="lazy" />
-        {tag}
-        <span className="bt-tx"><b>{d.n}</b>{m ? <small>{m}</small> : null}<em>{d.op ? <s>{$$(d.op)}</s> : null}{$$(d.p)}</em></span>
-      </button>
-    );
-  };
   const seccion = (id: string, titulo: string, sub: string, ds: MkPlato[], ver?: () => void, rk = false) => (
     <div className="sec" id={id}>
       <div className="sh"><h2>{titulo}{sub ? <small>{sub}</small> : null}</h2>{ver ? <a onClick={ver}>Ver todo</a> : null}</div>
@@ -1052,10 +1035,20 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   const feedFin = nFeed >= secciones.feed.length;
   useEffect(() => {
     const el = feedEnd.current;
-    if (!el || feedFin || view !== "inicio" || typeof IntersectionObserver === "undefined") return;
-    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) setNFeed((n) => n + 20); }, { rootMargin: "900px" });
-    io.observe(el);
-    return () => io.disconnect();
+    if (!el || feedFin || view !== "inicio") return;
+    // Carga 20 más cuando el final del muro está cerca, pero solo si la persona bajó desde la última carga:
+    // si el muro quedara corto por algún motivo (fotos que fallan), no se encadenan cargas solas hasta traer todo.
+    let raf = 0;
+    const revisar = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        if (el.getBoundingClientRect().top > innerHeight + 900) return;
+        if (nFeed > 20 && scrollY < feedY.current + 400) return;
+        feedY.current = scrollY; setNFeed((n) => n + 20);
+      });
+    };
+    addEventListener("scroll", revisar, { passive: true }); revisar();
+    return () => { removeEventListener("scroll", revisar); cancelAnimationFrame(raf); };
   }, [feedFin, view, cols, nFeed]);
   const sinFoto = (e: React.SyntheticEvent<HTMLImageElement>) => { const c = e.currentTarget.closest(".mur") as HTMLElement | null; if (c) c.style.display = "none"; };
   const pin = (it: PinIt) => {
@@ -1063,7 +1056,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
       const a = it.ant;
       return (
         <div key={"a-" + a.k} className="mur mant" onClick={() => go(a.k)}>
-          <div className="ph"><img src={img(a.im, 480)} alt="" loading="lazy" onError={sinFoto} /></div>
+          <div className="ph"><img src={img(a.im, 640)} alt="" loading="lazy" onError={sinFoto} /></div>
           <div className="mb"><small>{a.c} platos cerca</small><b>{a.n}</b></div>
         </div>
       );
@@ -1076,7 +1069,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     return (
       <div key={d.id} className="mur" onClick={() => verPlato(d)}>
         <div className="ph" style={{ aspectRatio: `1 / ${pinR(d.id)}` }}>
-          <img src={img(d.im, 480)} alt="" loading="lazy" onError={sinFoto} />
+          <img src={img(d.im, 640)} alt="" loading="lazy" onError={sinFoto} />
           {pc >= 5 ? <span className="dsc">-{pc}%</span> : np >= 5 ? <span className="rkp"><Fire s={12} />Más pedido</span> : null}
           {vegB(d)}
         </div>
@@ -1612,15 +1605,8 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
             {secciones.volver.length ? seccion("mk-volver", "Volver a pedir", "Lo que ya pediste, a un toque", secciones.volver) : null}
             {secciones.paraTi.length >= 2 ? seccion("mk-parati", "Para ti", secciones.personal ? "Inspirado en lo que pediste y buscaste" : `Lo más rico cerca de ${short}`, secciones.paraTi) : null}
             {secciones.masPedido.length >= 4 ? seccion("mk-mas", "Lo más pedido", "", secciones.masPedido, () => abrirVista("mas"), true) : null}
-            {secciones.semana.length >= 5 ? (
-              <div className="sec" id="mk-semana">
-                <div className="sh"><h2>Recomendados de la semana</h2></div>
-                {/* Mosaico: un plato grande y cuatro chicos (diseño v2 aprobado por el dueño, dic 2026). */}
-                <div className="bento">{secciones.semana.map((d, i) => btile(d, i === 0))}</div>
-              </div>
-            ) : null}
 
-            <div className="sec"><div className="sh"><h2>Cerca de ti<small>{mode === "local" ? "Para ir ahora, ordenados por distancia" : mode === "retiro" ? "Para retirar camino a casa" : "Ordenados por distancia"}</small></h2><a onClick={() => go("", "mapa")}>Ver mapa</a></div>
+            <div className="sec"><div className="sh"><h2>Cerca de ti</h2><a onClick={() => go("", "mapa")}>Ver mapa</a></div>
               <div className="map hmap" ref={prevRef}>
                 {gFail || !data.mapsKey ? mapBox(prevIds, "prev") : null}
                 {mapVis && !gFail && data.mapsKey ? (
