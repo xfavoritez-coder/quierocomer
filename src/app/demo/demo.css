@@ -1382,3 +1382,13 @@
   .mk .top.hi .hr1{gap:8px;margin-right:0}
   .mk .top.hi .hr1 .av,.mk .top.hi .hr1 .cico.av{width:40px;height:40px}
 }
+
+/* Portada v6: sin pestañas; encabezado crema distinto a la página, buscador y botones blancos */
+.mk .top{background:#FFF6DF;border-bottom-color:#F3E6C4}
+.mk .top .sbox,.mk .top.hi .hsr .sbox{background:#fff;box-shadow:0 1px 3px rgba(168,110,0,.08),0 0 0 1px #F0DFB4}
+.mk .top .av,.mk .top.hi .hr1 .av,.mk .top.hi .hr1 .cico.av{background:#fff;box-shadow:0 0 0 1px #F0DFB4}
+@media (hover:hover){ .mk .top .av:hover,.mk .top.hi .hr1 .av:hover{background:#FFFCF4} }
+.mk .top.hi{border-bottom-color:#F3E6C4}
+.mk .top.hi.sc{border-bottom-color:#EBD9A8}
+.mk .top.hi .sfil{display:flex}
+.mk main>.w>.sec:first-child,.mk main>.w>div:first-child{margin-top:8px}

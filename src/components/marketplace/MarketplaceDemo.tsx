@@ -1120,9 +1120,9 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   const [ronda, setRonda] = useState(0);
   const [hf, setHf] = useState<{ max: number; dt: "" | "VEGAN" | "VEG" }>({ max: 0, dt: "" });
   const nFil = (hf.max ? 1 : 0) + (hf.dt ? 1 : 0);
-  // Pestañas de la portada: Explorar (todo), Despacho y Retiro (solo lo que se puede pedir aquí) e Ir al local.
-  const [exp, setExp] = useState(true);
-  const soloPedir = mode === "retiro" || (mode === "despacho" && !exp);
+  // Sin pestañas en la portada: el modo (despacho, retiro, ir al local) se elige en el selector de ubicación.
+  // Despacho muestra todo; Retiro muestra solo lo que se puede pedir para retirar.
+  const soloPedir = mode === "retiro";
   // Favoritos (corazón en las tarjetas): quedan en este navegador.
   const [favs, setFavs] = useState<string[]>([]);
   useEffect(() => { setFavs(leer<string[]>("qc-demo-fav", []).filter((x) => typeof x === "string").slice(0, 200)); }, []);
@@ -1216,7 +1216,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ideas, fotoMala]);
-  useEffect(() => { setRonda(0); }, [hf, mode, exp]);
+  useEffect(() => { setRonda(0); }, [hf, mode]);
   // La ronda siguiente se precarga para que «Ver otras ideas» cambie al tiro.
   useEffect(() => {
     const rs = ideas.rondas; if (rs.length < 2) return;
@@ -1959,7 +1959,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
           <div className="ide-0">
             {soloPedir ? `Ahora no hay platos para pedir con ${mode === "retiro" ? "retiro" : "despacho"} cerca${nFil ? " con esos filtros" : ""}.` : "No encontramos ideas con esos filtros."}
             {nFil ? <button type="button" className="lnk" onClick={() => setHf({ max: 0, dt: "" })}>Quitar filtros</button> : null}
-            {soloPedir ? <button type="button" className="lnk" onClick={() => ponerTab("exp")}>Ver todo</button> : null}
+            {soloPedir ? <button type="button" className="lnk" onClick={() => setMode("despacho")}>Ver todo</button> : null}
           </div>
         )}
       </div>
@@ -1978,16 +1978,6 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
       <Carrusel cls="rail lugr" n={lugares.length} foto>{lugares.map(lugarCard)}</Carrusel>
     </div>
   ) : null);
-  // Pestañas bajo el buscador: cómo quieres comer.
-  const TABS: [string, string][] = [["exp", "Explorar"], ["despacho", "Despacho"], ["retiro", "Retiro"], ["local", "Ir al local"]];
-  const tabAct = mode === "despacho" ? (exp ? "exp" : "despacho") : mode;
-  const ponerTab = (k: string) => { if (k === "exp") { setExp(true); setMode("despacho"); } else { setExp(false); setMode(k as Mode); } };
-  const tabsBar = () => (
-    <div className="mtb">
-      <nav className="mtabs" aria-label="Cómo quieres comer">{TABS.map(([k, t]) => <button key={k} type="button" className={tabAct === k ? "on" : ""} aria-pressed={tabAct === k} onClick={() => ponerTab(k)}>{t}</button>)}</nav>
-      <button type="button" className="gh fbt-d" onClick={() => setModal({ k: "fil" })}><Ic n="fil" s={17} /> Filtros{nFil ? <span className="cnt">{nFil}</span> : null}</button>
-    </div>
-  );
   // Tarjeta simple de las secciones de la portada: foto, nombre y «$precio · Local» (o el precio de antes si es oferta).
   const scard = (d: MkPlato) => {
     const pc = pct(d);
@@ -2240,7 +2230,6 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
       {base === "inicio" ? (
         <main>
           <div className="w">
-            {tabsBar()}
             {valorarCard()}
             {mode === "local" ? lugaresSec() : null}
             {ideasBloque()}
