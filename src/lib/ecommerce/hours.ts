@@ -151,6 +151,26 @@ export function getOpenStatus(hours: EcommerceHours, now: Date = chileNow()): Op
   return { ...weekly, closure, closedByClosure: false };
 }
 
+/** Próxima apertura a partir de mañana (para cuando está cerrado el resto del día).
+ *  Escanea hasta 7 días hacia adelante buscando el próximo día que atiende y
+ *  devuelve su etiqueta ("mañana" o el nombre del día) y la hora de apertura.
+ *  Null si el horario está desactivado o no abre ningún día. */
+export function nextOpening(
+  hours: EcommerceHours,
+  now: Date = chileNow(),
+): { dayLabel: string; from: string } | null {
+  if (!hours.enabled) return null;
+  for (let off = 1; off <= 7; off++) {
+    const d = new Date(now);
+    d.setDate(now.getDate() + off);
+    const day = hours.days[String(d.getDay())];
+    if (day && day.open) {
+      return { dayLabel: off === 1 ? "mañana" : DAY_NAMES[d.getDay()], from: day.from };
+    }
+  }
+  return null;
+}
+
 /** Resuelve la disponibilidad efectiva combinando horario semanal, cierres
  *  programados y los métodos de entrega que ofrece la tienda. Es la fuente de
  *  verdad para el storefront y el checkout (bloqueo por método). */
