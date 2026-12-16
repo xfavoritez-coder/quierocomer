@@ -82,6 +82,10 @@
 .mk .sh h2{font-weight:800;font-size:clamp(19px,2.2vw,23px);letter-spacing:-.02em}
 .mk .sh small{display:block;font-size:13px;color:var(--t2);font-weight:500;letter-spacing:0;margin-top:2px}
 .mk .sh a,.mk .lnk{font-weight:700;font-size:13.5px;color:var(--sat);white-space:nowrap;cursor:pointer}
+.mk .sh-go{display:inline-flex;align-items:center;gap:10px;padding:0;margin:0;border:0;background:none;font:inherit;color:inherit;letter-spacing:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.mk .sh-go i{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:#F1EFEE;color:var(--t);flex:none;transition:background .15s,transform .15s}
+@media (hover:hover){.mk .sh-go:hover i{background:#E7E5E4;transform:translateX(2px)}}
+.mk .sh-go:focus-visible{outline:2px solid var(--a);outline-offset:4px;border-radius:6px}
 .mk .cats{display:flex;gap:12px;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x mandatory}
 .mk .cats::-webkit-scrollbar{display:none}
 .mk .cat{flex:none;position:relative;width:118px;height:150px;border-radius:18px;overflow:hidden;scroll-snap-align:start;text-align:left}

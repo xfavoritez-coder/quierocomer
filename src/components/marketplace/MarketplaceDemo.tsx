@@ -36,7 +36,7 @@ type Modal =
 // ── Íconos ────────────────────────────────────────────────
 const P: Record<string, string> = {
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
-  plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>', chev: '<path d="m6 9 6 6 6-6"/>', right: '<path d="m9 6 6 6-6 6"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>', chev: '<path d="m6 9 6 6 6-6"/>', right: '<path d="m9 6 6 6-6 6"/>', arr: '<path d="M5 12h14M13 6l6 6-6 6"/>',
   back: '<path d="m15 6-6 6 6 6"/>', up: '<path d="m6 15 6-6 6 6"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
   sort: '<path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/>',
   bag: '<path d="M5 8h14l-1 13H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>', cart: '<circle cx="9.5" cy="19.5" r="1.5"/><circle cx="17.5" cy="19.5" r="1.5"/><path d="M2.5 3.5h2.3l2.4 11.1a1.6 1.6 0 0 0 1.6 1.3h8.6a1.6 1.6 0 0 0 1.6-1.2L21 7.5H5.7"/>', bike: '<circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="M6 17h4l3-7h3l2 7M10 10h3"/>',
@@ -1170,9 +1170,11 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
 
   const prevFit = useMemo(() => [...near.cli.filter((l) => (l.km ?? 99) < 5).slice(0, 3), ...near.sc.slice(0, 6)].map((l) => l.id), [near]);
   const rail = (ds: MkPlato[], rk = false) => <Carrusel cls="rail" n={ds.length} foto>{ds.map((d, i) => dcard(d, rk && i < 3 ? i + 1 : 0))}</Carrusel>;
+  // Título de sección que lleva a «ver todo»: el título mismo con una flecha al lado (sin «Ver todo» a la derecha).
+  const shGo = (titulo: string, ver: () => void) => <button type="button" className="sh-go" onClick={ver}>{titulo}<i aria-hidden><Ic n="arr" s={15} w={2.4} /></i></button>;
   const seccion = (id: string, titulo: string, sub: string, ds: MkPlato[], ver?: () => void, rk = false) => (
     <div className="sec" id={id}>
-      <div className="sh"><h2>{titulo}{sub ? <small>{sub}</small> : null}</h2>{ver ? <a onClick={ver}>Ver todo</a> : null}</div>
+      <div className="sh"><h2>{ver ? shGo(titulo, ver) : titulo}{sub ? <small>{sub}</small> : null}</h2></div>
       {rail(ds, rk)}
     </div>
   );
@@ -1800,7 +1802,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
             {secciones.paraTi.length >= 2 ? seccion("mk-parati", "Para ti", secciones.personal ? "Inspirado en lo que pediste y buscaste" : `Lo más rico cerca de ${short}`, secciones.paraTi) : null}
             {secciones.masPedido.length >= 4 ? seccion("mk-mas", "Lo más pedido", "", secciones.masPedido, () => abrirVista("mas"), true) : null}
 
-            <div className="sec"><div className="sh"><h2>Cerca de ti</h2><a onClick={() => go("", "mapa")}>Ver mapa</a></div>
+            <div className="sec"><div className="sh"><h2>{shGo("Cerca de ti", () => go("", "mapa"))}</h2></div>
               <div className="map hmap" ref={prevRef}>
                 {gFail || !data.mapsKey ? mapBox(prevIds, "prev") : null}
                 {mapVis && !gFail && data.mapsKey ? (
