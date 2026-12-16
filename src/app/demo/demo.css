@@ -757,3 +757,22 @@
 
 /* Resultados: el precio normal tachado va bajo el precio de oferta (si no, el botón Agregar lo tapaba en celular). */
 .mk .ri .pr.of .op{display:block;margin:1px 0 0;font-size:13px}
+
+/* Ficha de plato diseño C (dic 2026): borde suave, sin nombre del local, + junto al precio. */
+.mk .dc{display:flex;flex-direction:column;border:1px solid #EEEDEA;border-radius:18px;background:#fff;padding:6px;box-shadow:0 1px 3px rgba(68,64,60,.05);transition:border-color .15s,box-shadow .15s}
+@media (hover:hover){ .mk .dc:hover{border-color:#E4E1DB;box-shadow:0 4px 14px rgba(68,64,60,.08)} }
+.mk .dc .ph{border-radius:13px}
+.mk .dc .ph .veg{top:auto;bottom:8px;left:8px}
+.mk .dc .dcb{display:flex;flex-direction:column;flex:1;min-width:0;padding:8px 4px 2px}
+.mk .dc .dck{display:flex;align-items:center;gap:4px;font-size:11.5px;font-weight:600;line-height:1.3;color:#A86E00;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mk .dc h4{font-size:14px;font-weight:600;line-height:1.3;color:#44403C;margin-top:0;min-height:2.6em}
+.mk .dc .dcb .mpc{margin-top:4px}
+.mk .dc .dcf{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:6px;margin-top:auto;padding-top:8px}
+.mk .dc .dcp{display:flex;flex-direction:column;min-width:0;line-height:1.2}
+.mk .dc .dcp b{font-size:15px;font-weight:700;color:#44403C;white-space:nowrap}
+.mk .dc .dcp s{font-size:11.5px;color:#A8A29E;margin-top:1px;white-space:nowrap}
+.mk .dc .dcp small{font-size:11.5px;color:#A8A29E;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mk .dc .dcf .add{position:static;flex:none;width:34px;height:34px;box-shadow:none}
+.mk .dc .dcf .qt{position:static;flex:none;height:34px;gap:4px;padding:0 3px;margin-left:auto}
+.mk .dc .dcf .qt i{width:28px;height:28px}
+.mk .dc .dcf .scb{flex:none;margin-left:auto;margin-bottom:6px}

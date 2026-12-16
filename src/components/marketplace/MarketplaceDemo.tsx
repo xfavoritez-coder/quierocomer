@@ -648,20 +648,30 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
       <i onClick={() => dec(d)}><Ic n="minus" s={14} c={cls === "qt" ? "#fff" : "#A86E00"} w={2.8} /></i><b>{qty(d)}</b><i onClick={() => inc(d)}><Ic n="plus" s={14} c={cls === "qt" ? "#fff" : "#A86E00"} w={2.8} /></i>
     </div>
   );
+  // Ficha de plato (diseño C, dic 2026): foto, nombre y precio. Sin el nombre del local:
+  // somos un buscador de platos; quién lo prepara se ve al entrar al plato.
   const dcard = (d: MkPlato, rk = 0, pub = true, en = "") => {
     const l = loc(d.l);
     let act: React.ReactNode = null;
-    if (puedeAgregar(d.l)) act = d.so ? <span className="scb">Agotado</span> : qty(d) && d.oq === 0 ? stepper(d, "qt") : <div className="add" onClick={(e) => { e.stopPropagation(); inc(d); }}><Ic n="plus" s={18} c="#fff" w={2.8} /></div>;
-    else if (l.cli && mode !== "local") act = <span className="scb">No disponible</span>;
+    if (puedeAgregar(d.l)) act = d.so ? <span className="scb">Agotado</span> : qty(d) && d.oq === 0 ? stepper(d, "qt") : <div className="add" role="button" aria-label="Agregar" onClick={(e) => { e.stopPropagation(); inc(d); }}><Ic n="plus" s={18} c="#fff" w={2.8} /></div>;
     const pc = pct(d);
+    // El estado solo aparece cuando importa (cerrado, o sin despacho/retiro hoy). Abierto no se dice.
+    // Si no se puede pedir, lo dice este mismo texto (sin otra etiqueta al lado que no cabe).
+    const e0 = estadoTxt(l);
+    const hora = e0 && !l.open ? /a las (\d{1,2}:\d{2})/.exec(e0)?.[1] : null;
+    const est = e0 ? (!l.open ? (hora ? `Abre ${hora}` : "Cerrado") : e0) : l.cli && mode !== "local" && !puedeAgregar(d.l) ? "No disponible" : null;
     return (
       <div key={d.id} className="dc" onClick={() => verPlato(d)}>
-        <div className={`ph${pc >= 5 ? " hd" : ""}${rk ? " rkp" : ""}`}><img src={img(d.im)} alt="" loading="lazy" />{pc >= 5 ? <span className="dsc">-{pc}%</span> : null}{rk ? <span className="mpd"><Fire s={13} />{rk === 1 ? "Más pedido" : `${rk}º más pedido`}</span> : null}{act}{vegB(d)}</div>
-        {pub ? pideLn(l) : null}
-        <h4>{d.n}</h4>
-        {en ? <span className="mpc"><Fire s={12} />Más pedido en {en}</span> : null}
-        <div className={`pr${d.op ? " of" : ""}`}>{$$(d.p)}{d.op ? <s className="op">{$$(d.op)}</s> : null}</div>
-        {pub ? <div className="dloc ell" onClick={(e) => { e.stopPropagation(); openLocal(d.l); }}><b>{l.n}</b>{l.com && !l.n.toLowerCase().includes(l.com.toLowerCase()) ? ` · ${l.com}` : ""}</div> : <div className="lc ell">{l.km != null ? kmTxt(l.km) : ""}</div>}
+        <div className="ph"><img src={img(d.im)} alt="" loading="lazy" />{pc >= 5 ? <span className="dsc">-{pc}%</span> : null}{vegB(d)}</div>
+        <div className="dcb">
+          {rk ? <span className="dck"><Fire s={12} />{rk === 1 ? "El más pedido" : `${rk}.º más pedido`}</span> : null}
+          <h4>{d.n}</h4>
+          {en ? <span className="mpc"><Fire s={12} />Más pedido en {en}</span> : null}
+          <div className="dcf">
+            <div className="dcp"><b>{$$(d.p)}</b>{d.op ? <s>{$$(d.op)}</s> : null}{est ? <small>{est}</small> : null}</div>
+            {act}
+          </div>
+        </div>
       </div>
     );
   };
@@ -969,23 +979,21 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   const nCli = prevIds.filter((id) => loc(id).cli).length;
   const prevFit = useMemo(() => [...near.cli.filter((l) => (l.km ?? 99) < 5).slice(0, 3), ...near.sc.slice(0, 6)].map((l) => l.id), [near]);
   const rail = (ds: MkPlato[], rk = false) => <Carrusel cls="rail" n={ds.length} foto>{ds.map((d, i) => dcard(d, rk && i < 3 ? i + 1 : 0))}</Carrusel>;
-  // Mosaico «Para ti»: foto completa con nombre, local, tiempo y precio encima.
+  // Mosaico «Para ti»: foto completa con nombre y precio encima (sin el local).
   const btile = (d: MkPlato, big: boolean) => {
     const l = loc(d.l);
+    // Sin el nombre del local (buscador de platos): solo avisamos si está cerrado o sin despacho/retiro hoy.
     let m = "";
-    if (mode !== "local" && l.cli) {
-      const e0 = estadoTxt(l);
-      if (e0 && !l.open) { const h = /a las (\d{1,2}:\d{2})/.exec(e0)?.[1]; m = h ? `Abre ${h}` : "Cerrado"; }
-      else if (e0) m = e0;
-      else { const t = mode === "retiro" ? tiempo(l.tPick) : tiempo(l.tDel); if (t) m = big ? `${mode === "retiro" ? "Listo en" : "Despacho"} ${t}` : t; }
-    } else if (l.km != null) m = kmTxt(l.km);
+    const e0 = estadoTxt(l);
+    if (e0 && !l.open) { const h = /a las (\d{1,2}:\d{2})/.exec(e0)?.[1]; m = h ? `Abre ${h}` : "Cerrado"; }
+    else if (e0) m = e0;
     const pc = pct(d);
     const tag: React.ReactNode = pc >= 5 ? <span className="bt-tg">-{pc}%</span> : d.dt === "VEGAN" ? <span className="bt-tg veg"><Leaf />Vegano</span> : d.dt === "VEGETARIAN" ? <span className="bt-tg veg"><Leaf />Vegetariano</span> : null;
     return (
       <button key={d.id} type="button" className={`bto${big ? " bt-l" : ""}`} onClick={() => verPlato(d)}>
         <img src={img(d.im, big ? 828 : 640)} alt="" loading="lazy" />
         {tag}
-        <span className="bt-tx"><b>{d.n}</b><small>{l.n}{m ? ` · ${m}` : ""}</small><em>{$$(d.p)}{d.op ? <s>{$$(d.op)}</s> : null}</em></span>
+        <span className="bt-tx"><b>{d.n}</b>{m ? <small>{m}</small> : null}<em>{$$(d.p)}{d.op ? <s>{$$(d.op)}</s> : null}</em></span>
       </button>
     );
   };
