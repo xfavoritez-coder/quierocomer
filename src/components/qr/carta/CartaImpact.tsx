@@ -1283,9 +1283,9 @@ export default function CartaImpact({
       {/* Announcement banner — between logo row and category chips */}
       {hasBannerActive && (
         <div style={{ padding: `6px 0 ${showFixedCatNav ? "10px" : "4px"}` }}>
-          {announcements && announcements.length > 0
-            ? <AnnouncementBanner announcements={announcements} variant="glass" accentColor={(restaurant as any).cartaAccentColor} />
-            : <HappyHourBanner happyHours={happyHours || []} />}
+          {/* Horario especial y aviso pueden convivir (dic 2026): antes el aviso escondía la cinta del horario. */}
+          {hasActiveHH && <HappyHourBanner happyHours={happyHours || []} />}
+          {announcements && announcements.length > 0 && <div style={hasActiveHH ? { marginTop: 8 } : undefined}><AnnouncementBanner announcements={announcements} variant="glass" accentColor={(restaurant as any).cartaAccentColor} /></div>}
         </div>
       )}
 

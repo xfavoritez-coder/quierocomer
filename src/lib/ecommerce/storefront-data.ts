@@ -6,7 +6,7 @@
 import { gruposRepetibles } from "@/lib/modificadores/repetibles";
 import { unstable_cache } from "next/cache";
 import { datosTransferenciaDe, type DatosTransferencia } from "@/lib/ecommerce/transferencia";
-import { anunciosDe, type Anuncio } from "@/lib/ecommerce/anuncios";
+import { anunciosDe, anunciosDeHorarios, type Anuncio } from "@/lib/ecommerce/anuncios";
 import { prisma } from "@/lib/prisma";
 import { direccionConDetalle } from "@/lib/communeUtils";
 import { filasApp, ocultosEnCanal, preciosEnCanal, visibleEnApp } from "@/lib/carta/canales";
@@ -601,6 +601,8 @@ export interface StorefrontLive {
   pickupEnabled: boolean;
   // id de plato → precio/disponibilidad vigentes (solo los que difieren se mezclan)
   products: Record<string, { price: number; original_price: number | null; is_happy_hour: boolean; is_sold_out: boolean; promo_name?: string | null; promo_id?: string | null; daily_badge?: boolean }>;
+  /** Cinta de los horarios especiales del canal tienda (en vivo: un horario nuevo sale sin esperar el caché). */
+  anunciosHorario?: Anuncio[];
 }
 
 /**
@@ -661,7 +663,8 @@ export async function loadEcommerceLive(key: string, opts?: { fromApp?: boolean 
     const pricing = promoPricing(promo, dishEffectivePricing(d, activeHHs, fromApp, precioCanal), d.price, precioCanal);
     products[d.id] = { ...pricing, is_sold_out: dishSoldOut(d), promo_name: promo?.promoName ?? null, promo_id: promo?.id ?? null, daily_badge: promo != null && (promo.daysOfWeek?.length ?? 0) > 0 };
   }
-  return { openStatus: avail.openStatus, deliveryEnabled: avail.deliveryEnabled, pickupEnabled: avail.pickupEnabled, products };
+  const anunciosHorario = anunciosDeHorarios((r.happyHours as any[]).filter((h) => appliesToChannel(h, "ecommerce")));
+  return { openStatus: avail.openStatus, deliveryEnabled: avail.deliveryEnabled, pickupEnabled: avail.pickupEnabled, products, anunciosHorario };
 }
 
 /**
@@ -674,7 +677,11 @@ export async function getEcommerceStorefront(key: string, opts?: { fromApp?: boo
   let live: StorefrontLive | null = null;
   try { live = await loadEcommerceLive(key, opts); } catch { live = null; }
   if (!live) return base;
-  const tenant: StoreTenant = { ...base.tenant, openStatus: live.openStatus, deliveryEnabled: live.deliveryEnabled, pickupEnabled: live.pickupEnabled };
+  const tenant: StoreTenant = {
+    ...base.tenant, openStatus: live.openStatus, deliveryEnabled: live.deliveryEnabled, pickupEnabled: live.pickupEnabled,
+    // Anuncios del dueño primero y después la cinta de los horarios especiales (si hay varios, rotan).
+    anuncios: live.anunciosHorario?.length ? [...(base.tenant.anuncios || []), ...live.anunciosHorario] : base.tenant.anuncios,
+  };
   const products = base.products.map((p) => {
     const o = live!.products[p.id];
     if (!o) return p;

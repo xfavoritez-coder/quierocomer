@@ -95,6 +95,33 @@ export function anunciosDe(storeConfig: unknown): Anuncio[] {
   return limpiarAnuncios(o.anuncios).filter((a) => a.activo);
 }
 
+/** Horarios especiales (Mi carta › Horarios especiales) como cinta de la tienda online (dueño, dic 2026): antes solo
+ *  bajaban los precios y la cinta salía únicamente en la carta QR. Mismo texto que la cinta de la carta; se muestra en
+ *  los días y horas del horario (lo decide el navegador, como los demás anuncios). */
+export function anunciosDeHorarios(hhs: { id: string; name?: string | null; days?: number[] | null; startTime?: string | null; endTime?: string | null; discountType?: string | null; discountValue?: number | null; bannerText?: string | null; bannerColor?: string | null; isActive?: boolean | null }[]): Anuncio[] {
+  const out: Anuncio[] = [];
+  for (const h of hhs || []) {
+    if (h.isActive === false) continue;
+    const dias = [...new Set((h.days || []).map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))].sort();
+    if (!dias.length) continue; // sin días no corre nunca (igual que en la carta)
+    const desde = typeof h.startTime === "string" && HORA.test(h.startTime) ? h.startTime : null;
+    const hasta = typeof h.endTime === "string" && HORA.test(h.endTime) ? h.endTime : null;
+    // Igual que el precio (lib/happyHour: desde <= hora < hasta): un horario que cruza la medianoche no rebaja nada,
+    // así que tampoco se anuncia.
+    if (!desde || !hasta || desde >= hasta) continue;
+    const v = Math.round(Number(h.discountValue) || 0).toLocaleString("es-CL");
+    const nombre = str(h.name, 80) || "Horario especial";
+    const texto = str(h.bannerText, 140) || (h.discountType === "FIXED_PRICE" ? `${nombre} — Todo a $${v}` : h.discountType === "FIXED_AMOUNT" ? `${nombre} — $${v} de descuento` : `${nombre} — ${v}% de descuento`).slice(0, 140);
+    const color = typeof h.bannerColor === "string" && HEX.test(h.bannerColor) ? h.bannerColor.toUpperCase() : COLORES_ANUNCIO[0];
+    out.push({
+      id: `hh-${String(h.id).replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 36)}`, activo: true, texto, codigo: null, color, icono: "ninguno",
+      dias: dias.length === 7 ? [] : dias, desde: null, hasta: null, horaDesde: desde, horaHasta: hasta,
+      link: null, cerrable: false, movimiento: false, donde: "ambos",
+    });
+  }
+  return out.slice(0, 5);
+}
+
 /** Fecha, día y hora actuales en Chile. */
 export function ahoraChile(d = new Date()): { fecha: string; dia: number; hora: string } {
   const p = Object.fromEntries(

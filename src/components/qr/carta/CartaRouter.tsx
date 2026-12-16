@@ -282,7 +282,8 @@ export default function CartaRouter(props: Props) {
         {props.menuGroups && props.activeMenuSlug && effectiveView !== "impact" && (
           <MenuSwitcher menuGroups={props.menuGroups} activeMenuSlug={props.activeMenuSlug} accentColor={(props.restaurant as any).cartaAccentColor} />
         )}
-        {effectiveView !== "impact" && !(props.announcements?.length) && <HappyHourBanner happyHours={props.happyHours || []} />}
+        {/* Cinta del horario especial: antes se escondía si el local tenía un aviso activo (dueño, dic 2026). */}
+        {effectiveView !== "impact" && <HappyHourBanner happyHours={props.happyHours || []} />}
         {showLobby && !lobbyDismissed ? (
           <CategoryLobby
             categories={props.categories}
