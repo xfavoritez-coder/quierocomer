@@ -936,3 +936,12 @@
 .mk .fx .mur .ph img{opacity:0;transition:opacity .6s ease}
 .mk .fx .mur .ph img[data-ok]{opacity:1}
 @media (prefers-reduced-motion:reduce){ .mk .fx .mur[data-v]{animation:none} .mk .fx .mur .ph img{opacity:1;transition:none} }
+
+/* Filas que se deslizan, de borde a borde en celular y tablet (dueño, dic 2026): la primera tarjeta parte alineada
+   con el margen de la página, pero al deslizar se cortan en el borde de la pantalla, no en el margen blanco.
+   El espacio del final es un elemento (::after) y no padding, porque Safari a veces ignora el padding final al deslizar. */
+@media (max-width:979px){
+  .mk .car .rail,.mk .chips{margin-left:calc(-1 * var(--g));margin-right:calc(-1 * var(--gr));padding-left:var(--g);padding-right:0;scroll-padding-left:var(--g);scroll-padding-right:var(--gr)}
+  .mk .car .rail::after,.mk .chips::after{content:"";flex:0 0 max(1px,calc(var(--gr) - 14px))}
+  .mk .chips::after{flex-basis:max(1px,calc(var(--gr) - 8px))}
+}
