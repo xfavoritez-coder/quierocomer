@@ -35,7 +35,9 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
   const q = one(sp.q).trim().slice(0, 80);
   const origen = one(sp.origen);
   const estado = one(sp.estado);
-  const orden = one(sp.orden) === "registro" ? "registro" : "actividad";
+  // Orden por defecto (dueño, dic 2026): primero los que tienen fecha para seguir, de la más antigua a la más nueva
+  // (los atrasados y los de hoy quedan arriba); después el resto por última actividad.
+  const orden = one(sp.orden) === "registro" ? "registro" : one(sp.orden) === "actividad" ? "actividad" : "seguir";
   const pagina = Math.max(1, parseInt(one(sp.p)) || 1);
   // Filtro «QuieroComer» (dueño, dic 2026): clientes con plan, en prueba o los que aún no lo son.
   const qcf = ["cliente", "prueba", "no"].includes(one(sp.qc)) ? one(sp.qc) : "";
@@ -81,7 +83,7 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
     prisma.lead.count({ where }),
     prisma.lead.findMany({
       where,
-      orderBy: orden === "registro" ? { createdAt: "desc" } : { updatedAt: "desc" },
+      orderBy: orden === "registro" ? { createdAt: "desc" } : orden === "actividad" ? { updatedAt: "desc" } : [{ crmFollowUpAt: { sort: "asc", nulls: "last" } }, { updatedAt: "desc" }],
       skip: (pagina - 1) * POR_PAGINA,
       take: POR_PAGINA,
       select: { id: true, localName: true, ownerName: true, whatsapp: true, email: true, generatedSlug: true, city: true, commune: true, crmStatus: true, crmFollowUpAt: true, createdAt: true, updatedAt: true, convertedToOwnerId: true, activatedAt: true, sellerId: true, captureSource: true, crmNotes: true, seller: { select: { name: true } } },
@@ -101,7 +103,7 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
   const cuenta = (estados: readonly string[] | null) => porEstado.filter((r) => !estados || estados.includes(r.crmStatus)).reduce((a, r) => a + r._count._all, 0);
   const href = (cambios: Record<string, string | number | null>) => {
     const u = new URLSearchParams();
-    const actual: Record<string, string> = { ver, q, origen, estado, qc: qcf, prod: prodf, orden: orden === "registro" ? "registro" : "", p: pagina > 1 ? String(pagina) : "" };
+    const actual: Record<string, string> = { ver, q, origen, estado, qc: qcf, prod: prodf, orden: orden === "seguir" ? "" : orden, p: pagina > 1 ? String(pagina) : "" };
     for (const [k, v] of Object.entries({ ...actual, ...cambios })) if (v && !(k === "ver" && v === "todos")) u.set(k, String(v));
     const s = u.toString();
     return `/ventas/crm${s ? `?${s}` : ""}`;
@@ -109,6 +111,7 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
   const fmt = (d: Date) => d.toLocaleDateString("es-CL", { day: "2-digit", month: "short", timeZone: "America/Santiago" });
   const paginas = Math.max(1, Math.ceil(total / POR_PAGINA));
   const ahora = msAhora();
+  const hoyTxt = fmt(new Date(ahora));
 
   return (
     <div className="vx">
@@ -148,12 +151,13 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
             {PRODUCTOS_QC.map((p) => <option key={p.id} value={`sin-${p.id}`}>Sin {p.label}</option>)}
           </optgroup>
         </select>
-        <select className="ventas-input" name="orden" defaultValue={orden === "registro" ? "registro" : ""} aria-label="Orden">
-          <option value="">Última actividad</option>
+        <select className="ventas-input" name="orden" defaultValue={orden === "seguir" ? "" : orden} aria-label="Orden">
+          <option value="">Fecha para seguir</option>
+          <option value="actividad">Última actividad</option>
           <option value="registro">Fecha de registro</option>
         </select>
         <FiltrosAuto />
-        {(q || origen || estado || qcf || prodf || orden === "registro") && <Link href={href({ q: null, origen: null, estado: null, qc: null, prod: null, orden: null, p: null })} className="ventas-btn ghost">Limpiar</Link>}
+        {(q || origen || estado || qcf || prodf || orden !== "seguir") && <Link href={href({ q: null, origen: null, estado: null, qc: null, prod: null, orden: null, p: null })} className="ventas-btn ghost">Limpiar</Link>}
       </form>
 
       {leads.length === 0 ? (
@@ -176,7 +180,7 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
                 </div>
                 <span className="crm-pill" style={{ color: st.color, background: `${st.color}1A` }}>{st.label}</span>
                 <div className="w">
-                  {l.crmFollowUpAt && <b style={vencido ? { color: "#C2410C" } : undefined}>Seguir {fmt(l.crmFollowUpAt)}</b>}
+                  {l.crmFollowUpAt && <b style={vencido ? { color: "#C2410C" } : undefined}>Seguir {fmt(l.crmFollowUpAt) === hoyTxt ? "hoy" : fmt(l.crmFollowUpAt)}</b>}
                   <span className="ventas-mono">reg. {fmt(l.createdAt)}</span>
                 </div>
               </Link>
