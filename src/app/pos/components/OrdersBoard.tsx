@@ -76,6 +76,9 @@ interface PosOrderLite {
   assignedTo?: string | null       // nombre del repartidor PROPIO (app QuieroComer Delivery)
   assignedDriverId?: string | null // id del repartidor propio asignado
   opsDeliveredAt?: string | null
+  cashSessionId?: string | null   // caja del cobro (la API devuelve la fila completa)
+  boletaDteId?: string | null     // boleta electrónica emitida al cobrar
+  boletaFolio?: number | null
   _branchId?: string  // set internally in multi-branch mode
 }
 
@@ -1081,11 +1084,13 @@ function CobroStrip({
 // Exportado para reutilizarlo en el panel derecho de Mesas (mismo componente que
 // el detalle de Todos/Retiro/Delivery → los cajeros ven lo mismo en todas partes).
 export function OrderDetailPanel({
-  order, restaurantId, cajaOpen, stageBusy, delifastEnabled, blocked, onStageChange, onCobro, onBlock, onDismissBlock, onClose, onPaid, onRefresh, navigate, inlineHistory, chargesEnabled = true, paymentFromToteat = false, mesaReadyButton = false, hideHeader = false, hideCharge = false,
+  order, restaurantId, cajaOpen, cajaId, stageBusy, delifastEnabled, blocked, onStageChange, onCobro, onBlock, onDismissBlock, onClose, onPaid, onRefresh, navigate, inlineHistory, chargesEnabled = true, paymentFromToteat = false, mesaReadyButton = false, hideHeader = false, hideCharge = false,
 }: {
   order: PosOrderLite
   restaurantId: string
   cajaOpen: boolean
+  /** Id de la caja abierta ahora (para «Corregir cobro»: solo cobros de esta caja). */
+  cajaId?: string | null
   stageBusy: string | null
   delifastEnabled: boolean
   mesaReadyButton?: boolean
@@ -1159,7 +1164,7 @@ export function OrderDetailPanel({
   const [printOpen, setPrintOpen] = useState(false)
   const [printing, setPrinting] = useState<'ticket' | 'kitchen' | 'precuenta' | 'comprobante' | null>(null)
   const [printMsg, setPrintMsg] = useState<string | null>(null)
-  // Cobro hecho en caja (rawPayload.posPayment): habilita «Comprobante de pago» y «Eliminar pago».
+  // Cobro hecho en caja (rawPayload.posPayment): habilita «Comprobante de pago» y «Corregir cobro».
   const pagoCaja = paidReal ? pagoGuardado(order) : null
   const handlePrintComprobante = async () => {
     if (!pagoCaja) return
@@ -1169,18 +1174,44 @@ export function OrderDetailPanel({
     setPrinting(null)
     setTimeout(() => setPrintMsg(null), 3000)
   }
-  // Eliminar pago: el pedido vuelve a «Por pagar» (no se anula). Solo cobros hechos en caja.
+  // Corregir cobro (dueño, dic 2026): para arreglar un cobro mal hecho (medio, monto, descuento o propina).
+  // Deshace el cobro hecho en caja (el pedido NO se anula ni se devuelve plata) y abre al tiro la pantalla de
+  // cobro para cobrarlo bien; si se cierra sin cobrar, queda «Por pagar». Solo con la caja abierta, y el
+  // servidor rechaza si la caja de ese cobro ya se cerró. La boleta ya emitida no se anula: se avisa.
+  const medioCobro = pagoCaja ? (pagoCaja.parts.filter(p => p.amount > 0).map(p => payLabelOf(p.method)).join(' + ') || null) : null
+  // Solo si el cobro quedó en la caja abierta ahora: deshacer uno de una caja ya cerrada descuadraría ese cierre.
+  const puedeCorregir = !!pagoCaja && chargesEnabled && !paymentFromToteat && cajaOpen && order.posStatus !== 'canceled'
+    && (!order.cashSessionId || (!!cajaId && order.cashSessionId === cajaId))
   const [unpaying, setUnpaying] = useState(false)
   const handleUnpay = async () => {
-    if (!window.confirm('¿Eliminar el pago de este pedido? Volverá a quedar «Por pagar» y podrás cobrarlo de nuevo.')) return
+    if (!pagoCaja) return
+    const monto = pagoCaja.parts.reduce((n, p) => n + p.amount, 0)
+    const boleta = order.boletaDteId
+      ? `\n\nLa boleta${order.boletaFolio ? ` N° ${order.boletaFolio}` : ''} ya emitida no se anula. Si el monto cambia, haz una nota de crédito.`
+      : ''
+    if (!window.confirm(`¿Corregir el cobro de este pedido?\n\nSe deshace el cobro${medioCobro ? ` (${medioCobro}${monto > 0 ? `, ${clp(monto)}` : ''})` : ''} y se abre la pantalla de cobro para cobrarlo bien. Si la cierras sin cobrar, el pedido queda «Por pagar».${boleta}`)) return
     setUnpaying(true)
     try {
       const r = await fetch('/api/panel/ecommerce/pos-orders', {
         method: 'PATCH', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ restaurantId: order._branchId || restaurantId, id: order.id, action: 'unpay' }),
       })
-      if (r.ok) onRefresh?.()
-      else { const d = await r.json().catch(() => ({})); window.alert(d.error || 'No se pudo eliminar el pago') }
+      const d = await r.json().catch(() => ({}))
+      if (r.ok) {
+        // El pedido ya sin cobro (monto y descuento restaurados), para abrir el cobro sin esperar la recarga.
+        const u = (d && typeof d.order === 'object' && d.order) ? d.order as Partial<PosOrderLite> : {}
+        const fresh: PosOrderLite = {
+          ...order, paidAmount: 0, tipAmount: 0, changeAmount: 0, cashSessionId: null,
+          totalAmount: typeof u.totalAmount === 'number' ? u.totalAmount : order.totalAmount,
+          discountAmount: u.discountAmount !== undefined ? u.discountAmount : order.discountAmount,
+          rawPayload: u.rawPayload !== undefined ? u.rawPayload : order.rawPayload,
+        }
+        setUnpaying(false)
+        onRefresh?.()
+        onCobro(fresh)
+        return
+      }
+      window.alert(d.error || 'No se pudo corregir el cobro')
     } catch { window.alert('Error de conexión') }
     setUnpaying(false)
   }
@@ -1708,6 +1739,26 @@ export function OrderDetailPanel({
               <span style={{ fontFamily: 'var(--mono)' }}>{clp(order.tipAmount)}</span>
             </div>
           )}
+          {/* Cobro hecho en caja: con qué se cobró y «Corregir cobro» (abre el cobro de nuevo). */}
+          {pagoCaja && medioCobro && (
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, fontSize: 12.5, color: 'var(--ink-3)' }}>
+              <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Cobrado con {medioCobro}</span>
+              {puedeCorregir && (
+                <button
+                  onClick={handleUnpay}
+                  disabled={unpaying}
+                  style={{
+                    flexShrink: 0, padding: 0, border: 'none', background: 'none', whiteSpace: 'nowrap',
+                    color: '#A86E00', cursor: unpaying ? 'wait' : 'pointer', opacity: unpaying ? 0.6 : 1,
+                    fontFamily: 'var(--sans)', fontSize: 12.5, fontWeight: 700,
+                    textDecoration: 'underline', textUnderlineOffset: 2,
+                  }}
+                >
+                  {unpaying ? 'Deshaciendo…' : 'Corregir cobro'}
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
 
@@ -1875,22 +1926,6 @@ export function OrderDetailPanel({
 
           {/* Anular pedido */}
           <AnularPedido confirm={confirmCancel} setConfirm={setConfirmCancel} reason={cancelReason} setReason={setCancelReason} canceling={canceling} onConfirm={handleCancel} noBorder />
-
-          {/* Eliminar pago (cobro hecho en caja): vuelve a «Por pagar» para cobrarlo de nuevo. */}
-          {pagoCaja && chargesEnabled && !paymentFromToteat && (
-            <button
-              onClick={handleUnpay}
-              disabled={unpaying}
-              style={{
-                alignSelf: 'center', marginTop: 2, padding: '4px 8px', border: 'none', background: 'none',
-                color: '#C53030', cursor: unpaying ? 'wait' : 'pointer',
-                fontFamily: 'var(--sans)', fontSize: 12, fontWeight: 600, opacity: unpaying ? 0.6 : 0.85,
-                textDecoration: 'underline', textUnderlineOffset: 2,
-              }}
-            >
-              {unpaying ? 'Eliminando pago…' : 'Eliminar pago'}
-            </button>
-          )}
 
           {/* Mesa: cerrar sin cobrar (crédito/cortesía). Enlace pequeño y discreto.
               Solo con cobro activo; sin cobro se usa el botón "Cerrar mesa" de arriba. */}
@@ -3184,6 +3219,7 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
       order={selected}
       restaurantId={selected._branchId || restaurantId}
       cajaOpen={cajaOpen}
+      cajaId={caja?.id ?? null}
       stageBusy={stageBusy}
       delifastEnabled={delifastEnabled}
       mesaReadyButton={mesaReadyButton}
@@ -3239,6 +3275,7 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
               order={selected}
               restaurantId={selected._branchId || restaurantId}
               cajaOpen={cajaOpen}
+              cajaId={caja?.id ?? null}
               stageBusy={stageBusy}
               delifastEnabled={delifastEnabled}
               mesaReadyButton={mesaReadyButton}
@@ -3274,6 +3311,7 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
             order={selected}
             restaurantId={selected._branchId || restaurantId}
             cajaOpen={cajaOpen}
+            cajaId={caja?.id ?? null}
             stageBusy={stageBusy}
             delifastEnabled={delifastEnabled}
             mesaReadyButton={mesaReadyButton}

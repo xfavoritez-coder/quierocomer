@@ -1266,7 +1266,7 @@ export default function PosHomePage() {
           <OrderDetailPanel
             order={mesaCuenta.order}
             restaurantId={mesaCuenta.order?._branchId || restaurantId}
-            cajaOpen={!posFeat.cash || !!cashSession}
+            cajaOpen={!posFeat.cash || !!cashSession} cajaId={cashSession?.id ?? null}
             chargesEnabled={posFeat.charges}
             stageBusy={mesaStageBusy}
             delifastEnabled={false}
@@ -1428,7 +1428,7 @@ export default function PosHomePage() {
           <OrderDetailPanel
             order={mesaCuenta.order}
             restaurantId={mesaCuenta.order?._branchId || restaurantId}
-            cajaOpen={!posFeat.cash || !!cashSession}
+            cajaOpen={!posFeat.cash || !!cashSession} cajaId={cashSession?.id ?? null}
             chargesEnabled={posFeat.charges}
             stageBusy={mesaStageBusy}
             delifastEnabled={false}
@@ -1461,7 +1461,7 @@ export default function PosHomePage() {
           <OrderDetailPanel
             order={mesaCuenta.order}
             restaurantId={mesaCuenta.order?._branchId || restaurantId}
-            cajaOpen={!posFeat.cash || !!cashSession}
+            cajaOpen={!posFeat.cash || !!cashSession} cajaId={cashSession?.id ?? null}
             chargesEnabled={posFeat.charges}
             stageBusy={mesaStageBusy}
             delifastEnabled={false}
