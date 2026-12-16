@@ -114,6 +114,7 @@ export default function StockV2() {
   const [sp, setSp] = useParams();
   const ver = (["bajo-el-minimo", "sin-familia", "inactivos"].includes(sp.get("ver") || "") ? sp.get("ver") : "todo") as Ver;
   const buscar = sp.get("buscar") || "";
+  const cat = sp.get("cat") || "";
   const sel = sp.get("insumo");
   const accion = (sp.get("accion") as Accion | null) || null;
 
@@ -162,14 +163,29 @@ export default function StockV2() {
   const nSinFam = activos.filter(sinFam).length;
   const valor = activos.reduce((s, it) => s + (it.valorStock || 0), 0);
 
-  const grupos = useMemo(() => {
+  // Items que pasan el filtro de vista + búsqueda (antes de filtrar por categoría).
+  const visBase = useMemo(() => {
     const q = buscar.trim().toLowerCase();
-    const vis = base.filter((it) => (ver !== "bajo-el-minimo" || isLow(it)) && (ver !== "sin-familia" || sinFam(it)) && (!q || it.nombre.toLowerCase().includes(q) || (it.familia || "").toLowerCase().includes(q)));
+    return base.filter((it) => (ver !== "bajo-el-minimo" || isLow(it)) && (ver !== "sin-familia" || sinFam(it)) && (!q || it.nombre.toLowerCase().includes(q) || (it.familia || "").toLowerCase().includes(q)));
+  }, [base, buscar, ver, famMap]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Chips de categoría: las categorías presentes en lo visible, en orden, con su conteo.
+  const catChips = useMemo(() => {
+    const cnt: Record<string, number> = {};
+    visBase.forEach((it) => { cnt[it.categoria] = (cnt[it.categoria] || 0) + 1; });
+    const cats = [...CATEGORIA_ORDER.filter((c) => cnt[c]), ...Object.keys(cnt).filter((c) => !CATEGORIA_ORDER.includes(c))];
+    return cats.map((c) => [c, `${CATEGORIA_LABEL[c] || c} · ${cnt[c]}`] as [string, string]);
+  }, [visBase]);
+
+  // Categoría elegida, válida solo si sigue existiendo entre lo visible; si no, "todas".
+  const catSel = cat && catChips.some(([c]) => c === cat) ? cat : "";
+
+  const grupos = useMemo(() => {
     const g: Record<string, Insumo[]> = {};
-    vis.forEach((it) => (g[it.categoria] ||= []).push(it));
+    visBase.forEach((it) => { if (!catSel || it.categoria === catSel) (g[it.categoria] ||= []).push(it); });
     const cats = [...CATEGORIA_ORDER.filter((c) => g[c]), ...Object.keys(g).filter((c) => !CATEGORIA_ORDER.includes(c))];
     return cats.map((c) => ({ c, items: g[c].sort((a, b) => Number(isLow(b)) - Number(isLow(a)) || a.nombre.localeCompare(b.nombre)), total: g[c].reduce((s, it) => s + (it.valorStock || 0), 0) }));
-  }, [base, buscar, ver, famMap]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [visBase, catSel]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const current = sel && sel !== "nuevo" ? [...activos, ...(inactivos || [])].find((x) => x.id === sel) || null : null;
   const open = sel === "nuevo" || !!current;
@@ -198,8 +214,12 @@ export default function StockV2() {
           <label className="q-srch"><Search /><input value={buscar} onChange={(e) => setSp({ buscar: e.target.value || null })} placeholder="Buscar insumo o familia…" aria-label="Buscar insumo" /></label>
           <Btn onClick={() => setSp({ insumo: "nuevo" })} aria-label="Nuevo insumo"><Plus /><span className="q-hide-m">Nuevo insumo</span></Btn>
         </div>
-        <div className="q-sfil"><Seg value={ver} onChange={(v) => setSp({ ver: v === "todo" ? null : v })}
+        <div className="q-sfil"><Seg value={ver} onChange={(v) => setSp({ ver: v === "todo" ? null : v, cat: null })}
           options={[["todo", `Todo · ${activos.length}`], ["bajo-el-minimo", `Bajo el mínimo · ${nBajo}`], ["sin-familia", `Sin familia · ${nSinFam}`], ["inactivos", "Inactivos"]]} /></div>
+        {catChips.length > 1 && (
+          <div className="q-sfil"><Seg value={catSel || "todas"} onChange={(v) => setSp({ cat: v === "todas" ? null : v })}
+            options={[["todas", `Todas · ${visBase.length}`], ...catChips]} /></div>
+        )}
 
         {ver === "inactivos" && inactivos === null ? <Girando chico /> : !grupos.length ? (
           <Box><Empty title={buscar ? `Sin resultados para «${buscar}»` : ver === "inactivos" ? "No hay insumos inactivos" : ver === "sin-familia" ? "Todos tienen familia" : "Nada bajo el mínimo"}
