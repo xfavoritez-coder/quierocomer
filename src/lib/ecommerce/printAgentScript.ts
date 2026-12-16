@@ -451,7 +451,7 @@ namespace QuieroComerAgente {
       if (o.orderType == "DELIVERY") { B(new byte[] { 27, 69, 1 }); T("DELIVERY"); NL(); B(new byte[] { 27, 69, 0 }); }
       else { B(new byte[] { 27, 69, 1 }); T("RETIRO EN LOCAL"); NL(); B(new byte[] { 27, 69, 0 }); }
       T(o.customerName); NL();
-      if (!string.IsNullOrEmpty(o.customerPhone)) { T("Tel: " + o.customerPhone); NL(); }
+      // El telefono del cliente NO va en la comanda de cocina: es dato de caja.
       if (o.orderType == "DELIVERY" && !string.IsNullOrEmpty(o.deliveryAddress)) { T("Dir: " + o.deliveryAddress); NL(); }
       Line();
 

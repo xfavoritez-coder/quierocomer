@@ -15,6 +15,7 @@ export interface ComandaPayload {
   type: 'mesa' | 'mostrador' | 'retiro'
   tableNumber?: string
   customerName?: string
+  customerPhone?: string
   pickupTime?: string
   accountId: string
   roundNumber: number

@@ -268,6 +268,7 @@ export default function PastOrderDetail({
         jobId: `ticket-${order.id}-${Date.now()}`,
         type: isDineIn ? 'mesa' : 'mostrador',
         customerName: order.customerName || undefined,
+        customerPhone: order.customerPhone || undefined,
         accountId: order.id,
         roundNumber: 1,
         sentBy: 'historial',
