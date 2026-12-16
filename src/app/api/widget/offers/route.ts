@@ -3,6 +3,7 @@ import { getEcommerceStorefront } from "@/lib/ecommerce/storefront-data";
 import { chileWallString, parseHours, nextOpening } from "@/lib/ecommerce/hours";
 import { parseWidgetConfig, type ResolvedWidgetConfig } from "@/lib/ecommerce/config";
 import { prisma } from "@/lib/prisma";
+import { recordWidgetInstall } from "@/lib/ecommerce/widgetRegistry";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -71,6 +72,13 @@ export async function GET(req: NextRequest) {
   });
   const cfg = parseWidgetConfig((row?.ecommerceConfig as { widget?: unknown } | null)?.widget);
   const hours = parseHours(row?.ecommerceHours);
+
+  // Registro de instalación del widget (anónimo): si el dispositivo manda su id.
+  const device = (req.nextUrl.searchParams.get("device") || "").trim();
+  const platform = (req.nextUrl.searchParams.get("platform") || "").trim();
+  if (device && platform) {
+    await recordWidgetInstall({ restaurantId: data.tenant.id, deviceId: device, platform });
+  }
 
   // Platos visibles con descuento (precio tachado), con su % de descuento.
   const conDescuento = data.products
@@ -159,6 +167,8 @@ export async function GET(req: NextRequest) {
       local: { nombre: data.tenant.name, logo: data.tenant.logoUrl },
       actualizado: new Date().toISOString(),
     },
-    { headers: { "Cache-Control": "public, max-age=300, s-maxage=300" } },
+    // Con device (petición del widget con telemetría) → sin caché de CDN, para que el
+    // registro de instalación llegue siempre al origen. Sin device → cacheable 5 min.
+    { headers: { "Cache-Control": device ? "no-store" : "public, max-age=300, s-maxage=300" } },
   );
 }

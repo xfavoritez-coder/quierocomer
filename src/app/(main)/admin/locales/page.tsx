@@ -1480,6 +1480,14 @@ function EcommerceSection({ restaurant, onUpdate }: { restaurant: Restaurant; on
   const [posXil, setPosXil] = useState("");
   const [posXiu, setPosXiu] = useState("");
   const [posToken, setPosToken] = useState("");
+  // Toteat: códigos de medios de pago (para que el pedido llegue PAGADO a la caja).
+  // Cada campo = ID numérico del medio en ESTE Toteat. Vacío = usa el default del sistema.
+  const [posPayWebpay, setPosPayWebpay] = useState("");       // pago online (webpay/flow/mercadopago) → "Web Pay"
+  const [posPayEfectivo, setPosPayEfectivo] = useState("");
+  const [posPayDebito, setPosPayDebito] = useState("");
+  const [posPayCredito, setPosPayCredito] = useState("");     // crédito/tarjeta
+  const [posPayTransferencia, setPosPayTransferencia] = useState("");
+  const [posPayDefault, setPosPayDefault] = useState("");     // fallback si el método no está mapeado
   // Fudo (Integrations API): clientId/clientSecret de la app externa + token de partner
   const [posFudoApiUrl, setPosFudoApiUrl] = useState("");
   const [posFudoClientId, setPosFudoClientId] = useState("");
@@ -1550,6 +1558,9 @@ function EcommerceSection({ restaurant, onUpdate }: { restaurant: Restaurant; on
     setTwEnabled(c.twilio?.enabled === true); setTwSid(c.twilio?.accountSid || ""); setTwToken(c.twilio?.authToken || ""); setTwFrom(c.twilio?.from || ""); setTwMsgSid(c.twilio?.messagingServiceSid || ""); setTwContentSid(c.twilio?.contentSid || "");
     setPosProvider(c.pos?.provider || "none");
     setPosApiUrl(c.pos?.toteat?.apiUrl || ""); setPosXir(c.pos?.toteat?.xir || ""); setPosXil(c.pos?.toteat?.xil || ""); setPosXiu(c.pos?.toteat?.xiu || ""); setPosToken(c.pos?.toteat?.token || "");
+    { const p = c.pos?.toteat?.paymentTypeIds || {}; const g = (k: string) => (p[k] != null ? String(p[k]) : "");
+      setPosPayWebpay(g("webpay")); setPosPayEfectivo(g("efectivo")); setPosPayDebito(g("debito")); setPosPayCredito(g("credito")); setPosPayTransferencia(g("transferencia"));
+      setPosPayDefault(c.pos?.toteat?.paymentTypeDefault != null ? String(c.pos.toteat.paymentTypeDefault) : ""); }
     setPosFudoApiUrl(c.pos?.fudo?.apiUrl || ""); setPosFudoClientId(c.pos?.fudo?.clientId || ""); setPosFudoSecret(c.pos?.fudo?.clientSecret || ""); setPosFudoIntegrator(c.pos?.fudo?.integratorToken || ""); setPosFudoPayMethodId(c.pos?.fudo?.paymentMethodId != null ? String(c.pos.fudo.paymentMethodId) : "");
     setDhEnabled(c.deliveryHandroll?.enabled === true); setDhVendor(c.deliveryHandroll?.vendorName || "");
     setDfEnabled(c.delifast?.enabled === true); setDfEmail(c.delifast?.email || ""); setDfPass(c.delifast?.password || ""); setDfPlataforma(c.delifast?.plataforma || ""); setDfLocalId(c.delifast?.localId || "");
@@ -1575,7 +1586,7 @@ function EcommerceSection({ restaurant, onUpdate }: { restaurant: Restaurant; on
       googleMaps: { apiKey: gmapsKey.trim() || undefined },
       twilio: { enabled: twEnabled, accountSid: twSid.trim() || undefined, authToken: twToken.trim() || undefined, from: twFrom.trim() || undefined, messagingServiceSid: twMsgSid.trim() || undefined, contentSid: twContentSid.trim() || undefined },
       pos: posProvider === "toteat"
-        ? { provider: "toteat", toteat: { apiUrl: posApiUrl.trim() || undefined, xir: posXir.trim() || undefined, xil: posXil.trim() || undefined, xiu: posXiu.trim() || undefined, token: posToken.trim() || undefined } }
+        ? { provider: "toteat", toteat: { apiUrl: posApiUrl.trim() || undefined, xir: posXir.trim() || undefined, xil: posXil.trim() || undefined, xiu: posXiu.trim() || undefined, token: posToken.trim() || undefined, ...(() => { const m: Record<string, number> = {}; const put = (keys: string[], v: string) => { const n = parseInt(v.trim(), 10); if (v.trim() && Number.isFinite(n)) for (const k of keys) m[k] = n; }; put(["webpay", "flow", "mercadopago"], posPayWebpay); put(["efectivo"], posPayEfectivo); put(["debito"], posPayDebito); put(["credito", "tarjeta"], posPayCredito); put(["transferencia"], posPayTransferencia); const def = parseInt(posPayDefault.trim(), 10); return { ...(Object.keys(m).length ? { paymentTypeIds: m } : {}), ...(posPayDefault.trim() && Number.isFinite(def) ? { paymentTypeDefault: def } : {}) }; })() } }
         : posProvider === "fudo"
           ? { provider: "fudo", fudo: { apiUrl: posFudoApiUrl.trim() || undefined, clientId: posFudoClientId.trim() || undefined, clientSecret: posFudoSecret.trim() || undefined, integratorToken: posFudoIntegrator.trim() || undefined, paymentMethodId: posFudoPayMethodId.trim() ? Number(posFudoPayMethodId.trim()) : undefined } }
           : { provider: "none" },
@@ -1619,6 +1630,16 @@ function EcommerceSection({ restaurant, onUpdate }: { restaurant: Restaurant; on
                 <Input label="XIL (Local ID)" value={posXil} onChange={setPosXil} placeholder="1" />
                 <Input label="XIU (User ID)" value={posXiu} onChange={setPosXiu} placeholder="por defecto = XIL" />
                 <Input label="Token (xapitoken)" value={posToken} onChange={setPosToken} placeholder="CoN2rv5sTcYAdks..." type="password" />
+                <div style={{ marginTop: 8, paddingTop: 10, borderTop: "1px dashed rgba(167,139,250,0.3)" }}>
+                  <p style={{ fontFamily: F, fontSize: "0.72rem", fontWeight: 700, color: "var(--adm-text)", margin: "0 0 2px" }}>Códigos de medios de pago en Toteat</p>
+                  <p style={{ fontFamily: F, fontSize: "0.62rem", color: "var(--adm-text3)", margin: "0 0 8px", lineHeight: 1.4 }}>Para que el pedido llegue <strong>pagado</strong> a la caja. Es el <strong>ID del medio de pago en ESTE Toteat</strong> (lo ves en Toteat → Configuración → Medios de pago). Déjalo vacío para usar el valor estándar entre paréntesis.</p>
+                </div>
+                <Input label="Pago online — «Web Pay» (webpay/flow/MP)" value={posPayWebpay} onChange={setPosPayWebpay} placeholder="5000 (estándar)" type="number" />
+                <Input label="Efectivo" value={posPayEfectivo} onChange={setPosPayEfectivo} placeholder="1000 (estándar)" type="number" />
+                <Input label="Tarjeta débito" value={posPayDebito} onChange={setPosPayDebito} placeholder="3000 (estándar)" type="number" />
+                <Input label="Tarjeta crédito" value={posPayCredito} onChange={setPosPayCredito} placeholder="2000 (estándar)" type="number" />
+                <Input label="Transferencia" value={posPayTransferencia} onChange={setPosPayTransferencia} placeholder="9001 (estándar)" type="number" />
+                <Input label="Código por defecto (si el método no está arriba)" value={posPayDefault} onChange={setPosPayDefault} placeholder="opcional" type="number" />
               </>
             )}
             {posProvider === "fudo" && (

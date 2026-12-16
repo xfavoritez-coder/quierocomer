@@ -1504,6 +1504,31 @@ model AppDevice {
   @@index([restaurantId, optedIn])
 }
 
+// Registro de instalaciones del widget de pantalla de inicio (app Hand Roll).
+// Un row por dispositivo (deviceId = UUID anónimo generado en el teléfono). Si el
+// cliente tiene sesión en la tienda, se adjunta qrUserId + nombre/teléfono para
+// identificarlo en el panel (Mi app → Widget). Se hace upsert cada vez que el widget
+// consulta sus datos (offers/mine). "active" lo baja Android al desinstalar el widget;
+// iOS no tiene evento de desinstalación, así que ahí se infiere por lastSeenAt.
+model WidgetInstall {
+  id            String   @id @default(cuid())
+  restaurantId  String
+  deviceId      String
+  platform      String // "ios" | "android"
+  qrUserId      String?
+  customerName  String?
+  customerEmail String?
+  customerPhone String?
+  active        Boolean  @default(true)
+  firstSeenAt   DateTime @default(now())
+  lastSeenAt    DateTime @default(now())
+
+  @@unique([restaurantId, deviceId])
+  @@index([restaurantId])
+  @@index([restaurantId, active])
+  @@index([qrUserId])
+}
+
 // Historial de notificaciones push promocionales enviadas (para el panel APP).
 model AppPushLog {
   id           String   @id @default(cuid())

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { recordWidgetInstall } from "@/lib/ecommerce/widgetRegistry";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -59,10 +60,12 @@ function masPedido(orders: { items: unknown }[]): string | null {
 }
 
 export async function POST(req: NextRequest) {
-  let body: { slug?: string; userId?: string } = {};
+  let body: { slug?: string; userId?: string; device?: string; platform?: string } = {};
   try { body = await req.json(); } catch { /* vacío */ }
   const slug = (body.slug || "hand-roll").trim();
   const userId = (body.userId || "").trim();
+  const device = (body.device || "").trim();
+  const platform = (body.platform || "").trim();
 
   const vacio = { favorito: null, pedidoActivo: null, nombre: null as string | null };
   if (!userId) return NextResponse.json(vacio, { headers: { "Cache-Control": "private, no-store" } });
@@ -75,6 +78,18 @@ export async function POST(req: NextRequest) {
     prisma.qRUser.findUnique({ where: { id: userId }, select: { id: true, email: true, name: true } }),
   ]);
   if (!rest || !user) return NextResponse.json(vacio, { headers: { "Cache-Control": "private, no-store" } });
+
+  // Registro de instalación del widget, ya identificado con el cliente.
+  if (device && platform) {
+    await recordWidgetInstall({
+      restaurantId: rest.id,
+      deviceId: device,
+      platform,
+      qrUserId: user.id,
+      customerName: user.name,
+      customerEmail: user.email,
+    });
+  }
 
   const donde = { restaurantId: rest.id, source: "ecommerce", customerEmail: { equals: user.email, mode: "insensitive" as const } };
 
