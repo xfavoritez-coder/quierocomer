@@ -376,8 +376,8 @@ export default function MarketplaceLanding({ raw = false, v0 = null }: { raw?: b
       <section className="mkl-hero">
         <div className="mkl-hero-tx">
           <span className="mkl-pill"><i />Pronto</span>
-          <h1>Tu local y tus platos, donde la gente encontrará qué comer.</h1>
-          <p>Pronto llega el Marketplace de QuieroComer. Buscan por antojo y descubren tu local. Te piden directo a ti, sin comisiones.</p>
+          <h1>Tu local y tus platos, en un solo lugar.</h1>
+          <p>Sin comisiones, directo a ti.</p>
           <div className="mkl-ctas">
             <a className="mkl-btn" href="#publicar" onClick={irForm}>Publicar mi local</a>
             <a className="mkl-btn gh" href="#como">Cómo va a funcionar</a>

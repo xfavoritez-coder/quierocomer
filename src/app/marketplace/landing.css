@@ -104,6 +104,8 @@
 .mkl-ft{text-align:center;font-size:13px;color:var(--t3);padding:28px var(--g) 40px;border-top:1px solid var(--b2)}
 
 @media (min-width:520px){ .mkl-2{grid-template-columns:1fr 1fr} .mkl-card{padding:26px} }
+/* Celular: sin el celular de muestra en el hero (dueño, dic 2026); solo título, texto y botones. En computador sí va. */
+@media (max-width:899px){ .mkl-vis{display:none} .mkl-hero{padding-bottom:40px} }
 @media (min-width:900px){
   .mkl-hero{grid-template-columns:1.05fr .95fr;align-items:center;padding:64px var(--px) 70px}
   .mkl-pub{grid-template-columns:.9fr 1.1fr;align-items:start;gap:48px}
