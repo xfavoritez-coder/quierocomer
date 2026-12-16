@@ -36,7 +36,7 @@ const CUB = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke=
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string);
 
 export default function GMapa({
-  apiKey, center, pins, sel, onSel, onMapClick, interactive = true, zoomCtl, fitKey, fitIds, pad, onFail, yo, yoKey = 0,
+  apiKey, center, pins, sel, onSel, onMapClick, interactive = true, gestos = "greedy", zoomCtl, fitKey, fitIds, pad, onFail, yo, yoKey = 0,
 }: {
   apiKey: string;
   center: { lat: number; lng: number };
@@ -45,6 +45,7 @@ export default function GMapa({
   onSel?: (id: string) => void;
   onMapClick?: () => void;
   interactive?: boolean;
+  gestos?: "greedy" | "cooperative"; // cooperative: en celular se mueve con dos dedos y la página sigue bajando con uno
   zoomCtl?: boolean; // botones + / − (en celular se hace zoom con los dedos)
   fitKey: string; // cuando cambia, se reencuadra el mapa
   fitIds?: string[]; // pines que deben quedar a la vista al encuadrar (si no, los más cercanos)
@@ -75,7 +76,7 @@ export default function GMapa({
         if (!alive || !box.current) return;
         const map = new g.maps.Map(box.current, {
           center, zoom: 14, disableDefaultUI: true, zoomControl: interactive && zoomCtl !== false, clickableIcons: false,
-          gestureHandling: interactive ? "greedy" : "none", keyboardShortcuts: interactive, styles: ESTILO, backgroundColor: "#F4F1EA",
+          gestureHandling: interactive ? gestos : "none", keyboardShortcuts: interactive, styles: ESTILO, backgroundColor: "#F4F1EA",
         });
         const layer = document.createElement("div");
         layer.className = "glayer";

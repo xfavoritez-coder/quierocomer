@@ -796,3 +796,16 @@
 .mk .ri .pr{font-size:17px}
 .mk .ri .bt .btn{height:40px;padding:0 16px 0 13px;font-size:15px}
 @media (min-width:980px){ .mk .list{grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:34px 22px;padding-top:12px} }
+
+/* Home (dic 2026, ronda 2): fichas más grandes, nombre y precio juntos, chips más abajo del buscador, mapa que se mueve */
+.mk .hctl{margin-top:24px}
+.mk .dc{width:200px}
+.mk .dc .dcf{margin-top:0;padding-top:6px}
+.mk .hmap{cursor:default}
+@media (min-width:760px){ .mk .car .rail .dc{width:224px} }
+@media (min-width:980px){
+  .mk .hctl{margin-top:28px}
+  .mk .car .rail{gap:18px}
+  .mk .car .rail .dc{width:calc((100% - 72px)/5)}
+}
+.mk .bt-tx em s{margin-left:0;margin-right:6px}

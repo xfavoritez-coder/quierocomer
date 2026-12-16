@@ -617,9 +617,12 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   const estCorto = (l: MkLocal) => {
     const e0 = estadoTxt(l);
     if (!e0) return null;
-    if (l.open) return e0;
-    const h = /a las (\d{1,2}:\d{2})/.exec(e0)?.[1];
-    return h ? `Abre ${h}` : "Cerrado";
+    return l.open ? e0 : "Cerrado";
+  };
+  // Línea gris de las fichas: distancia y cuánto se demora (o «Cerrado» / «Sin despacho hoy»). Siempre dice algo útil.
+  const lineaDc = (l: ReturnType<typeof loc>) => {
+    const t = l.cli && mode !== "local" ? estCorto(l) || (mode === "retiro" ? (tiempo(l.tPick) ? `Listo en ${tiempo(l.tPick)}` : null) : tiempo(l.tDel)) : null;
+    return [l.km != null ? kmTxt(l.km) : "", t || ""].filter(Boolean).join(" · ");
   };
   // Precio: si hay oferta, primero el precio normal tachado y al lado el de oferta (como Airbnb).
   const precio = (d: MkPlato) => <div className={`pr${d.op ? " of" : ""}`}>{d.op ? <s className="op">{$$(d.op)}</s> : null}<span>{$$(d.p)}</span></div>;
@@ -655,7 +658,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     if (puedeAgregar(d.l)) act = d.so ? <span className="scb">Agotado</span> : qty(d) && d.oq === 0 ? stepper(d, "qt") : <div className="add" role="button" aria-label="Agregar" onClick={(e) => { e.stopPropagation(); inc(d); }}><Ic n="plus" s={18} c="#fff" w={2.8} /></div>;
     const pc = pct(d);
     // Si no se puede pedir, lo dice este texto gris (sin otra etiqueta al lado).
-    const est = estCorto(l) || (pub && l.cli && mode !== "local" && !puedeAgregar(d.l) ? "No disponible" : null);
+    const est = (pub && l.cli && mode !== "local" && !puedeAgregar(d.l) && !estCorto(l) ? "No disponible" : null) || lineaDc(l);
     return (
       <div key={d.id} className="dc" onClick={() => verPlato(d)}>
         <div className="ph"><img src={img(d.im)} alt="" loading="lazy" />{rk ? <span className="rkp"><Fire s={12} />{rk === 1 ? "El más pedido" : `${rk}.º más pedido`}</span> : pc >= 5 ? <span className="dsc">-{pc}%</span> : null}{vegB(d)}</div>
@@ -681,8 +684,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     const pc = pct(d);
     const top = res.top[d.id];
     // Línea gris: distancia y, si se puede pedir, el estado o el tiempo de entrega.
-    const t = l.cli && mode !== "local" ? estCorto(l) || (mode === "retiro" ? (tiempo(l.tPick) ? `Listo en ${tiempo(l.tPick)}` : null) : tiempo(l.tDel)) : null;
-    const mt = [l.km != null ? kmTxt(l.km) : "", t || ""].filter(Boolean).join(" · ");
+    const mt = lineaDc(l);
     return (
       <div key={d.id} className="ri">
         <div className="ph" onClick={() => verPlato(d)}><img src={img(d.im, 640)} alt="" loading="lazy" />{pc >= 5 ? <span className="dsc">-{pc}%</span> : null}{top ? <span className={`rkp${pc >= 5 ? " b" : ""}`}><Fire s={12} />Más pedido en {top}</span> : null}{vegB(d)}</div>
@@ -940,7 +942,13 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     const baratos = unoPorLocal(byOrder(data.platos.filter((d) => d.p < 9000 && d.p >= 1500 && cerca(d) && !/bebida|jugo|agua|gaseosa|cerveza|vino/.test(norm(d.cat + " " + d.n)))));
     const dulces = unoPorLocal(byOrder(data.platos.filter((d) => cerca(d) && ANTOJOS[9][2].test(norm(d.n + " " + d.cat)))));
     const ofertas = unoPorLocal(byOrder(data.platos.filter((d) => d.op && loc(d.l).cli && cerca(d))));
-    return { volver: volver.slice(0, 12), masPedido, paraTi, personal, baratos, dulces, ofertas };
+    // Recomendados de la semana: de los 40 mejores cerca (con foto y sin repetir lo de arriba), 5 que rotan cada semana (máx. 2 por local).
+    const yaArriba = new Set([...volver.slice(0, 12), ...paraTi.slice(0, 12), ...masPedido].map((d) => norm(d.n)));
+    const sem = Math.floor((Date.now() / 864e5 + 3) / 7);
+    const mezcla = (id: string) => { let h = sem * 2654435761; for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619); return h >>> 0; };
+    const mejores = data.platos.filter((d) => d.im && !d.so && cerca(d) && !yaArriba.has(norm(d.n))).sort((a, b) => puntos(b) - puntos(a)).slice(0, 40);
+    const semana = variado(mejores.sort((a, b) => mezcla(a.id) - mezcla(b.id)), 2, 5);
+    return { volver: volver.slice(0, 12), masPedido, paraTi, personal, baratos, dulces, ofertas, semana };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, L, mode, porId, antIdx, senal, pedidos, hist]);
   const ofertas = secciones.ofertas;
@@ -968,14 +976,13 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data.platos, data.pop, L, place]);
 
-  const nCli = prevIds.filter((id) => loc(id).cli).length;
   const prevFit = useMemo(() => [...near.cli.filter((l) => (l.km ?? 99) < 5).slice(0, 3), ...near.sc.slice(0, 6)].map((l) => l.id), [near]);
   const rail = (ds: MkPlato[], rk = false) => <Carrusel cls="rail" n={ds.length} foto>{ds.map((d, i) => dcard(d, rk && i < 3 ? i + 1 : 0))}</Carrusel>;
-  // Mosaico «Para ti»: foto completa con nombre y precio encima (sin el local).
+  // Mosaico «Recomendados de la semana»: foto completa con nombre y precio encima (sin el local).
   const btile = (d: MkPlato, big: boolean) => {
     const l = loc(d.l);
     // Sin el nombre del local (buscador de platos): solo avisamos si está cerrado o sin despacho/retiro hoy.
-    const m = estCorto(l) || "";
+    const m = lineaDc(l);
     const pc = pct(d);
     const tag: React.ReactNode = pc >= 5 ? <span className="bt-tg">-{pc}%</span> : d.dt === "VEGAN" ? <span className="bt-tg veg"><Leaf />Vegano</span> : d.dt === "VEGETARIAN" ? <span className="bt-tg veg"><Leaf />Vegetariano</span> : null;
     return (
@@ -1514,32 +1521,30 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
             </div></div>
 
             {secciones.volver.length ? seccion("mk-volver", "Volver a pedir", "Lo que ya pediste, a un toque", secciones.volver) : null}
-            {secciones.paraTi.length >= 5 ? (
-              <div className="sec" id="mk-parati">
-                <div className="sh"><h2>Para ti<small>{secciones.personal ? "Inspirado en lo que pediste y buscaste" : `Lo más rico cerca de ${short}`}</small></h2></div>
-                {/* Mosaico: un plato grande y cuatro chicos (diseño v2 aprobado por el dueño, dic 2026). */}
-                <div className="bento">{secciones.paraTi.slice(0, 5).map((d, i) => btile(d, i === 0))}</div>
-              </div>
-            ) : secciones.paraTi.length >= 2 ? seccion("mk-parati", "Para ti", secciones.personal ? "Inspirado en lo que pediste y buscaste" : `Lo más rico cerca de ${short}`, secciones.paraTi) : null}
+            {secciones.paraTi.length >= 2 ? seccion("mk-parati", "Para ti", secciones.personal ? "Inspirado en lo que pediste y buscaste" : `Lo más rico cerca de ${short}`, secciones.paraTi) : null}
             {secciones.masPedido.length >= 4 ? seccion("mk-mas", "Lo más pedido", "", secciones.masPedido, () => abrirVista("mas"), true) : null}
+            {secciones.semana.length >= 5 ? (
+              <div className="sec" id="mk-semana">
+                <div className="sh"><h2>Recomendados de la semana</h2></div>
+                {/* Mosaico: un plato grande y cuatro chicos (diseño v2 aprobado por el dueño, dic 2026). */}
+                <div className="bento">{secciones.semana.map((d, i) => btile(d, i === 0))}</div>
+              </div>
+            ) : null}
 
             <div className="sec"><div className="sh"><h2>Cerca de ti<small>{mode === "local" ? "Para ir ahora, ordenados por distancia" : mode === "retiro" ? "Para retirar camino a casa" : "Ordenados por distancia"}</small></h2><a onClick={() => go("", "mapa")}>Ver mapa</a></div>
-              <div className="map hmap" ref={prevRef} role="button" aria-label="Abrir el mapa completo" onClick={() => go("", "mapa")}>
+              <div className="map hmap" ref={prevRef}>
                 {gFail || !data.mapsKey ? mapBox(prevIds, "prev") : null}
                 {mapVis && !gFail && data.mapsKey ? (
-                  <GMapa apiKey={data.mapsKey} center={place} pins={pinsDe(prevIds, false)} interactive={false}
-                    fitKey={`${place.lat},${place.lng}|${mode}`} fitIds={prevFit} pad={{ top: 78, right: 36, bottom: 86, left: 36 }}
-                    onSel={(id) => { setSel(id); go("", "mapa"); }} onMapClick={() => go("", "mapa")} onFail={() => setGFail(true)} />
+                  <GMapa apiKey={data.mapsKey} center={place} pins={pinsDe(prevIds, false)} gestos="cooperative"
+                    fitKey={`${place.lat},${place.lng}|${mode}`} fitIds={prevFit} pad={{ top: 36, right: 36, bottom: 86, left: 36 }}
+                    onSel={(id) => { setSel(id); go("", "mapa"); }} onFail={() => setGFail(true)} />
                 ) : null}
-                <div className="mtop"><span className="mi"><Ic n="map" s={18} /></span><div style={{ minWidth: 0 }}><b>{prevIds.length} locales cerca de {short}</b>
-                  {mode === "local" ? <span>Toca un local para ver su carta y cómo llegar</span> : <span className="lg"><i />{nCli} con pedido online</span>}
-                </div></div>
-                <button className="btn mgo" onClick={(e) => { e.stopPropagation(); go("", "mapa"); }}><Ic n="map" s={17} c="#fff" w={2.2} /> Ver mapa completo</button>
+                <button className="btn mgo" onClick={() => go("", "mapa")}><Ic n="map" s={17} c="#fff" w={2.2} /> Ver mapa completo</button>
               </div>
             </div>
 
             {ofertas.length >= 2 ? seccion("mk-ofertas", "Ofertas hoy", "", ofertas, () => go("ofertas")) : null}
-            {secciones.dulces.length >= 3 ? seccion("mk-dulce", "Para el antojo dulce", "Postres, tortas y helados", secciones.dulces, () => go("postre")) : null}
+            {secciones.dulces.length >= 3 ? seccion("mk-dulce", "Para el antojo dulce", "", secciones.dulces, () => go("postre")) : null}
 
             <div className="own">
               <div><h3>¿Tienes un local?</h3><p>Sube tu carta y recibe pedidos sin comisión.</p><a className="btn" href="/registro">Publicar gratis <Ic n="right" s={17} c="#fff" w={2.6} /></a></div>
