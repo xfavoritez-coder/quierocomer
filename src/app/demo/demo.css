@@ -924,3 +924,15 @@
 .mk .cbar .cb-t{font-size:16px;font-weight:800}
 .mk .vup.cb{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 @media (min-width:980px){ .mk .cbar{display:none} .mk .vup.cb{bottom:calc(22px + env(safe-area-inset-bottom,0px))} }
+
+/* Muro sin barra flotante, sin fondo de color y con aparición suave (dic 2026) */
+.mk .feed{background:none;box-shadow:none;clip-path:none;padding-top:8px}
+.mk .mur{box-shadow:0 0 0 1px #EFECE8,0 1px 2px rgba(87,83,78,.05)}
+@media (hover:hover){ .mk .mur:hover{box-shadow:0 0 0 1px #E7E3DD,0 8px 22px rgba(87,83,78,.12)} }
+.mk .mur .ph{background:#F4F2EE}
+.mk .fx .mur:not([data-v]){opacity:0}
+.mk .fx .mur[data-v]{animation:murIn .7s cubic-bezier(.22,.61,.36,1) var(--d,0ms) both}
+@keyframes murIn{from{opacity:0;transform:translateY(18px) scale(.985)}to{opacity:1;transform:none}}
+.mk .fx .mur .ph img{opacity:0;transition:opacity .6s ease}
+.mk .fx .mur .ph img[data-ok]{opacity:1}
+@media (prefers-reduced-motion:reduce){ .mk .fx .mur[data-v]{animation:none} .mk .fx .mur .ph img{opacity:1;transition:none} }

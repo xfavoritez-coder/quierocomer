@@ -1053,12 +1053,36 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     return () => { removeEventListener("scroll", revisar); cancelAnimationFrame(raf); };
   }, [feedFin, view, cols, nFeed]);
   const sinFoto = (e: React.SyntheticEvent<HTMLImageElement>) => { const c = e.currentTarget.closest(".mur") as HTMLElement | null; if (c) c.style.display = "none"; };
+  // Aparición suave (dic 2026): cada tarjeta entra con un leve fundido hacia arriba cuando llega a la pantalla,
+  // en cascada corta; la foto se funde al terminar de cargar. Un solo IntersectionObserver, sin escuchar el scroll.
+  // El estado «oculto» solo existe si este efecto puso la clase fx, así sin JS (o con movimiento reducido) se ve todo.
+  const fcolsRef = useRef<HTMLDivElement>(null);
+  const murIO = useRef<IntersectionObserver | null>(null);
+  useEffect(() => {
+    const box = fcolsRef.current;
+    if (!box || typeof IntersectionObserver === "undefined" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!murIO.current) murIO.current = new IntersectionObserver((es) => {
+      let k = 0;
+      for (const e of es) {
+        if (!e.isIntersecting) continue;
+        const el = e.target as HTMLElement;
+        el.style.setProperty("--d", `${Math.min(k++, 5) * 70}ms`);
+        el.dataset.v = "1";
+        murIO.current?.unobserve(el);
+      }
+    }, { rootMargin: "0px 0px -4% 0px" });
+    box.classList.add("fx");
+    box.querySelectorAll<HTMLElement>(".mur:not([data-v])").forEach((el) => murIO.current?.observe(el));
+  });
+  useEffect(() => () => murIO.current?.disconnect(), []);
+  const fotoOk = (el: HTMLImageElement | null) => { if (el && el.complete && el.naturalWidth) el.dataset.ok = "1"; };
+  const fotoLista = (e: React.SyntheticEvent<HTMLImageElement>) => { e.currentTarget.dataset.ok = "1"; };
   const pin = (it: PinIt) => {
     if ("ant" in it) {
       const a = it.ant;
       return (
         <div key={"a-" + a.k} className="mur mant" onClick={() => go(a.k)}>
-          <div className="ph"><img src={img(a.im, 640)} alt="" loading="lazy" onError={sinFoto} /></div>
+          <div className="ph"><img ref={fotoOk} src={img(a.im, 640)} alt="" loading="lazy" onLoad={fotoLista} onError={sinFoto} /></div>
           <div className="mb"><small>{a.c} platos cerca</small><b>{a.n}</b></div>
         </div>
       );
@@ -1072,7 +1096,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     return (
       <div key={d.id} className="mur" onClick={() => verPlato(d)}>
         <div className="ph" style={{ aspectRatio: `1 / ${pinR(d.id)}` }}>
-          <img src={img(d.im, 640)} alt="" loading="lazy" onError={sinFoto} />
+          <img ref={fotoOk} src={img(d.im, 640)} alt="" loading="lazy" onLoad={fotoLista} onError={sinFoto} />
           {pc >= 5 ? <span className="dsc">-{pc}%</span> : np >= 5 ? <span className="rkp"><Fire s={12} />Más pedido</span> : null}
           {vegB(d)}
           {enQt ? stepper(d, "qt") : null}
@@ -1533,7 +1557,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     );
   };
   const footer = () => (
-    <footer className={`ft${conCarrito ? " cb" : ""}`}>
+    <footer className="ft">
       <div className="w">
         <div className="ftg">
           <div className="fb">
@@ -1637,7 +1661,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
             {feedCols.length ? (
               <div className="sec feed" id="mk-feed">
                 <div className="sh"><h2>Sigue descubriendo</h2></div>
-                <div className="fcols">{feedCols.map((c, i) => <div className="fcol" key={i}>{c.map(pin)}</div>)}</div>
+                <div className="fcols" ref={fcolsRef}>{feedCols.map((c, i) => <div className="fcol" key={i}>{c.map(pin)}</div>)}</div>
                 {feedFin ? null : <div ref={feedEnd} className="fload" aria-hidden="true"><i /><i /><i /></div>}
               </div>
             ) : null}
@@ -1713,15 +1737,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
       {base !== "inicio" || feedFin ? footer() : null}
 
       {view === "mapa" ? mapaVista() : null}
-      {base === "inicio" && view !== "mapa" && subir ? <button type="button" className={`vup${conCarrito ? " cb" : ""}`} onClick={() => scrollTo({ top: 0, behavior: "smooth" })}><Ic n="up" s={17} w={2.4} />Volver arriba</button> : null}
-
-      {conCarrito && view !== "mapa" ? (
-        <button type="button" className="cbar" onClick={() => setModal({ k: "cart" })}>
-          <span className="cb-n">{cartIds.reduce((a, k) => a + carts[k].reduce((b, it) => b + it.quantity, 0), 0)}</span>
-          <b>Ver carrito</b>
-          <span className="cb-t">{$$(total)}</span>
-        </button>
-      ) : null}
+      {base === "inicio" && view !== "mapa" && subir ? <button type="button" className="vup" onClick={() => scrollTo({ top: 0, behavior: "smooth" })}><Ic n="up" s={17} w={2.4} />Volver arriba</button> : null}
 
       {menu ? drawer() : null}
 
