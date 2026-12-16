@@ -125,6 +125,21 @@ const ANTOJOS: [string, string, RegExp][] = [
   ["Tacos", "taco", /taco|burrito|quesadilla|nacho/],
   ["Café", "cafe", /\bcafe\b|latte|capuccino|cappuccino|espresso|americano/],
 ];
+// Números al azar repetibles (con semilla) y muestreo Beta, para el muestreo de Thompson del muro.
+const azar = (semilla: number) => {
+  let st = Math.abs(semilla) % 2147483647 || 1;
+  const rnd = () => { st = (st * 48271) % 2147483647; return st / 2147483647; };
+  const gauss = () => Math.sqrt(-2 * Math.log(rnd() || 1e-9)) * Math.cos(2 * Math.PI * rnd());
+  const gamma = (k: number): number => { // Marsaglia y Tsang
+    if (k < 1) return gamma(k + 1) * Math.pow(rnd() || 1e-9, 1 / k);
+    const d = k - 1 / 3, c = 1 / Math.sqrt(9 * d);
+    for (;;) { const x = gauss(), v = Math.pow(1 + c * x, 3); if (v > 0 && Math.log(rnd() || 1e-9) < 0.5 * x * x + d - d * v + d * Math.log(v)) return d * v; }
+  };
+  const beta = (al: number, be: number) => { const x = gamma(al); return x / (x + gamma(be)); };
+  return { rnd, beta };
+};
+// Solo platos en el muro (sin bebidas, salsas ni agregados sueltos) para que se vea apetitoso.
+const NO_MURO = /bebida|bebestible|jugo|agua|gaseosa|cerveza|vino|trago|coctel|salsa|agregado|adicional|extra|topping|aderezo/;
 const STOP = new Set("de con y el la los las en un una para que quiero comer algo rico me unos unas al del".split(" "));
 
 // ── Carrusel de una fila: flechas en computador (como Mercado Libre o Amazon) y deslizar en celular ──
@@ -273,10 +288,54 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   // Solo ids de platos, no sale del navegador.
   const [pedidos, setPedidos] = useState<{ l: string; t: number; it: { id: string; q: number }[] }[]>([]);
   const [gusto, setGusto] = useState<string[]>([]);
+  const [abiertos, setAbiertos] = useState<{ id: string; t: number }[]>([]); // platos que abrió (lo más reciente primero)
+  const [impVis, setImpVis] = useState<Record<string, [number, number]>>({}); // tarjetas del muro que vio en visitas anteriores: [veces, cuándo]
   const cartsRef = useRef<Record<string, CartItem[]>>({});
   const tiendas = useRef<Record<string, StorefrontData | null>>({});
   const [, forceTick] = useState(0);
   const listo = useRef(false);
+  // «Sigue descubriendo» que aprende: vistas y toques de las tarjetas, platos abiertos y agregados, en lotes.
+  // Van a /api/public/muro con un id al azar del navegador (el mismo de las valoraciones). Sin datos personales.
+  const impMap = useRef<Record<string, [number, number]>>({});
+  const impTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const muroCola = useRef<{ p: string; t: "v" | "c" | "o" | "a" }[]>([]);
+  const muroTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const muroEnviar = useCallback(() => {
+    if (muroTimer.current) { clearTimeout(muroTimer.current); muroTimer.current = null; }
+    if (!muroCola.current.length) return;
+    let v = leer<string>("qc-demo-gid", "");
+    if (!v || !/^[a-z0-9]{6,60}$/i.test(v)) { v = Math.random().toString(36).slice(2) + Date.now().toString(36); guardar("qc-demo-gid", v); }
+    for (let n = 0; n < 4 && muroCola.current.length; n++) { // de a 80, máx. 4 envíos seguidos (el resto va en el próximo)
+      const ev = muroCola.current.splice(0, 80);
+      try { fetch("/api/public/muro", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ v, ev }), keepalive: true }).catch(() => {}); } catch { /* nada */ }
+    }
+  }, []);
+  const muroEv = useCallback((p: string, t: "v" | "c" | "o" | "a") => {
+    muroCola.current.push({ p, t });
+    if (muroTimer.current) clearTimeout(muroTimer.current);
+    muroTimer.current = setTimeout(muroEnviar, t === "v" ? 2500 : 800);
+  }, [muroEnviar]);
+  useEffect(() => {
+    const fuera = () => { if (document.visibilityState === "hidden") muroEnviar(); };
+    addEventListener("pagehide", muroEnviar); document.addEventListener("visibilitychange", fuera);
+    return () => { removeEventListener("pagehide", muroEnviar); document.removeEventListener("visibilitychange", fuera); };
+  }, [muroEnviar]);
+  // Una tarjeta del muro se vio: se anota una vez por visita (y en este navegador, una vez cada 30 min por plato).
+  const muroVio = useRef(new Set<string>());
+  const notarVista = useCallback((id: string) => {
+    if (muroVio.current.has(id)) return;
+    muroVio.current.add(id);
+    const m = impMap.current, ahora = Date.now(), x = m[id];
+    if (x && ahora - x[1] < 30 * 60 * 1000) return;
+    m[id] = [(x?.[0] || 0) + 1, ahora];
+    muroEv(id, "v");
+    if (impTimer.current) clearTimeout(impTimer.current);
+    impTimer.current = setTimeout(() => {
+      const ks = Object.keys(m);
+      if (ks.length > 600) ks.sort((a, b) => m[a][1] - m[b][1]).slice(0, ks.length - 600).forEach((k) => delete m[k]);
+      guardar("qc-demo-imp", m);
+    }, 1500);
+  }, [muroEv]);
 
   // Preferencias y carritos guardados en este navegador.
   useEffect(() => {
@@ -292,6 +351,9 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     const pd = leer<unknown>("qc-demo-pedidos", []), gs = leer<unknown>("qc-demo-gusto", []);
     setPedidos(Array.isArray(pd) ? pd.filter((x) => x && Array.isArray(x.it)).slice(0, 12) : []);
     setGusto(Array.isArray(gs) ? gs.filter((x): x is string => typeof x === "string").slice(0, 30) : []);
+    const ab = leer<unknown>("qc-demo-vis", []), im = leer<unknown>("qc-demo-imp", {});
+    setAbiertos(Array.isArray(ab) ? ab.filter((x) => x && typeof x.id === "string" && typeof x.t === "number").slice(0, 40) : []);
+    if (im && typeof im === "object" && !Array.isArray(im)) { impMap.current = im as Record<string, [number, number]>; setImpVis({ ...impMap.current }); }
     listo.current = true;
   }, [data.locales]);
   useEffect(() => { if (listo.current) guardar("qc-demo-pref", { mode, place }); }, [mode, place]);
@@ -299,6 +361,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   useEffect(() => { if (listo.current) guardar("qc-demo-quiero", quiero); }, [quiero]);
   useEffect(() => { if (listo.current) guardar("qc-demo-pedidos", pedidos); }, [pedidos]);
   useEffect(() => { if (listo.current) guardar("qc-demo-gusto", gusto); }, [gusto]);
+  useEffect(() => { if (listo.current) guardar("qc-demo-vis", abiertos); }, [abiertos]);
   useEffect(() => { cartsRef.current = carts; }, [carts]);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 5200); return () => clearTimeout(t); }, [toast]);
 
@@ -377,6 +440,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
 
   const addLine = useCallback((lid: string, item: CartItem) => {
     setGusto((g) => [item.product_id, ...g.filter((x) => x !== item.product_id)].slice(0, 30));
+    muroEv(item.product_id, "a");
     setCarts((c) => {
       const items = [...(c[lid] || [])];
       const key = lineKey(item);
@@ -385,7 +449,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
       else items.push(item);
       return { ...c, [lid]: items };
     });
-  }, []);
+  }, [muroEv]);
   const changeLine = (lid: string, key: string, delta: number) => {
     setCarts((c) => {
       const items = (c[lid] || []).map((x) => (lineKey(x) === key ? { ...x, quantity: x.quantity + delta } : x)).filter((x) => x.quantity > 0);
@@ -403,7 +467,11 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     } catch { return null; }
   };
   const openLocal = (id: string) => { setModal({ k: "local", id }); const l = L.get(id); if (l?.cli) cargarTienda(l.slug); };
-  const verPlato = (d: MkPlato) => { setModal({ k: "plato", id: d.id }); const l = L.get(d.l); if (l?.cli) cargarTienda(l.slug); };
+  const verPlato = (d: MkPlato, de?: "muro") => {
+    setModal({ k: "plato", id: d.id }); const l = L.get(d.l); if (l?.cli) cargarTienda(l.slug);
+    muroEv(d.id, "o"); if (de === "muro") muroEv(d.id, "c");
+    setAbiertos((a) => [{ id: d.id, t: Date.now() }, ...a.filter((x) => x.id !== d.id)].slice(0, 40));
+  };
   const simple = (d: MkPlato): CartItem => ({ product_id: d.id, name: d.n, unit_price: d.p, base_price: d.p, quantity: 1, image_url: d.im, toteat_code: d.tc, is_happy_hour: d.hh, promo_id: d.pr, options: [] });
   const inc = async (d: MkPlato) => {
     if (!puedeAgregar(d.l) || d.so) return;
@@ -965,26 +1033,110 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     const baratos = unoPorLocal(byOrder(data.platos.filter((d) => d.p < 9000 && d.p >= 1500 && cerca(d) && !/bebida|jugo|agua|gaseosa|cerveza|vino/.test(norm(d.cat + " " + d.n)))));
     const dulces = unoPorLocal(byOrder(data.platos.filter((d) => cerca(d) && ANTOJOS[9][2].test(norm(d.n + " " + d.cat)))));
     const ofertas = unoPorLocal(byOrder(data.platos.filter((d) => d.op && loc(d.l).cli && cerca(d))));
-    // Mezcla que cambia cada semana, para que el muro no muestre siempre lo mismo.
-    const sem = Math.floor((Date.now() / 864e5 + 3) / 7);
-    const mezcla = (id: string) => { let h = sem * 2654435761; for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619); return h >>> 0; };
+    // Lo que ya está en las secciones de arriba no se repite en el muro.
     const arriba = new Set([...volver.slice(0, 12), ...paraTi.slice(0, 12), ...masPedido, ...ofertas, ...dulces].map((d) => norm(d.n)));
-    // Solo platos (sin bebidas, salsas ni agregados sueltos) para que el muro se vea apetitoso.
-    const noMuro = /bebida|bebestible|jugo|agua|gaseosa|cerveza|vino|trago|coctel|salsa|agregado|adicional|extra|topping|aderezo/;
-    const resto = data.platos.filter((d) => d.im && !d.so && cerca(d) && d.p >= 2500 && !noMuro.test(norm(d.cat + " " + d.n)) && !arriba.has(norm(d.n)))
-      .map((d) => [d, afin(d) + puntos(d) + (mezcla(d.id) % 1000) / 300] as const).sort((a, b) => b[1] - a[1]).map(([d]) => d);
-    const feed: MkPlato[] = [], vistos = new Set<string>();
-    while (resto.length) {
-      const ult = new Set(feed.slice(-5).map((d) => d.l));
-      let i = resto.findIndex((d) => !ult.has(d.l)); if (i < 0) i = 0;
-      const [d] = resto.splice(i, 1);
-      const k = norm(d.n); if (vistos.has(k)) continue;
-      vistos.add(k); feed.push(d);
-    }
-    return { volver: volver.slice(0, 12), masPedido, paraTi, personal, baratos, dulces, ofertas, feed };
+    return { volver: volver.slice(0, 12), masPedido, paraTi, personal, baratos, dulces, ofertas, arriba };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, L, mode, porId, antIdx, senal, pedidos, hist]);
   const ofertas = secciones.ofertas;
+
+  // ── «Sigue descubriendo»: el algoritmo del muro (dueño, dic 2026) ──
+  // Cada plato recibe un puntaje con cuatro partes y después se ordena cuidando la variedad:
+  //  1. Tu gusto: lo que pediste y agregaste (pesa más), lo que abriste (lo reciente pesa más), lo que buscaste y los
+  //     antojos que tocaste. De ahí salen el tipo de comida, la categoría, los locales, el rango de precio y si comes
+  //     vegano. Más «quienes vieron o pidieron lo mismo que tú también vieron o pidieron esto» (data.co).
+  //  2. Lo que hace la gente: lo más pedido (data.pop) y qué tan seguido abren cada tarjeta cuando la ven (data.st),
+  //     con muestreo de Thompson: un plato con pocas vistas igual aparece a veces, así se sigue aprendiendo.
+  //  3. El momento: se puede pedir ahora, distancia, ofertas y la hora (café en la mañana, sushi o pizza en la noche…).
+  //  4. Novedad: lo que viste varias veces sin abrirlo baja; lo que abriste hace poco deja espacio a cosas nuevas.
+  // Variedad: no se repite el local en 5 tarjetas seguidas ni el mismo tipo de comida más de 2 veces en 6.
+  // Aprende mientras bajas: lo que ya alcanzaste a ver (y un par de filas más) queda fijo; lo de más abajo se vuelve a
+  // ordenar con lo que acabas de abrir o agregar. En el servidor (y al hidratar) el orden es el mismo para todos.
+  const muroMax = useRef(-1); // hasta qué tarjeta del muro llegó a ver
+  const muroCtx = useRef("");
+  const feedPrev = useRef<MkPlato[]>([]);
+  const feedPos = useRef(new Map<string, number>());
+  const feed = useMemo(() => {
+    const pop = data.pop || {}, st = data.st || {}, co = data.co || {};
+    const ahora = Date.now(), R = azar(semilla);
+    const sem = Math.floor((ahora / 864e5 + 3) / 7);
+    const mezcla = (id: string) => { let h = sem * 2654435761; for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619); return h >>> 0; };
+    const antDe = (d: MkPlato) => antIdx.get(d.id) ?? -1;
+    const esVeg = (d: MkPlato) => d.dt === "VEGAN" || d.dt === "VEGETARIAN";
+    // 1) Perfil de gusto
+    const pesos = new Map<string, number>(senal);
+    abiertos.forEach((x, i) => { const dias = Math.max(0, ahora - x.t) / 864e5; pesos.set(x.id, (pesos.get(x.id) || 0) + Math.max(0.25, 1.4 * Math.exp(-dias / 10) - i * 0.02)); });
+    const ga = new Map<number, number>(), gc = new Map<string, number>(), gl = new Map<string, number>(), cv = new Map<string, number>();
+    let pw = 0, pl = 0, vw = 0, vt = 0;
+    for (const [id, w] of [...pesos.entries()].sort((a, b) => b[1] - a[1]).slice(0, 25)) {
+      const d = porId.get(id); if (!d) continue;
+      const a = antDe(d); if (a >= 0) ga.set(a, (ga.get(a) || 0) + w);
+      const c = norm(d.cat); if (c) gc.set(c, (gc.get(c) || 0) + w);
+      gl.set(d.l, (gl.get(d.l) || 0) + w);
+      if (d.p > 0) { pw += w; pl += w * Math.log(d.p); }
+      vt += w; if (esVeg(d)) vw += w;
+      (co[id] || []).forEach((y, r) => cv.set(y, (cv.get(y) || 0) + w * (1 - r * 0.12)));
+    }
+    hist.slice(0, 4).forEach((w, i) => { const a = esAnt(w); if (a >= 0) ga.set(a, (ga.get(a) || 0) + 2.5 - i * 0.4); });
+    for (const [k, n] of Object.entries(antToques)) { const a = ANTOJOS.findIndex(([, kk]) => kk === k); if (a >= 0) ga.set(a, (ga.get(a) || 0) + Math.min(n, 5) * 0.6); }
+    const palabras = hist.slice(0, 4).filter((w) => esAnt(w) < 0 && w.length >= 3 && !/[\d$]/.test(w) && !/^(ofertas?|vegan[oa]s?|vegetarian[oa]s?)$/.test(w));
+    const pMed = pw >= 1.5 ? Math.exp(pl / pw) : 0, veg = vt >= 2 && vw / vt >= 0.6;
+    // 3) Hora del día (solo en el navegador; en el servidor no se sabe la hora de la persona)
+    const h = semilla ? new Date().getHours() : -1;
+    const franja = h < 0 ? [] : h >= 6 && h < 11 ? ["cafe", "sandwich", "postre"] : h >= 11 && h < 16 ? ["ensalada", "pasta", "pollo", "completo", "empanada", "sandwich", "hamburguesa", "sushi"]
+      : h >= 16 && h < 19 ? ["cafe", "postre", "sandwich", "empanada", "completo"] : ["sushi", "pizza", "hamburguesa", "taco", "completo", "pollo", "pasta"];
+    const fr = new Set(franja.map((k) => ANTOJOS.findIndex(([, kk]) => kk === k)));
+    const vistoEn = new Map(abiertos.map((x) => [x.id, x.t]));
+    const sat = (x: number, k: number) => x / (x + k);
+    const puntaje = (d: MkPlato) => {
+      const a = antDe(d);
+      // 1) Tu gusto
+      let x = (a >= 0 ? 3.2 * sat(ga.get(a) || 0, 2) : 0) + 1.6 * sat(gc.get(norm(d.cat)) || 0, 2) + 1.2 * sat(gl.get(d.l) || 0, 2.5) + 2.6 * sat(cv.get(d.id) || 0, 1.5);
+      if (palabras.length) { const t = norm(d.n + " " + d.cat); let m = 0; for (const w of palabras) if (t.includes(w)) m++; x += Math.min(m * 2, 3); }
+      if (pMed && d.p > 0) { const z = Math.log(d.p / pMed); x += 0.8 * Math.exp(-(z * z) / 0.18); }
+      if (veg && esVeg(d)) x += 1.2;
+      // 2) Lo que hace la gente (clics por vista con muestreo de Thompson; sin datos, ni sube ni baja)
+      const [v = 0, c = 0, o = 0, ag = 0] = st[d.id] || [];
+      const al = 1 + c + ag * 0.5, be = 14 + Math.max(0, v - c);
+      const ctr = semilla ? R.beta(al, be) : al / (al + be);
+      x += Math.max(-1.4, Math.min(3, 1.4 * (ctr * 15 - 1)));
+      x += 0.9 * Math.log1p(Math.min(pop[d.id] || 0, 30)) + 0.45 * Math.log1p(o + 2 * ag);
+      // 3) El momento
+      x += (canOrder(d.l) ? 2.5 : 0) + (d.hero ? 0.8 : 0) + (d.op ? 0.8 : 0) - Math.min(loc(d.l).km ?? 20, 20) * 0.12 + (fr.has(a) ? 0.7 : 0);
+      // 4) Novedad
+      const ab = vistoEn.get(d.id);
+      if (ab == null) x -= 0.6 * Math.min(impVis[d.id]?.[0] || 0, 4);
+      else if (ahora - ab < 864e5) x -= 2;
+      // Una pizca al azar en cada visita (en el servidor, una mezcla que cambia cada semana)
+      return x + (semilla ? R.rnd() * 0.8 : (mezcla(d.id) % 1000) / 1250);
+    };
+    const cand = data.platos.filter((d) => d.im && !d.so && cerca(d) && d.p >= 2500 && !NO_MURO.test(norm(d.cat + " " + d.n)) && !secciones.arriba.has(norm(d.n)));
+    // Lo que ya vio queda fijo (si cambia el modo o la dirección, se arma de nuevo entero).
+    const ctx = `${mode}|${place.lat},${place.lng}`;
+    if (muroCtx.current !== ctx) { muroCtx.current = ctx; muroMax.current = -1; }
+    const ids = new Set(cand.map((d) => d.id));
+    const fijo = muroMax.current >= 0 ? feedPrev.current.slice(0, muroMax.current + 1 + 3 * (cols || 2)).filter((d) => ids.has(d.id)) : [];
+    const usados = new Set(fijo.map((d) => d.id)), nombres = new Set(fijo.map((d) => norm(d.n)));
+    const resto = cand.filter((d) => !usados.has(d.id)).map((d) => [d, puntaje(d)] as const).sort((a, b) => b[1] - a[1]).map(([d]) => d);
+    const out = [...fijo];
+    // Variedad en las primeras ~600 tarjetas (nadie baja más que eso); el resto va por puntaje.
+    while (resto.length && out.length < 600) {
+      const ls = new Set(out.slice(-5).map((d) => d.l)), as = out.slice(-6).map(antDe);
+      const okA = (d: MkPlato) => { const a = antDe(d); return a < 0 || as.filter((y) => y === a).length < 2; };
+      const lim = Math.min(resto.length, 40);
+      let i = -1;
+      for (let j = 0; j < lim && i < 0; j++) if (!ls.has(resto[j].l) && okA(resto[j])) i = j;
+      for (let j = 0; j < lim && i < 0; j++) if (!ls.has(resto[j].l)) i = j;
+      if (i < 0) i = 0;
+      const [d] = resto.splice(i, 1);
+      const k = norm(d.n); if (nombres.has(k)) continue;
+      nombres.add(k); out.push(d);
+    }
+    for (const d of resto) { const k = norm(d.n); if (!nombres.has(k)) { nombres.add(k); out.push(d); } }
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, L, mode, place, porId, antIdx, senal, abiertos, impVis, hist, antToques, semilla, secciones.arriba, cols]);
+  useEffect(() => { feedPrev.current = feed; feedPos.current = new Map(feed.map((d, i) => [d.id, i])); }, [feed]);
   // Ranking de lo más pedido (pedidos reales de la tienda online), de más a menos, por zona.
   // Las sucursales de una marca con la misma carta no repiten el mismo plato.
   const rank = useMemo(() => {
@@ -1024,7 +1176,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   type PinIt = MkPlato | { ant: Antojo };
   const feedCols = useMemo(() => {
     if (!cols) return [] as PinIt[][];
-    const its: PinIt[] = secciones.feed.slice(0, nFeed);
+    const its: PinIt[] = feed.slice(0, nFeed);
     const ants = antojos.filter((a) => a.im && a.c >= 6 && a.k !== "cafe");
     for (let k = 0, pos = 11; pos < its.length && k < ants.length; k++, pos += 17) its.splice(pos, 0, { ant: ants[k] });
     const cs: PinIt[][] = Array.from({ length: cols }, () => []), h = new Array(cols).fill(0);
@@ -1033,8 +1185,8 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
       cs[j].push(it); h[j] += ("ant" in it ? 1 : pinR(it.id)) + 0.55;
     }
     return cs;
-  }, [cols, nFeed, secciones.feed, antojos]);
-  const feedFin = nFeed >= secciones.feed.length;
+  }, [cols, nFeed, feed, antojos]);
+  const feedFin = nFeed >= feed.length;
   useEffect(() => {
     const el = feedEnd.current;
     if (!el || feedFin || view !== "inicio") return;
@@ -1068,6 +1220,8 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
         const el = e.target as HTMLElement;
         el.style.setProperty("--d", `${Math.min(k++, 5) * 70}ms`);
         el.dataset.v = "1";
+        const id = el.dataset.id;
+        if (id) { const i = feedPos.current.get(id); if (i != null && i > muroMax.current) muroMax.current = i; notarVista(id); }
         murIO.current?.unobserve(el);
       }
     }, { rootMargin: "0px 0px -4% 0px" });
@@ -1091,10 +1245,10 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     const d = it, pc = pct(d), np = (data.pop || {})[d.id] || 0;
     const enQt = puedeAgregar(d.l) && !d.so && qty(d) > 0 && d.oq === 0;
     let act: React.ReactNode = null;
-    if (puedeAgregar(d.l) && !enQt) act = d.so ? <span className="scb">Agotado</span> : <div className="add" role="button" aria-label="Agregar" onClick={(e) => { e.stopPropagation(); inc(d); }}><Ic n="plus" s={18} c="#fff" w={2.8} /></div>;
+    if (puedeAgregar(d.l) && !enQt) act = d.so ? <span className="scb">Agotado</span> : <div className="add" role="button" aria-label="Agregar" onClick={(e) => { e.stopPropagation(); muroEv(d.id, "c"); inc(d); }}><Ic n="plus" s={18} c="#fff" w={2.8} /></div>;
     const ln = lineaDc(loc(d.l));
     return (
-      <div key={d.id} className="mur" onClick={() => verPlato(d)}>
+      <div key={d.id} className="mur" data-id={d.id} onClick={() => verPlato(d, "muro")}>
         <div className="ph" style={{ aspectRatio: `1 / ${pinR(d.id)}` }}>
           <img ref={fotoOk} src={img(d.im, 640)} alt="" loading="lazy" onLoad={fotoLista} onError={sinFoto} />
           {pc >= 5 ? <span className="dsc">-{pc}%</span> : np >= 5 ? <span className="rkp"><Fire s={12} />Más pedido</span> : null}

@@ -13,6 +13,7 @@ import { prisma } from "@/lib/prisma";
 import { getEcommerceStorefront } from "@/lib/ecommerce/storefront-data";
 import { notasLocales } from "./valoraciones";
 import { statsAntojos } from "@/lib/marketplace/antojosFotos";
+import { statsMuro } from "@/lib/marketplace/muroStats";
 
 export type MkFee =
   | { mode: "zones"; min: number; zonas: { n: string; fee: number }[] }
@@ -78,6 +79,11 @@ export interface MkData {
   jun: Record<string, string[]>; // plato → platos que se piden en los mismos pedidos (2 o más veces)
   // «¿Qué se te antoja?»: vistas y clics de cada foto (últimos 60 días). Clave «antojo|plato» → [vistas, clics].
   fotos?: Record<string, [number, number]>;
+  // «Sigue descubriendo» que aprende (últimos 60 días, sin datos personales):
+  // plato → [vistas en el muro, clics en el muro, veces abierto, veces agregado]
+  st?: Record<string, [number, number, number, number]>;
+  // plato → platos que miraron o pidieron las mismas personas (pedidos juntos primero, después vistos juntos)
+  co?: Record<string, string[]>;
 }
 
 const MAX_PLATOS_TIENDA = 120;
@@ -265,10 +271,20 @@ async function construir(): Promise<MkData> {
   // «Los que pidieron lo mismo» ya no se muestra en /demo: no se manda (página más liviana).
   const fotos: Record<string, [number, number]> = {};
   for (const f of await statsAntojos()) if (hay.has(f.plato)) fotos[f.antojo + "|" + f.plato] = [f.vistas, f.clics];
+  // Muro: solo platos de la página y con algo de movimiento (la página no se pone pesada).
+  const sm = await statsMuro().catch(() => ({ st: {}, co: {} } as Awaited<ReturnType<typeof statsMuro>>));
+  const st: Record<string, [number, number, number, number]> = {};
+  for (const [id, x] of Object.entries(sm.st)) if (hay.has(id) && x[0] + x[2] + x[3] >= 2) st[id] = x;
+  const co: Record<string, string[]> = {};
+  for (const id of new Set([...Object.keys(pr.jun), ...Object.keys(sm.co)])) {
+    if (!hay.has(id)) continue;
+    const l = [...new Set([...(pr.jun[id] || []), ...(sm.co[id] || [])])].filter((x) => hay.has(x)).slice(0, 6);
+    if (l.length) co[id] = l;
+  }
   const notas = await notasLocales();
   for (const l of locales) if (notas[l.id]) l.qv = notas[l.id];
-  return { locales, platos, generado: new Date().toISOString(), mapsKey, pop, jun, fotos };
+  return { locales, platos, generado: new Date().toISOString(), mapsKey, pop, jun, fotos, st, co };
 }
 
 /** Datos del marketplace, cacheados 60 s (abierto/cerrado se refresca cada minuto). */
-export const cargarMarketplace = unstable_cache(construir, ["mk-demo-v6"], { revalidate: 60, tags: ["mk-demo"] });
+export const cargarMarketplace = unstable_cache(construir, ["mk-demo-v7"], { revalidate: 60, tags: ["mk-demo"] });
