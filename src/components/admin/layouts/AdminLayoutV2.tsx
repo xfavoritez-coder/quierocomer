@@ -197,6 +197,8 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
         ...(has(by["mi-carta"], "/menus") ? [
           { label: "Categorías", href: `${base}/menus?tab=categorias` },
           { label: "Modificadores", href: `${base}/menus?tab=modificadores` },
+          // Acompañamientos (dueño, dic 2026): se usan en la tienda online y en el POS, por eso van en Mi carta.
+          { label: "Acompañamientos", href: `${base}/menus?tab=acompanamientos` },
           { label: "Ofertas", href: `${base}/menus?tab=ofertas` },
           { label: "Tabla de precios", href: `${base}/menus?tab=precios` },
         ] : []),

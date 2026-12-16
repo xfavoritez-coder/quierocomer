@@ -222,7 +222,8 @@ export default function EcommerceConfiguracionPage() {
           <TabChip active={tab === "web"} onClick={() => setTab("web")} icon={Globe} label="Web y marca" />
           </>)}
           <TabLink href="/panel/ecommerce/delivery" icon={Truck} label="Delivery" />
-          <TabLink href="/panel/ecommerce/acompanamientos" icon={UtensilsCrossed} label="Acompañamientos" />
+          {/* Acompañamientos pasó a Mi carta en el diseño nuevo (dueño, dic 2026). */}
+          {ui !== "v2" && <TabLink href="/panel/ecommerce/acompanamientos" icon={UtensilsCrossed} label="Acompañamientos" />}
         </div>
       )}
 
