@@ -193,7 +193,8 @@ export default async function EcommerceProductPage({ params }: { params: Promise
             <GtmScript id={brand.gtmId ?? representative.tenant.gtmId} />
             <MetaPixelScript id={brand.metaPixelId ?? representative.tenant.metaPixelId} />
             <PageHitTracker restaurantId={representative.tenant.id} page="ecommerce" />
-            <StoreJsonLd tenant={representative.tenant} categories={representative.categories} products={representative.products} />
+            <StoreJsonLd tenant={representative.tenant} categories={representative.categories} products={representative.products}
+              marca={{ nombre: brand.brandName, url: `https://${brand.brandDomain || slug.replace(/^www\./, "")}`, descripcion: brand.metaDescription }} />
             <BrandStore brand={brand} representative={representative} basePath={basePath} initialProductSlug={productSlug} />
           </>
         );

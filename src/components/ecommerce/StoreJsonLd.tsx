@@ -17,14 +17,17 @@ export default function StoreJsonLd({
   tenant,
   categories,
   products,
+  marca,
 }: {
   tenant: StoreTenant;
   categories: StoreCategory[];
   products: StoreProduct[];
+  /** Dominio de una marca (ej. kojo.cl): el Restaurant es la marca, en su dominio, y sin migas a quierocomer.com. */
+  marca?: { nombre: string; url: string; descripcion?: string | null };
 }) {
   // URL canónica de la tienda: el dominio propio si existe (consolida el SEO ahí),
   // si no, la ruta en el dominio principal.
-  const canonicalUrl = tenant.customDomain ? `https://${tenant.customDomain}` : `${SITE}/ecommerce/${tenant.slug}`;
+  const canonicalUrl = marca ? marca.url : tenant.customDomain ? `https://${tenant.customDomain}` : `${SITE}/ecommerce/${tenant.slug}`;
 
   // Secciones del menú = categorías con sus productos (cada uno con foto, descripción y precio).
   const menuSections = categories
@@ -71,7 +74,7 @@ export default function StoreJsonLd({
   const jsonLd: Record<string, unknown> = {
     "@context": "https://schema.org",
     "@type": "Restaurant",
-    name: tenant.branchName ? `${tenant.name} ${tenant.branchName}` : tenant.name,
+    name: marca ? marca.nombre : tenant.branchName ? `${tenant.name} ${tenant.branchName}` : tenant.name,
     url: canonicalUrl,
     ...(imageArray.length ? { image: imageArray } : {}),
     ...(tenant.address
@@ -81,7 +84,7 @@ export default function StoreJsonLd({
     ...(priceRange ? { priceRange } : {}),
     ...(tenant.primaryCategory ? { servesCuisine: tenant.primaryCategory } : {}),
     ...(sameAs.length ? { sameAs } : {}),
-    ...(tenant.metaDescription ? { description: tenant.metaDescription } : {}),
+    ...((marca?.descripcion || tenant.metaDescription) ? { description: marca?.descripcion || tenant.metaDescription } : {}),
     ...(menuSections.length
       ? { hasMenu: { "@type": "Menu", name: "Menú", url: canonicalUrl, hasMenuSection: menuSections } }
       : {}),
@@ -111,7 +114,7 @@ export default function StoreJsonLd({
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd) }} />
+      {marca ? null : <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd) }} />}
     </>
   );
 }

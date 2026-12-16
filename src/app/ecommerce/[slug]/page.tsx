@@ -55,11 +55,14 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
         ...brandProductImages,
         ...(brandLogo ? [{ url: brandLogo, width: 400, height: 400, alt: brand.brandName }] : []),
       ];
+      const brandUrl = `https://${brand.brandDomain || slug.replace(/^www\./, "")}`;
       return {
         title: brandTitle,
         description: brandDesc,
+        // Canonical al propio dominio (antes no tenía): Google consolida ahí y no en quierocomer.com.
+        alternates: { canonical: brandUrl },
         ...(brandFavicon ? { icons: { icon: brandFavicon, shortcut: brandFavicon, apple: brandFavicon } } : {}),
-        openGraph: { title: brand.pageTitle || brand.brandName, description: brandDesc, images: ogImages, type: "website" },
+        openGraph: { title: brand.pageTitle || brand.brandName, description: brandDesc, images: ogImages, type: "website", url: brandUrl, siteName: brand.brandName },
         twitter: { card: "summary_large_image", title: brand.pageTitle || brand.brandName, description: brandDesc, images: ogImages[0]?.url ? [ogImages[0].url] : [] },
       };
     }
@@ -140,7 +143,10 @@ export default async function EcommerceStorePage({ params, searchParams }: { par
             <GtmScript id={brand.gtmId ?? representative.tenant.gtmId} />
             <MetaPixelScript id={brand.metaPixelId ?? representative.tenant.metaPixelId} />
             <PageHitTracker restaurantId={representative.tenant.id} page="ecommerce" />
-            <StoreJsonLd tenant={representative.tenant} categories={representative.categories} products={representative.products} />
+            <StoreJsonLd tenant={representative.tenant} categories={representative.categories} products={representative.products}
+              marca={{ nombre: brand.brandName, url: `https://${brand.brandDomain || slug.replace(/^www\./, "")}`, descripcion: brand.metaDescription }} />
+            {/* Título principal para Google (igual al título de la página); no se ve en pantalla. */}
+            <h1 style={{ position: "absolute", width: 1, height: 1, margin: -1, padding: 0, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap", border: 0 }}>{brand.pageTitle || brand.brandName}</h1>
             <CouponWelcome restaurantSlug={representative.tenant.slug} color={representative.tenant.primaryColor} />
             <BrandStore brand={brand} representative={representative} basePath="" />
           </>
