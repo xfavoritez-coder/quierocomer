@@ -163,12 +163,14 @@ async function leerConClaude(fotoUrl: string, restaurantId: string, bodegaId: st
 // ─── Cruce con la bodega ─────────────────────────────────────────────────────
 const RUIDO = new Set(["kg", "kgs", "kilo", "kilos", "gr", "grs", "g", "lt", "lts", "l", "ml", "cc", "un", "und", "unid", "unidad", "unidades", "caja", "cajas", "bolsa", "paquete", "pack", "x", "de", "del", "la", "el", "los", "las", "con", "sin", "y", "en", "por"]);
 const tokens = (s: string) => normTexto(s).split(" ").filter((t) => t.length >= 3 && !RUIDO.has(t) && !/^\d/.test(t));
+// Misma palabra o su singular/plural («tomates» ~ «tomate», «limones» ~ «limón»). Antes bastaba la raíz y
+// «papa» calzaba con «papel»: «TOALLA PAPEL JUMBO» quedaba como el insumo Papa (dueño, dic 2026).
+const mismaPalabra = (t: string, x: string) => t === x || t + "s" === x || x + "s" === t || t + "es" === x || x + "es" === t;
 function parecido(a: string, b: string): number {
   const A = tokens(a), B = new Set(tokens(b));
   if (!A.length || !B.size) return 0;
-  // Coincidencia de palabra completa o por raíz (singular/plural: «tomates» ~ «tomate»).
   let hit = 0;
-  for (const t of A) { if (B.has(t) || [...B].some((x) => x.length >= 4 && t.length >= 4 && (x.startsWith(t.slice(0, -1)) || t.startsWith(x.slice(0, -1))))) hit++; }
+  for (const t of A) { if (B.has(t) || [...B].some((x) => mismaPalabra(t, x))) hit++; }
   // Cuánto del nombre (a) aparece en el texto (b): el texto del proveedor suele traer más palabras.
   return hit / A.length;
 }
