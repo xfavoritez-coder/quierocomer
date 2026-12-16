@@ -1488,3 +1488,15 @@
 .mk .ftx b{display:block;font-weight:700;font-size:14.5px;color:#44403C}
 .mk .ftx small{display:block;font-size:13px;color:#78716C;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
 .mk .fta{flex:none;height:38px;padding:0 14px;border-radius:12px;background:#FFF4D6;color:#A86E00;font-weight:700;font-size:14px;border:1px solid #F7DD9A}
+/* Ofertas de hoy: el % de descuento en rojo, igual que en el resto de las tarjetas */
+.mk .sc-b{background:#E5483A;color:#fff;border:0;font-weight:800;padding:5px 7px;border-radius:8px;box-shadow:0 3px 8px rgba(229,72,58,.3)}
+/* Logo del encabezado un poco más grande, en proporción al carrito y al perfil */
+.mk .top.hi .hl1 .qc{font-size:21.5px;gap:8px}
+.mk .top.hi .hl1 .qc img{width:26px;height:26px}
+@media (max-width:979px){
+  .mk .top.hi .hl1 .qc{font-size:18.5px;gap:7px}
+  .mk .top.hi .hl1 .qc img{width:23px;height:23px}
+}
+/* La primera sección («Para ti») más cerca del header: antes quedaba mucho blanco */
+.mk main > .w > .sec:first-child{margin-top:0;padding-top:12px}
+@media (min-width:980px){ .mk main > .w > .sec:first-child{padding-top:22px} }
