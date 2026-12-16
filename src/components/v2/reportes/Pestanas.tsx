@@ -196,7 +196,8 @@ function NuevosRecurrentes({ c }: { c: Ctx }) {
   // Con «Todas» se pasan los ids explícitos; con una sola sucursal se pasa solo esa.
   const branchParam = c.ids ? `&branchIds=${c.ids.join(",")}` : "";
   const { data, error } = useJson<{ buckets: Bucket[]; gran: string }>(`/api/panel/ecommerce/pos-orders/clients/chart?restaurantId=${c.rid}&from=${c.r.from}&to=${c.r.to}${branchParam}`);
-  const bs = data?.buckets || [];
+  // Si el rango incluye días que aún no llegan («Este mes»), el gráfico termina hoy: sin barras vacías al final.
+  const bs = (data?.buckets || []).filter((b) => !c.hoy || b.date <= c.hoy);
   const nuevos = bs.reduce((s, b) => s + b.newClients, 0), rec = bs.reduce((s, b) => s + b.recurringClients, 0);
   const max = Math.max(1, ...bs.map((b) => b.newClients + b.recurringClients));
   const cada = bs.length <= 12 ? 1 : bs.length <= 31 ? 5 : 4;
