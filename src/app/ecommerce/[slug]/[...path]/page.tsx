@@ -20,6 +20,17 @@ import PageHitTracker from "@/components/PageHitTracker";
 
 export const dynamic = "force-dynamic";
 
+// viewport-fit=cover habilita env(safe-area-inset-*) dentro de la app nativa
+// (WebView de Capacitor). Sin esto los insets valen 0 y el modal de producto
+// abierto por deep link (widget → handroll://producto/<slug> → /<slug>) deja la
+// X y los controles superiores debajo de la Isla Dinámica. La home ([slug]/page)
+// ya lo exporta; esta ruta de producto/categoría debe hacerlo igual.
+export const viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover" as const,
+};
+
 /** Extrae communeSlug, categorySlug y productSlug del path.
  *  Formatos soportados:
  *  - [producto]
