@@ -650,21 +650,23 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   };
   const stepper = (d: MkPlato, cls = "stp") => (
     <div className={cls} onClick={(e) => e.stopPropagation()}>
-      <i onClick={() => dec(d)}><Ic n="minus" s={14} c={cls === "qt" ? "#fff" : "#A86E00"} w={2.8} /></i><b>{qty(d)}</b><i onClick={() => inc(d)}><Ic n="plus" s={14} c={cls === "qt" ? "#fff" : "#A86E00"} w={2.8} /></i>
+      <i onClick={() => dec(d)}><Ic n="minus" s={cls === "qt" ? 16 : 14} c={cls === "qt" ? "#57534E" : "#A86E00"} w={2.8} /></i><b>{qty(d)}</b><i onClick={() => inc(d)}><Ic n="plus" s={cls === "qt" ? 16 : 14} c={cls === "qt" ? "#fff" : "#A86E00"} w={2.8} /></i>
     </div>
   );
   // Ficha de plato (dic 2026, QuieroComer + toque Airbnb): foto cuadrada grande sin marco, nombre y precio.
   // Sin el nombre del local: somos un buscador de platos; quién lo prepara se ve al entrar al plato.
   const dcard = (d: MkPlato, rk = 0, pub = true, en = "") => {
     const l = loc(d.l);
+    // Ya en el carrito: el contador − 1 + va sobre la foto (abajo a la derecha), con espacio para tocar cómodo.
+    const enQt = puedeAgregar(d.l) && !d.so && qty(d) > 0 && d.oq === 0;
     let act: React.ReactNode = null;
-    if (puedeAgregar(d.l)) act = d.so ? <span className="scb">Agotado</span> : qty(d) && d.oq === 0 ? stepper(d, "qt") : <div className="add" role="button" aria-label="Agregar" onClick={(e) => { e.stopPropagation(); inc(d); }}><Ic n="plus" s={18} c="#fff" w={2.8} /></div>;
+    if (puedeAgregar(d.l) && !enQt) act = d.so ? <span className="scb">Agotado</span> : <div className="add" role="button" aria-label="Agregar" onClick={(e) => { e.stopPropagation(); inc(d); }}><Ic n="plus" s={18} c="#fff" w={2.8} /></div>;
     const pc = pct(d);
     // Si no se puede pedir, lo dice este texto gris (sin otra etiqueta al lado).
     const est = (pub && l.cli && mode !== "local" && !puedeAgregar(d.l) && !estCorto(l) ? "No disponible" : null) || lineaDc(l);
     return (
       <div key={d.id} className="dc" onClick={() => verPlato(d)}>
-        <div className="ph"><img src={img(d.im)} alt="" loading="lazy" />{rk ? <span className="rkp"><Fire s={12} />{rk === 1 ? "El más pedido" : `${rk}.º más pedido`}</span> : pc >= 5 ? <span className="dsc">-{pc}%</span> : null}{vegB(d)}</div>
+        <div className="ph"><img src={img(d.im)} alt="" loading="lazy" />{rk ? <span className="rkp"><Fire s={12} />{rk === 1 ? "El más pedido" : `${rk}.º más pedido`}</span> : pc >= 5 ? <span className="dsc">-{pc}%</span> : null}{vegB(d)}{enQt ? stepper(d, "qt") : null}</div>
         <h4>{d.n}</h4>
         {en ? <span className="mpc"><Fire s={12} />Más pedido en {en}</span> : null}
         {est ? <div className="dst">{est}</div> : null}
@@ -1063,8 +1065,9 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     }
     // Misma ficha que las secciones de arriba (botón, precio, etiquetas), en tarjeta blanca.
     const d = it, pc = pct(d), np = (data.pop || {})[d.id] || 0;
+    const enQt = puedeAgregar(d.l) && !d.so && qty(d) > 0 && d.oq === 0;
     let act: React.ReactNode = null;
-    if (puedeAgregar(d.l)) act = d.so ? <span className="scb">Agotado</span> : qty(d) && d.oq === 0 ? stepper(d, "qt") : <div className="add" role="button" aria-label="Agregar" onClick={(e) => { e.stopPropagation(); inc(d); }}><Ic n="plus" s={18} c="#fff" w={2.8} /></div>;
+    if (puedeAgregar(d.l) && !enQt) act = d.so ? <span className="scb">Agotado</span> : <div className="add" role="button" aria-label="Agregar" onClick={(e) => { e.stopPropagation(); inc(d); }}><Ic n="plus" s={18} c="#fff" w={2.8} /></div>;
     const ln = lineaDc(loc(d.l));
     return (
       <div key={d.id} className="mur" onClick={() => verPlato(d)}>
@@ -1072,6 +1075,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
           <img src={img(d.im, 640)} alt="" loading="lazy" onError={sinFoto} />
           {pc >= 5 ? <span className="dsc">-{pc}%</span> : np >= 5 ? <span className="rkp"><Fire s={12} />Más pedido</span> : null}
           {vegB(d)}
+          {enQt ? stepper(d, "qt") : null}
         </div>
         <div className="mb">
           <h4>{d.n}</h4>
@@ -1083,41 +1087,50 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   };
 
   // ── Carrito ──
+  // Carrito (dic 2026, rediseño): hoja que sube desde abajo en el celular y panel a la derecha en el computador.
+  // Un bloque por local (cada uno es un pedido aparte, directo al local): platos con foto y contador, cómo llega,
+  // y un botón para pagar en ese local. Si el local está cerrado, el botón gris dice cuándo abre (el carrito se guarda).
   const cartInner = () => {
-    if (mode === "local") return <><b>Ir al local</b><div className="mnote">En este modo no hay carrito: mira la carta y cómo llegar.</div></>;
-    if (!cartIds.length) return <><b>Tus pedidos</b><div className="mnote">Agrega platos con el botón +. Si son de locales distintos, cada uno será un pedido aparte, directo a cada local.</div></>;
+    if (mode === "local") return <div className="ct"><div className="ct-hd"><b>Ir al local</b></div><div className="ct-vacio">En este modo no hay carrito: mira la carta y cómo llegar.</div></div>;
+    if (!cartIds.length) return <div className="ct"><div className="ct-hd"><b>Tu carrito</b></div><div className="ct-vacio"><Ic n="cart" s={28} c="#A8A29E" /><b>Tu carrito está vacío</b>Agrega platos con el botón +. Si son de locales distintos, cada uno será un pedido aparte, directo a cada local.</div></div>;
+    const nPl = cartIds.reduce((a, k) => a + carts[k].reduce((b, it) => b + it.quantity, 0), 0);
     return (
-      <>
-        <b style={{ fontSize: 17 }}>Tus pedidos</b>
-        <div className="mnote" style={{ marginTop: 2 }}>{cartIds.length > 1 ? `${cartIds.length} locales · cada uno prepara y ${mode === "retiro" ? "te entrega" : "despacha"} su pedido` : "1 local"}</div>
+      <div className="ct">
+        <div className="ct-hd"><b>Tu carrito</b><span>{nPl} plato{nPl > 1 ? "s" : ""}{cartIds.length > 1 ? ` de ${cartIds.length} locales` : ""} · {$$(total)}</span></div>
+        {cartIds.length > 1 ? <div className="ct-nota">Cada local prepara y {mode === "retiro" ? "entrega" : "despacha"} su pedido, así que se paga aparte en cada uno.</div> : null}
         {cartIds.map((k) => {
           const l = loc(k); const sub = subtotal(k);
           const min = mode === "retiro" ? l.minPick : l.minDel;
           const fe = feeTxt(l);
           const ok = puedePagar(k);
+          const falta = min > 0 && sub < min ? min - sub : 0;
+          const como = mode === "retiro" ? ["Retiro", tiempo(l.tPick) ? `listo en ${tiempo(l.tPick)}` : "", "gratis"] : ["Despacho", tiempo(l.tDel) || "", fe ? (fe === "fuera de su zona" ? fe : `envío ${fe}`) : ""];
+          const est = !ok ? estadoTxt(l) || "No recibe pedidos ahora" : null;
           return (
-            <div className="cbox" key={k}>
-              <div className="hd">{logo(l, 28)}{l.n}</div>
-              {carts[k].map((it) => (
-                <div className="cl" key={lineKey(it)}>
-                  <span className="ell">{it.name}{it.options.length ? <small className="mut" style={{ display: "block", fontSize: 11.5 }}>{it.options.map((o) => o.value).join(", ")}</small> : null}</span>
-                  <div className="stp"><i onClick={() => changeLine(k, lineKey(it), -1)}><Ic n="minus" s={14} c="#A86E00" w={2.8} /></i><b>{it.quantity}</b><i onClick={() => changeLine(k, lineKey(it), 1)}><Ic n="plus" s={14} c="#A86E00" w={2.8} /></i></div>
-                  <b className="nw">{$$(it.unit_price * it.quantity)}</b>
-                </div>
-              ))}
-              <div className="csum"><span>{mode === "retiro" ? `Retiro${tiempo(l.tPick) ? " · listo en " + tiempo(l.tPick) : ""}` : `Despacho${tiempo(l.tDel) ? " · " + tiempo(l.tDel) : ""}`}</span><span>{mode === "retiro" ? "Gratis" : fe ? fe : "Se calcula al pagar"}</span></div>
-              {min > 0 && sub < min ? <div className="nc" style={{ marginTop: 6 }}>Pedido mínimo {$$(min)} en este local.</div> : null}
-              {!l.open && l.prog && ok ? <div className="okline" style={{ marginTop: 6 }}><Ic n="clock" s={15} c="#A86E00" w={2.4} /> {estadoTxt(l) || "Cerrado ahora"} · eliges la hora al pagar.</div> : null}
-              {!ok ? <div className="nc" style={{ marginTop: 6 }}>{!l.open && puedeAgregar(k) ? `${estadoTxt(l) || "Cerrado ahora"}. Te guardamos el carrito para pagar cuando abra.` : estadoTxt(l) || "Este local no recibe pedidos ahora."}</div> : null}
-              {sent[k] ? <div className="okline" style={{ marginTop: 8 }}><Ic n="clock" s={15} c="#A86E00" w={2.4} /> Abriste el pago en otra pestaña.</div> : null}
-              <button className="btn" disabled={!ok || (min > 0 && sub < min)} style={!ok || (min > 0 && sub < min) ? { opacity: 0.5, cursor: "not-allowed" } : undefined} onClick={() => pedir(k)}>
-                {sent[k] ? "Abrir el pago de nuevo" : `${!l.open && l.prog ? "Programar y pagar" : "Ir a pagar"} · ${$$(sub)}`}
-              </button>
-            </div>
+            <section className="ct-l" key={k}>
+              <div className="ct-lh">{logo(l, 36)}<div className="ct-ln"><b>{l.n}</b><small>{como.filter(Boolean).join(" · ")}</small></div></div>
+              {carts[k].map((it) => {
+                const im = porId.get(it.product_id)?.im;
+                return (
+                  <div className="ct-it" key={lineKey(it)}>
+                    {im ? <img src={img(im, 128)} alt="" loading="lazy" /> : <span className="ct-sf" />}
+                    <div className="ct-in"><span>{it.name}</span>{it.options.length ? <small>{it.options.map((o) => o.value).join(", ")}</small> : null}<b>{$$(it.unit_price * it.quantity)}</b></div>
+                    <div className="ct-st"><i role="button" aria-label="Quitar uno" onClick={() => changeLine(k, lineKey(it), -1)}><Ic n="minus" s={14} c="#57534E" w={2.6} /></i><b>{it.quantity}</b><i role="button" aria-label="Agregar uno" onClick={() => changeLine(k, lineKey(it), 1)}><Ic n="plus" s={14} c="#fff" w={2.8} /></i></div>
+                  </div>
+                );
+              })}
+              {est ? <div className="ct-av">{!l.open && puedeAgregar(k) ? "Te guardamos el carrito para pagar cuando abra." : "Este local no recibe pedidos ahora."}</div> : null}
+              {ok && !l.open && l.prog ? <div className="ct-av">{estadoTxt(l) || "Cerrado ahora"} · eliges la hora al pagar.</div> : null}
+              {ok && falta ? <div className="ct-av">Te faltan {$$(falta)} para el pedido mínimo de este local ({$$(min)}).</div> : null}
+              {sent[k] ? <div className="ct-av">Abriste el pago en otra pestaña.</div> : null}
+              {est ? <button className="ct-pg off" disabled>{est}</button>
+                : falta ? <button className="ct-pg off" disabled>Pedido mínimo {$$(min)}</button>
+                : <button className="btn ct-pg" onClick={() => pedir(k)}>{sent[k] ? "Abrir el pago de nuevo" : `${!l.open && l.prog ? "Programar y pagar" : "Ir a pagar"}`}<span>{$$(sub)}</span></button>}
+            </section>
           );
         })}
-        <div className="mnote" style={{ display: "flex", gap: 6, marginTop: 12 }}><Ic n="check" s={15} c="#15803D" w={2.6} /> Pagas directo en la tienda de cada local, sin intermediarios.</div>
-      </>
+        <div className="ct-ft"><Ic n="check" s={14} c="#15803D" w={2.6} />Pagas directo en la tienda de cada local, sin intermediarios.</div>
+      </div>
     );
   };
 
@@ -1703,20 +1716,20 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
       {base === "inicio" && view !== "mapa" && subir ? <button type="button" className={`vup${conCarrito ? " cb" : ""}`} onClick={() => scrollTo({ top: 0, behavior: "smooth" })}><Ic n="up" s={17} w={2.4} />Volver arriba</button> : null}
 
       {conCarrito && view !== "mapa" ? (
-        <div className="cbar">
-          <div className="lgs">{cartIds.map((k) => <span key={k} style={{ display: "contents" }}>{logo(loc(k), 32)}</span>)}</div>
-          <div className="tx"><b>{cartIds.length} pedido{cartIds.length > 1 ? "s" : ""} · {$$(total)}</b><span className="ell" style={{ display: "block" }}>{cartIds.map((k) => loc(k).n).join(" y ")}</span></div>
-          <button className="btn" onClick={() => setModal({ k: "cart" })}>Ver <Ic n="right" s={16} c="#fff" w={2.6} /></button>
-        </div>
+        <button type="button" className="cbar" onClick={() => setModal({ k: "cart" })}>
+          <span className="cb-n">{cartIds.reduce((a, k) => a + carts[k].reduce((b, it) => b + it.quantity, 0), 0)}</span>
+          <b>Ver carrito</b>
+          <span className="cb-t">{$$(total)}</span>
+        </button>
       ) : null}
 
       {menu ? drawer() : null}
 
       {modal ? (
-        <div className="mod" onClick={() => setModal(null)}>
+        <div className={`mod${modal.k === "cart" ? " mcart" : ""}`} onClick={() => setModal(null)}>
           <div className="mbox" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
             <button className="mx" onClick={() => setModal(null)} aria-label="Cerrar"><Ic n="x" s={18} /></button>
-            {modal.k === "where" ? whereModal() : modal.k === "local" ? localModal(modal.id) : modal.k === "plato" ? platoModal(modal.id) : modal.k === "opts" ? <OptsModal key={modal.prod.id} prod={modal.prod} localName={loc(modal.plato.l).n} onAdd={(it) => { addLine(modal.plato.l, it); setModal(null); }} /> : <div className="mbd" style={{ paddingTop: 24 }}>{cartInner()}</div>}
+            {modal.k === "where" ? whereModal() : modal.k === "local" ? localModal(modal.id) : modal.k === "plato" ? platoModal(modal.id) : modal.k === "opts" ? <OptsModal key={modal.prod.id} prod={modal.prod} localName={loc(modal.plato.l).n} onAdd={(it) => { addLine(modal.plato.l, it); setModal(null); }} /> : cartInner()}
           </div>
         </div>
       ) : null}
