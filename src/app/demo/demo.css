@@ -809,3 +809,57 @@
   .mk .car .rail .dc{width:calc((100% - 72px)/5)}
 }
 .mk .bt-tx em s{margin-left:0;margin-right:6px}
+
+/* Muro infinito del inicio (tipo Mercado Libre / Pinterest): tarjetas blancas sobre fondo gris.
+   2 columnas en celular, 3 en tablet, 4 en computador. */
+.mk .feed{margin-top:36px;padding:28px 0 48px;background:#F5F4F1;box-shadow:0 0 0 100vmax #F5F4F1;clip-path:inset(0 -100vmax)}
+.mk .feed .sh{margin-bottom:14px}
+.mk .fcols{display:flex;gap:10px;align-items:flex-start}
+.mk .fcol{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px}
+.mk .mur{min-width:0;background:#fff;border-radius:16px;overflow:hidden;cursor:pointer;box-shadow:0 1px 2px rgba(87,83,78,.08)}
+.mk .mur .ph{position:relative;background:var(--b2)}
+.mk .mur .ph img{display:block;width:100%;height:100%;object-fit:cover}
+.mk .mur .ph .veg{left:9px;bottom:9px;top:auto}
+.mk .mur .mb{padding:10px 12px 12px}
+.mk .mur h4{font-size:15px;font-weight:600;line-height:1.3;color:#44403C;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.mk .mur .dst{font-size:13px;color:var(--t3);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mk .mur .dcf{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;padding-top:6px}
+.mk .mur .pr{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:6px;min-width:0;margin:0;font-size:15.5px;font-weight:700;color:#44403C;line-height:1.25;white-space:nowrap}
+.mk .mur .pr .op{display:inline;margin:0;font-size:14px;font-weight:500;color:#78716C}
+.mk .mur .add{flex:none;width:34px;height:34px;border-radius:50%;background:var(--a);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.mk .mur .qt{flex:none;height:34px;border-radius:999px;background:var(--a);display:flex;align-items:center;gap:4px;padding:0 3px;color:#fff;font-weight:800;margin-left:auto}
+.mk .mur .qt i{width:28px;height:28px}
+.mk .mur .scb{flex:none;margin-left:auto}
+.mk .mant .ph{aspect-ratio:1/1.05}
+.mk .mant .mb{padding:12px 14px 16px}
+.mk .mant small{display:block;font-size:11.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--t3)}
+.mk .mant b{display:block;margin-top:3px;font-size:20px;font-weight:800;letter-spacing:-.01em;line-height:1.15;color:#44403C;text-transform:uppercase}
+.mk .fload{display:flex;justify-content:center;gap:6px;padding:28px 0 8px}
+.mk .fload i{width:8px;height:8px;border-radius:50%;background:#D6D3D1;animation:mk-fl 1s infinite ease-in-out}
+.mk .fload i:nth-child(2){animation-delay:.15s}.mk .fload i:nth-child(3){animation-delay:.3s}
+@keyframes mk-fl{0%,80%,100%{opacity:.35}40%{opacity:1}}
+@media (hover:hover){ .mk .mur{transition:box-shadow .2s} .mk .mur:hover{box-shadow:0 6px 18px rgba(87,83,78,.14)} }
+@media (min-width:760px){ .mk .fcols,.mk .fcol{gap:14px} }
+@media (min-width:980px){ .mk .fcols,.mk .fcol{gap:16px} }
+@media (prefers-reduced-motion:reduce){ .mk .fload i{animation:none} }
+/* Volver arriba (muro infinito) */
+.mk .vup{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:24;display:inline-flex;align-items:center;gap:6px;height:42px;padding:0 16px 0 12px;border-radius:999px;background:#fff;border:1px solid var(--b);box-shadow:0 8px 24px rgba(87,83,78,.2);font:inherit;font-weight:600;font-size:14px;color:#44403C;cursor:pointer;animation:mk-vup .2s ease-out}
+.mk .vup.cb{bottom:calc(98px + env(safe-area-inset-bottom,0px))}
+@keyframes mk-vup{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translateX(-50%)}}
+@media (min-width:980px){ .mk .vup.cb{bottom:calc(22px + env(safe-area-inset-bottom,0px))} }
+@media (prefers-reduced-motion:reduce){ .mk .vup{animation:none} }
+/* Inicio uniforme (dic 2026): las mismas esquinas en fotos, mosaico, mapa y muro, un poco menos redondeadas */
+.mk .ant-ph,.mk .dc .ph,.mk .bto,.mk .map,.mk .mur,.mk .ri .ph,.mk .dest,.mk .vlr{border-radius:12px}
+.mk .big{border-radius:14px}
+/* Muro: en oferta, el precio normal tachado va arriba del de oferta (así el + no se baja a otra línea) */
+.mk .mur .pr.of{display:block}
+.mk .mur .pr.of .op{display:block;font-size:13px}
+.mk .bto .dsc{left:12px;top:12px;z-index:2}
+/* «Vegano» abajo a la derecha de la foto (arriba a la izquierda quedan el descuento y «Más pedido»).
+   En el mosaico el nombre y el precio van sobre la foto, abajo: ahí va arriba a la derecha. */
+/* Vegano/Vegetariano arriba a la derecha de la foto en todas las fichas (dueño, dic 2026). El descuento queda
+   arriba a la izquierda. Si la foto ya lleva «Más pedido» arriba, la etiqueta baja a la esquina de abajo para no chocar. */
+.mk .dc .ph .veg,.mk .mur .ph .veg,.mk .ri .ph .veg{left:auto;right:9px;top:9px;bottom:auto;z-index:1}
+.mk .dc .ph:has(.rkp) .veg,.mk .mur .ph:has(.rkp) .veg,.mk .ri .ph:has(.rkp) .veg{top:auto;bottom:9px}
+.mk .bto .bt-tg.veg{left:auto;right:12px}
+@media (min-width:980px){ .mk .bto .bt-tg.veg{right:16px} }
