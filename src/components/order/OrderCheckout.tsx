@@ -191,7 +191,7 @@ export default function OrderCheckout({ restaurantName, restaurantSlug, ordering
     paymentMethod !== null &&
     !belowMin;
 
-  const buildWhatsAppMessage = () => {
+  const buildWhatsAppMessage = (orderId?: string | null) => {
     const lines: string[] = [];
     lines.push(`*Pedido - ${restaurantName}*`);
     lines.push("");
@@ -223,7 +223,14 @@ export default function OrderCheckout({ restaurantName, restaurantSlug, ordering
       lines.push(`*Notas:* ${orderNotes.trim()}`);
     }
     lines.push("");
-    lines.push(`_Pedido enviado desde quierocomer.com/pedir/${restaurantSlug}_`);
+    // Al final va el link de seguimiento del pedido (dueño, dic 2026). Si el pedido no alcanzó a guardarse, queda
+    // la línea de antes para que el mensaje igual llegue completo.
+    if (orderId) {
+      lines.push("*Seguimiento del pedido:*");
+      lines.push(`https://quierocomer.com/pedido/${orderId}`);
+    } else {
+      lines.push(`_Pedido enviado desde quierocomer.com/pedir/${restaurantSlug}_`);
+    }
     return lines.join("\n");
   };
 
@@ -268,8 +275,22 @@ export default function OrderCheckout({ restaurantName, restaurantSlug, ordering
     }
 
     // WhatsApp mode
-    fetch("/api/orders", {
+    // Se guarda el pedido primero para poner su link de seguimiento en el mensaje. La pestaña de WhatsApp se abre
+    // en el mismo toque (si se abre después de esperar, el navegador la bloquea) y se completa cuando hay link.
+    const waPhone = phone.replace(/\D/g, "");
+    let win: Window | null = null;
+    if (waPhone) {
+      try {
+        win = window.open("", "_blank");
+        if (win) { win.document.title = "Abriendo WhatsApp…"; win.document.body.innerHTML = '<p style="font-family:system-ui,sans-serif;padding:28px;color:#57534E">Abriendo WhatsApp…</p>'; }
+      } catch { /* sin pestaña previa: se abre al final */ }
+    }
+    let orderId: string | null = null;
+    const ctrl = new AbortController();
+    const espera = setTimeout(() => ctrl.abort(), 5000);
+    await fetch("/api/orders", {
       method: "POST",
+      signal: ctrl.signal,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         restaurantSlug,
@@ -283,10 +304,10 @@ export default function OrderCheckout({ restaurantName, restaurantSlug, ordering
         notes: orderNotes.trim() || null,
         guestId: getGuestId(), guestIdsOtros: getOtrosGuestIds(), consentimiento: consentimientoDe(marketing),
       }),
-    }).catch(() => {});
+    }).then(async (r) => { if (r.ok) { const d = await r.json().catch(() => null); if (d && typeof d.id === "string") orderId = d.id; } }).catch(() => {});
+    clearTimeout(espera);
 
-    const msg = buildWhatsAppMessage();
-    const waPhone = phone.replace(/\D/g, "");
+    const msg = buildWhatsAppMessage(orderId);
     if (!waPhone) {
       navigator.clipboard?.writeText(msg).catch(() => {});
       alert("El local no tiene número de WhatsApp configurado. Se copió el pedido al portapapeles.");
@@ -294,7 +315,9 @@ export default function OrderCheckout({ restaurantName, restaurantSlug, ordering
       return;
     }
     const url = `https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}`;
-    window.open(url, "_blank");
+    let abierto = false;
+    if (win && !win.closed) { try { win.location.href = url; abierto = true; } catch { /* se abre abajo */ } }
+    if (!abierto && !window.open(url, "_blank")) window.location.href = url;
     clearCart();
     onClose();
   };
