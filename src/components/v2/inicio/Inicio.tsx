@@ -1095,7 +1095,7 @@ export default function InicioV2() {
         return <div className="q-dl">
           {/* «A tiempo · prometido N min» va junto al título, a la derecha (dueño, dic 2026). */}
           <div className="q-dl-h"><Bike size={16} strokeWidth={2} aria-hidden />Delivery {P.corto}
-            {conT && tiempo!.prometido ? <span className={`q-dl-c${pasado > 0 ? " dn" : ""}`}>{pasado > 0 ? `▲ ${pasado} min sobre lo prometido (${tiempo!.prometido} min)` : `A tiempo · prometido ${tiempo!.prometido} min`}</span> : null}
+            {conT && tiempo!.prometido ? <span className={`q-dl-c${pasado > 0 ? " dn" : ""}`}>{pasado > 0 ? `${pasado} min ↑` : "A tiempo"}<i>&nbsp;· prometido: {tiempo!.prometido} min</i></span> : null}
           </div>
           <div className="q-dl-st">
             {conT && <div><small>Entrega promedio</small><b style={pasado > 0 ? { color: "#DC2626" } : undefined}><NumVivo v={`${tiempo!.promedio} min`} /></b></div>}
@@ -1348,7 +1348,7 @@ export function Styles() {
     @keyframes qrec{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
     .q-suc .q-suc-n small.q-suc-t .q-suc-ti{display:inline-block;vertical-align:-2px;margin-right:5px;color:#A8A29E}.q-suc-rn{font-style:normal;color:#A8A29E}.q .q-suc .q-suc-n small.q-suc-t{display:block;margin-top:3px;white-space:normal}.q-suc .q-suc-n .q-suc-t b{display:inline;font-size:inherit;font-weight:700;color:#57534E;margin:0}
     .q-kdv,.q-kdc,.q-kdvc{color:var(--ink3);font-weight:500}.q-kdvc{display:none}
-    .q-dl{position:relative;overflow:hidden;background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px 18px;margin:12px 0 14px}
+    .q-dl{position:relative;overflow:hidden;background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px 18px;margin:12px 0 14px;container:qdl/inline-size}
     /* Delivery + Ventas por sucursal: 2 columnas solo en pantallas anchas; en celular y tablet una columna, con
        «Ventas por sucursal» primero (dueño, dic 2026). */
     .q-dlps{margin-top:12px}
@@ -1360,7 +1360,9 @@ export function Styles() {
     .q-dl-st{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));grid-auto-flow:column;gap:10px;margin:12px 0 0}
     .q-dl-st div{background:#FAFAF9;border-radius:12px;padding:10px 12px;min-width:0}.q-dl-st small{display:block;font-size:11.5px;color:var(--ink3);font-weight:600}
     .q-dl-st b{display:block;font-size:22px;font-weight:800;letter-spacing:-.02em;margin-top:2px;font-variant-numeric:tabular-nums;color:#292524}
-    .q-dl-c{display:inline-flex;font-size:11.5px;font-weight:600;padding:2px 9px;border-radius:99px;background:#F0FDF4;color:#15803D;border:1px solid #DCFCE7}.q-dl-c.dn{background:#FEF6F6;color:#DC2626;border-color:#FDE2E2}
+    .q-dl-c{display:inline-flex;white-space:nowrap;font-size:11.5px;font-weight:700;padding:2px 9px;border-radius:99px;background:#F0FDF4;color:#15803D;border:1px solid #DCFCE7}.q-dl-c i{font-style:normal;font-weight:500}
+    /* Si la pastilla no cabe al lado del título, baja alineada a la izquierda (no suelta a la derecha). */
+    @container qdl (max-width:340px){.q-dl-h .q-dl-c{margin-left:0}}.q-dl-c.dn{background:#FEF6F6;color:#DC2626;border-color:#FDE2E2}
     .q-dl-tb{margin-top:10px}.q-dl-tb>div{display:grid;grid-template-columns:1fr 52px 66px 84px;gap:6px;align-items:center;padding:8px 0;border-top:1px solid #F5F5F4;font-size:13px}
     .q-dl-tb .h{font-size:11px;color:#A8A29E;font-weight:700;letter-spacing:.04em;text-transform:uppercase;border:0;padding-bottom:2px}
     .q-dl-tb span{text-align:right;font-variant-numeric:tabular-nums}.q-dl-tb .h span:first-child{text-align:left}.q-dl-tb b{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
