@@ -167,7 +167,87 @@ export interface MetaCreds {
   audiences?: { buyers?: string; lapsed?: string; top?: string };
 }
 
+/** Administración de los widgets nativos (Home Screen) de la app del local.
+ *  Vive en Restaurant.ecommerceConfig.widget. Lo lee GET /api/widget/offers para
+ *  armar los mensajes dinámicos y elegir qué ofertas mostrar. Lo edita el dueño en
+ *  el panel → Mi app → Widget. Todos los textos son opcionales: si faltan, se usan
+ *  los defaults de abajo (los mismos que estaban hardcodeados). */
+export interface WidgetMessages {
+  antesAbrir: string;  // antes de abrir — admite {hora} = hora de apertura
+  almuerzo: string;    // franja de almuerzo (abierto, temprano)
+  mediaTarde: string;  // media tarde (abierto)
+  cena: string;        // hora de cenar (abierto, tarde)
+  cerrado: string;     // local cerrado — admite {hora} = apertura del próximo día
+  reorder: string;     // botón "volver a pedir" del cliente frecuente (lo usa /mine)
+}
+
+export interface WidgetConfig {
+  messages?: Partial<WidgetMessages>;
+  /** Franja de almuerzo: hora de Chile < X → mensaje de almuerzo (default 15). */
+  almuerzoHasta?: number;
+  /** Media tarde: hora < X → media tarde; a partir de X → cena (default 19). */
+  mediaTardeHasta?: number;
+  /** Qué productos salen en oferta en el widget: "auto" (ofertas del día → carta)
+   *  o "manual" (solo los platos elegidos en manualDishIds). */
+  offerMode?: "auto" | "manual";
+  /** Ids de los platos elegidos cuando offerMode = "manual" (en orden de preferencia). */
+  manualDishIds?: string[];
+}
+
+export const DEFAULT_WIDGET_MESSAGES: WidgetMessages = {
+  antesAbrir: "Hoy abrimos a las {hora}",
+  almuerzo: "Promoción de almuerzo",
+  mediaTarde: "¿Antojo de sushi?",
+  cena: "Promoción destacada del día",
+  cerrado: "Descubre las promos de mañana",
+  reorder: "Vuelve a pedir tu favorito",
+};
+
+export interface ResolvedWidgetConfig {
+  messages: WidgetMessages;
+  almuerzoHasta: number;
+  mediaTardeHasta: number;
+  offerMode: "auto" | "manual";
+  manualDishIds: string[];
+}
+
+export const DEFAULT_WIDGET_CONFIG: ResolvedWidgetConfig = {
+  messages: DEFAULT_WIDGET_MESSAGES,
+  almuerzoHasta: 15,
+  mediaTardeHasta: 19,
+  offerMode: "auto",
+  manualDishIds: [],
+};
+
+/** Normaliza y satura la config del widget desde el JSON crudo, aplicando defaults.
+ *  Siempre devuelve un objeto completo y seguro (sin huecos). */
+export function parseWidgetConfig(raw: unknown): ResolvedWidgetConfig {
+  const o = (raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {}) as WidgetConfig;
+  const msgRaw = (o.messages && typeof o.messages === "object" ? o.messages : {}) as Partial<WidgetMessages>;
+  const txt = (v: unknown, def: string) =>
+    typeof v === "string" && v.trim() ? v.trim().slice(0, 80) : def;
+  const hora = (v: unknown, def: number) =>
+    typeof v === "number" && Number.isFinite(v) ? Math.min(24, Math.max(0, Math.round(v))) : def;
+  return {
+    messages: {
+      antesAbrir: txt(msgRaw.antesAbrir, DEFAULT_WIDGET_MESSAGES.antesAbrir),
+      almuerzo: txt(msgRaw.almuerzo, DEFAULT_WIDGET_MESSAGES.almuerzo),
+      mediaTarde: txt(msgRaw.mediaTarde, DEFAULT_WIDGET_MESSAGES.mediaTarde),
+      cena: txt(msgRaw.cena, DEFAULT_WIDGET_MESSAGES.cena),
+      cerrado: txt(msgRaw.cerrado, DEFAULT_WIDGET_MESSAGES.cerrado),
+      reorder: txt(msgRaw.reorder, DEFAULT_WIDGET_MESSAGES.reorder),
+    },
+    almuerzoHasta: hora(o.almuerzoHasta, DEFAULT_WIDGET_CONFIG.almuerzoHasta),
+    mediaTardeHasta: hora(o.mediaTardeHasta, DEFAULT_WIDGET_CONFIG.mediaTardeHasta),
+    offerMode: o.offerMode === "manual" ? "manual" : "auto",
+    manualDishIds: Array.isArray(o.manualDishIds)
+      ? o.manualDishIds.filter((x): x is string => typeof x === "string" && !!x).slice(0, 12)
+      : [],
+  };
+}
+
 export interface EcommerceConfig {
+  widget?: WidgetConfig;
   meta?: MetaCreds;
   webpay?: WebpayCreds;
   flow?: FlowCreds;

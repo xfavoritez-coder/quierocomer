@@ -105,6 +105,7 @@ const LABELS: Record<string, string> = {
   "/ecommerce/configuracion": "Configuración",
   "/app": "Resumen",
   "/app/notificaciones": "Notificaciones",
+  "/app/widget": "Widget",
   "/loyalty": "Cómo funciona",
   "/loyalty/tarjeta": "Configuración",
   "/loyalty/miembros": "Miembros",

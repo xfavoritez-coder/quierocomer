@@ -3,7 +3,7 @@ import { useState, useEffect, useRef } from "react";
 import { SALDO_DELIVERY_VISIBLE } from "@/lib/saldoDelivery";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
-import { Home, UtensilsCrossed, Tag, ChevronDown, ChevronRight, X, LogOut, BarChart3, Bell, ContactRound, UsersRound, Store, UserCog, Megaphone, Settings, Sun, Moon, Printer, Calculator, HelpCircle, ShoppingCart, Gift, Menu as MenuIcon, CreditCard, Scan, Star, QrCode, ClipboardList, Users, TrendingUp, Landmark, Rocket, ShoppingBag, ConciergeBell, Warehouse, Truck, ClipboardCheck, ListChecks, Bike, Navigation, Receipt, MonitorPlay, Wallet, Activity, Smartphone, Layers } from "lucide-react";
+import { Home, UtensilsCrossed, Tag, ChevronDown, ChevronRight, X, LogOut, BarChart3, Bell, ContactRound, UsersRound, Store, UserCog, Megaphone, Settings, Sun, Moon, Printer, Calculator, HelpCircle, ShoppingCart, Gift, Menu as MenuIcon, CreditCard, Scan, Star, QrCode, ClipboardList, Users, TrendingUp, Landmark, Rocket, ShoppingBag, ConciergeBell, Warehouse, Truck, ClipboardCheck, ListChecks, Bike, Navigation, Receipt, MonitorPlay, Wallet, Activity, Smartphone, Layers, LayoutGrid } from "lucide-react";
 import { canAccess } from "@/lib/plans";
 import { usePanelLang } from "@/lib/i18n/panel";
 
@@ -120,6 +120,7 @@ export function buildNav(base: string, opts: { hasToteat?: boolean; plan?: strin
       items: [
         { icon: Activity, labelKey: "nav_app_summary", href: `${base}/app` },
         { icon: Bell, labelKey: "nav_ecommerce_notifications", href: `${base}/app/notificaciones` },
+        { icon: LayoutGrid, labelKey: "nav_app_widget", href: `${base}/app/widget` },
       ],
     }] : []),
     ...(opts.hasPos ? [{
