@@ -29,6 +29,7 @@ type Modal =
   | { k: "where" }
   | { k: "opts"; plato: MkPlato; prod: StoreProduct }
   | { k: "cart" }
+  | { k: "fil" }
   | null;
 // Fichas (dic 2026, tipo Pinterest): plato y local se abren como páginas encima y se apilan (plato → local → plato…).
 type Ficha = { k: "plato"; id: string; l: string } | { k: "local"; id: string };
@@ -53,6 +54,8 @@ const P: Record<string, string> = {
   gps: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
   ext: '<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
   cub: '<path d="M4 3v6a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2V3M7 3v18M20 15V3a4 4 0 0 0-4 4v6a2 2 0 0 0 2 2h2zm0 0v6"/>',
+  shuf: '<path d="M2 18h1.4c1.3 0 2.5-.6 3.3-1.7l6.1-8.6c.7-1.1 2-1.7 3.3-1.7H22"/><path d="m18 2 4 4-4 4"/><path d="M2 6h1.9c1.5 0 2.9.9 3.6 2.2"/><path d="M22 18h-5.9c-1.3 0-2.6-.7-3.3-1.8l-.5-.8"/><path d="m18 14 4 4-4 4"/>',
+  fil: '<path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/>',
 };
 function Ic({ n, s = 18, c = "currentColor", w = 2 }: { n: string; s?: number; c?: string; w?: number }) {
   return <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" style={{ flex: "none" }} dangerouslySetInnerHTML={{ __html: P[n] }} />;
@@ -125,6 +128,33 @@ const ANTOJOS: [string, string, RegExp][] = [
   ["Tacos", "taco", /taco|burrito|quesadilla|nacho/],
   ["Café", "cafe", /\bcafe\b|latte|capuccino|cappuccino|espresso|americano/],
 ];
+// Portada (dic 2026): la primera fila son «Ideas para…» según la hora en Chile. Se calcula con la hora en que se armó
+// la página (data.generado), así el servidor y el navegador muestran lo mismo.
+type Momento = "desayuno" | "almuerzo" | "once" | "cena" | "noche";
+const momentoDe = (iso: string): Momento => {
+  let h = 13, m = 0;
+  try {
+    const ps = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "America/Santiago" }).formatToParts(new Date(iso));
+    h = Number(ps.find((x) => x.type === "hour")?.value ?? 13); m = Number(ps.find((x) => x.type === "minute")?.value ?? 0);
+  } catch { /* sin zona horaria: queda almuerzo */ }
+  const t = h + m / 60;
+  return t >= 5 && t < 11 ? "desayuno" : t >= 11 && t < 16 ? "almuerzo" : t >= 16 && t < 19.5 ? "once" : t >= 19.5 && t < 23 ? "cena" : "noche";
+};
+// si: antojos que calzan con el momento; no: los que no se proponen a esa hora; re: palabras que calzan aunque no sean antojo.
+// estricto: a esa hora solo se proponen platos que calzan (si hay pocos, el título pasa a «Ideas para hoy»).
+const MOMENTO: Record<Momento, { t: string; si: string[]; no: string[]; re?: RegExp; sec: string[]; estricto?: boolean }> = {
+  desayuno: { t: "Ideas para desayunar", si: ["cafe", "sandwich", "postre"], no: ["sushi", "pizza", "hamburguesa", "pasta", "taco", "completo", "pollo"], re: /desayuno|huevo|tostada|croissant|medialuna|avena|yogur|granola|panqueque|waffle|bagel|queque|scon/, sec: ["dulce", "baratos", "mas", "ofertas"], estricto: true },
+  almuerzo: { t: "Ideas para almorzar", si: ["ensalada", "pasta", "pollo", "sandwich", "empanada", "completo", "hamburguesa", "sushi", "pizza", "taco"], no: ["postre", "cafe"], re: /almuerzo|menu del dia|plato del dia|colacion|ejecutivo/, sec: ["mas", "ofertas", "liviano", "baratos", "dulce"] },
+  once: { t: "Ideas para la once", si: ["cafe", "postre", "sandwich", "empanada", "completo"], no: [], re: /tostada|queque|kuchen|\bpie\b|croissant|marraqueta|hallulla/, sec: ["dulce", "mas", "baratos", "ofertas"], estricto: true },
+  cena: { t: "Ideas para cenar", si: ["sushi", "pizza", "hamburguesa", "pasta", "taco", "pollo"], no: ["cafe", "postre"], sec: ["mas", "compartir", "ofertas", "gusto", "dulce"] },
+  noche: { t: "Antojos de noche", si: ["hamburguesa", "pizza", "completo", "sushi", "taco", "postre", "pollo"], no: ["cafe", "ensalada"], sec: ["mas", "dulce", "compartir", "ofertas"] },
+};
+// Lo que no se propone como idea de comida (bebidas, salsas, agregados, acompañamientos sueltos).
+const NO_IDEA = /bebida|bebestible|jugo|agua|gaseosa|cerveza|vino|trago|coctel|salsa|agregado|adicional|extra|topping|aderezo|acompanamiento|porcion|palitos|wasabi|jengibre|papas fritas|\bsoya\b|\b([6-9]|\d\d) ?personas\b/;
+// Nombres que suelen venir con foto de afiche (texto encima): bajan en «Ideas», no desaparecen.
+const AFICHE = /promo|combo|pack|2x1|\bx ?\d|\d+ ?(piezas|pzs|pz)\b/;
+// Marca del local (las sucursales de una misma marca cuentan como una sola).
+const marca = (n: string) => norm(n).split(/\s+/).slice(0, 2).join(" ");
 // Números al azar repetibles (con semilla) y muestreo Beta, para el muestreo de Thompson del muro.
 const azar = (semilla: number) => {
   let st = Math.abs(semilla) % 2147483647 || 1;
@@ -922,10 +952,15 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   const feedY = useRef(0);
   // «Volver arriba»: aparece cuando ya bajaste harto en el muro.
   const [subir, setSubir] = useState(false);
+  const [mapaF, setMapaF] = useState(false); // botón flotante «Ver mapa» (después de las ideas)
+  const [topSc, setTopSc] = useState(false); // la barra de arriba muestra su línea solo al bajar
   useEffect(() => {
-    if (view !== "inicio") { setSubir(false); return; }
+    if (view !== "inicio") { setSubir(false); setMapaF(false); setTopSc(false); return; }
     let raf = 0;
-    const f = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { const el = document.getElementById("mk-feed"); setSubir(!!el && el.getBoundingClientRect().top < -innerHeight * 0.6); }); };
+    const f = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => {
+      const el = document.getElementById("mk-feed"); setSubir(!!el && el.getBoundingClientRect().top < -innerHeight * 0.6);
+      const id = document.getElementById("mk-ideas"); setMapaF(!!id && id.getBoundingClientRect().bottom < 80); setTopSc(scrollY > 8);
+    }); };
     addEventListener("scroll", f, { passive: true }); f();
     return () => { removeEventListener("scroll", f); cancelAnimationFrame(raf); };
   }, [view]);
@@ -1078,6 +1113,150 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, L, mode, porId, antIdx, senal, pedidos, hist]);
   const ofertas = secciones.ofertas;
+
+  // ── Portada centrada en el antojo (dic 2026) ──
+  const momento = useMemo(() => momentoDe(data.generado), [data.generado]);
+  const [ronda, setRonda] = useState(0);
+  const [hf, setHf] = useState<{ max: number; dt: "" | "VEGAN" | "VEG" }>({ max: 0, dt: "" });
+  const nFil = (hf.max ? 1 : 0) + (hf.dt ? 1 : 0);
+  // Pestañas de la portada: Explorar (todo), Despacho y Retiro (solo lo que se puede pedir aquí) e Ir al local.
+  const [exp, setExp] = useState(true);
+  const soloPedir = mode === "retiro" || (mode === "despacho" && !exp);
+  // Favoritos (corazón en las tarjetas): quedan en este navegador.
+  const [favs, setFavs] = useState<string[]>([]);
+  useEffect(() => { setFavs(leer<string[]>("qc-demo-fav", []).filter((x) => typeof x === "string").slice(0, 200)); }, []);
+  const togFav = (d: MkPlato) => {
+    const on = favs.includes(d.id), n = on ? favs.filter((x) => x !== d.id) : [d.id, ...favs].slice(0, 200);
+    setFavs(n); guardar("qc-demo-fav", n); setToast(on ? "Lo quitamos de tus favoritos." : "Guardado en tus favoritos.");
+  };
+  const favBtn = (d: MkPlato) => {
+    const on = favs.includes(d.id);
+    return (
+      <button type="button" className={`fav${on ? " on" : ""}`} aria-label={on ? "Quitar de favoritos" : "Guardar en favoritos"} aria-pressed={on} onClick={(e) => { e.stopPropagation(); togFav(d); }}>
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" fill={on ? "#FEAC01" : "none"} stroke={on ? "#FEAC01" : "#44403C"} strokeWidth="2" strokeLinejoin="round" /></svg>
+      </button>
+    );
+  };
+  // Fotos que no cargan: ese plato (o local) sale de «Ideas» y de «Lugares» y su lugar lo toma otro.
+  const [fotoMala, setFotoMala] = useState<string[]>([]);
+  const marcarMala = (id: string) => setFotoMala((x) => (x.includes(id) ? x : [...x, id]));
+  const tipoDe = (d: MkPlato) => { const a = antIdx.get(d.id) ?? -1; return a >= 0 ? "a" + a : "c" + norm(d.cat); };
+  // «Ideas para…»: rondas de 4 platos, cada una con 4 tipos de comida distintos y 4 marcas distintas, sin repetir platos
+  // entre rondas. Prioriza lo que calza con la hora, abierto, cerca, buenas fotos y el gusto de la persona.
+  const ideas = useMemo(() => {
+    const M = MOMENTO[momento];
+    const idx = (k: string) => ANTOJOS.findIndex(([, kk]) => kk === k);
+    const si = new Set(M.si.map(idx)), no = new Set(M.no.map(idx));
+    const pop = data.pop || {};
+    const ga = new Map<number, number>();
+    for (const [id, w] of senal) { const a = antIdx.get(id) ?? -1; if (a >= 0) ga.set(a, (ga.get(a) || 0) + w); }
+    const dia = Math.floor(new Date(data.generado).getTime() / 864e5);
+    const R = azar(dia * 7 + Object.keys(MOMENTO).indexOf(momento) + 1);
+    // Una misma foto usada en varios platos del local suele ser su logo o un afiche, no el plato: no va en «Ideas».
+    const usos = new Map<string, number>();
+    for (const d of data.platos) if (d.im) usos.set(d.im, (usos.get(d.im) || 0) + 1);
+    const base = data.platos.filter((d) => {
+      const l = loc(d.l);
+      // Con Despacho o Retiro la distancia la decide el local (sus zonas); para el resto, hasta 8 km.
+      if (!d.im || d.so || d.p < 3000 || !l.open || (l.km ?? 99) > (soloPedir ? 20 : 8) || (usos.get(d.im) || 0) > 1 || d.im === l.logo || d.im === l.cover) return false;
+      if (NO_IDEA.test(norm(d.cat + " " + d.n))) return false;
+      if (hf.max && d.p > hf.max) return false;
+      if (hf.dt === "VEGAN" && d.dt !== "VEGAN") return false;
+      if (hf.dt === "VEG" && d.dt !== "VEGAN" && d.dt !== "VEGETARIAN") return false;
+      if (soloPedir && !canOrder(d.l)) return false;
+      return true;
+    });
+    const calce = (d: MkPlato) => { const a = antIdx.get(d.id) ?? -1; if ((M.re && M.re.test(norm(d.n + " " + d.cat))) || si.has(a)) return 2; return no.has(a) ? 0 : 1; };
+    const conCalce = base.map((d) => [d, calce(d)] as const);
+    const calzan = conCalce.filter(([, c]) => c === 2).length >= 8;
+    const titulo = calzan ? M.t : "Ideas para hoy";
+    const minimo = calzan && M.estricto ? 2 : 1;
+    const puntos = (d: MkPlato, c: number) => c * 1.6 + Math.min(pop[d.id] || 0, 20) * 0.05 + (d.hero ? 0.6 : 0) + (canOrder(d.l) ? 0.8 : 0) + (d.op ? 0.3 : 0)
+      - Math.min(loc(d.l).km ?? 8, 8) * 0.18 - (AFICHE.test(norm(d.n)) ? 1.2 : 0) + Math.min(2, (ga.get(antIdx.get(d.id) ?? -1) || 0) * 0.5) + R.rnd() * 1.6;
+    let resto = conCalce.filter(([, c]) => c >= minimo).map(([d, c]) => [d, puntos(d, c)] as const).sort((a, b) => b[1] - a[1]).map(([d]) => d);
+    const rondas: MkPlato[][] = [], nombres = new Set<string>();
+    // Locales que reciben pedidos hay pocos: con Despacho o Retiro se permiten 2 platos del mismo local por ronda.
+    const porMarca = soloPedir ? 2 : 1;
+    while (rondas.length < 12) {
+      const r: MkPlato[] = [], ts = new Set<string>(), ms = new Map<string, number>();
+      for (const d of resto) {
+        if (r.length >= 4) break;
+        const mk = marca(loc(d.l).n);
+        if (nombres.has(norm(d.n)) || ts.has(tipoDe(d)) || (ms.get(mk) || 0) >= porMarca) continue;
+        r.push(d); ts.add(tipoDe(d)); ms.set(mk, (ms.get(mk) || 0) + 1);
+      }
+      if (r.length < 4) { if (!rondas.length && r.length) rondas.push(r); break; }
+      const ids = new Set(r.map((d) => d.id));
+      r.forEach((d) => nombres.add(norm(d.n)));
+      resto = resto.filter((d) => !ids.has(d.id));
+      rondas.push(r);
+    }
+    return { titulo, rondas, reserva: resto.filter((d) => !nombres.has(norm(d.n))) };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data.platos, data.pop, data.generado, L, mode, momento, senal, antIdx, hf, soloPedir]);
+  // Las rondas que se ven: si alguna foto no cargó, su lugar lo toma otro plato de la reserva (sin repetir tipo ni marca
+  // en la ronda, y sin usar el mismo reemplazo en dos rondas).
+  const rondasVis = useMemo(() => {
+    const usados = new Set<string>(), out: MkPlato[][] = [];
+    for (const r0 of ideas.rondas) {
+      const r = r0.filter((d) => !fotoMala.includes(d.id));
+      if (r.length < r0.length) {
+        const ts = new Set(r.map(tipoDe)), ms = new Set(r.map((d) => marca(loc(d.l).n)));
+        // Primero sin repetir tipo de comida; si no alcanza, se permite repetir el tipo (nunca la marca).
+        for (const libre of [false, true]) for (const d of ideas.reserva) {
+          if (r.length >= 4) break;
+          const mk = marca(loc(d.l).n);
+          if (usados.has(d.id) || fotoMala.includes(d.id) || (!libre && ts.has(tipoDe(d))) || ms.has(mk)) continue;
+          r.push(d); usados.add(d.id); ts.add(tipoDe(d)); ms.add(mk);
+        }
+      }
+      out.push(r);
+    }
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ideas, fotoMala]);
+  useEffect(() => { setRonda(0); }, [hf, mode, exp]);
+  // La ronda siguiente se precarga para que «Ver otras ideas» cambie al tiro.
+  useEffect(() => {
+    const rs = ideas.rondas; if (rs.length < 2) return;
+    for (const d of [...rs[(ronda + 1) % rs.length], ...ideas.reserva.slice(0, 4)]) { const im = new Image(); im.onerror = () => marcarMala(d.id); im.src = img(d.im, 640); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ideas, ronda]);
+  // «Lugares para ir a comer»: locales cerca con foto de portada (una sucursal por marca).
+  const lugares = useMemo(() => {
+    const dia = Math.floor(new Date(data.generado).getTime() / 864e5), R = azar(dia * 13 + 5);
+    const ls = [...L.values()].filter((l) => l.cover && l.km != null && l.km < 8 && !fotoMala.includes(l.id))
+      .map((l) => [l, (l.open ? 1 : 0) - (l.km ?? 8) * 0.25 + (l.qv ? l.qv[0] - 4 : 0) + (l.cli ? 0.3 : 0) + R.rnd() * 0.8] as const)
+      .sort((a, b) => b[1] - a[1]).map(([l]) => l);
+    const out: typeof ls = [], ms = new Set<string>();
+    for (const l of ls) { const mk = marca(l.n); if (ms.has(mk)) continue; ms.add(mk); out.push(l); if (out.length >= 12) break; }
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [L, data.generado, fotoMala]);
+  // Secciones por situación, con variedad de tipos de comida (una marca por sección).
+  const mixTipos = (ds: MkPlato[], n = 12) => {
+    const grupos = new Map<string, MkPlato[]>(), ms = new Set<string>(), nombres = new Set<string>();
+    for (const d of ds) {
+      const mk = marca(loc(d.l).n), k = norm(d.n);
+      if (ms.has(mk) || nombres.has(k)) continue;
+      ms.add(mk); nombres.add(k);
+      const t = tipoDe(d); if (!grupos.has(t)) grupos.set(t, []); grupos.get(t)!.push(d);
+    }
+    const gs = [...grupos.values()], out: MkPlato[] = [];
+    for (let i = 0; out.length < n && gs.some((g) => g.length); i++) { const g = gs[i % gs.length]; if (g.length) out.push(g.shift()!); }
+    return out;
+  };
+  const extras = useMemo(() => {
+    const ps = data.platos.filter((d) => d.im && !d.so && (loc(d.l).km ?? 99) < 15 && !NO_IDEA.test(norm(d.cat + " " + d.n)));
+    const txt = (d: MkPlato) => norm(d.n + " " + d.cat + " " + (d.ds || ""));
+    const COMP = /compartir|para (2|dos|3|tres|4|cuatro)\b|familiar|tabla|picoteo|bandeja|\bdu[oó]\b|\b([3-9]\d|1\d\d) ?(piezas|pzs|pz|bocados|cortes)\b/;
+    const baratos = mixTipos(byOrder(ps.filter((d) => d.p >= 2500 && d.p < 7000)));
+    const liviano = mixTipos(byOrder(ps.filter((d) => d.p >= 3000 && /ensalada|bowl|poke|wrap|ceviche|sopa|crema de|quinoa|vegetal|tartar|sashimi/.test(norm(d.n + " " + d.cat)) && !/frit|apanad|panko|tempura|crispy|hot ?roll/.test(txt(d)))));
+    const compartir = mixTipos(byOrder(ps.filter((d) => d.p >= 12000 && COMP.test(txt(d)))));
+    const gusto = mixTipos(byOrder(ps.filter((d) => d.p >= 12000 && d.p <= 30000 && !COMP.test(txt(d)) && !AFICHE.test(norm(d.n)))));
+    return { baratos, liviano, compartir, gusto };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data.platos, L, mode, antIdx]);
 
   // ── «Sigue descubriendo»: el algoritmo del muro (dueño, dic 2026) ──
   // Cada plato recibe un puntaje con cuatro partes y después se ordena cuidando la variedad:
@@ -1284,20 +1463,16 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     }
     // Misma ficha que las secciones de arriba (botón, precio, etiquetas), en tarjeta blanca.
     const d = it, pc = pct(d), np = (data.pop || {})[d.id] || 0;
-    const enQt = puedeAgregar(d.l) && !d.so && qty(d) > 0 && d.oq === 0;
-    let act: React.ReactNode = null;
-    if (puedeAgregar(d.l)) act = d.so ? <span className="scb">Agotado</span> : enQt ? stepper(d, "qf") : <div className="add" role="button" aria-label="Agregar" onClick={(e) => { e.stopPropagation(); if (de === "muro") muroEv(d.id, "c"); inc(d); }}><Ic n="plus" s={18} c="#fff" w={2.8} /></div>;
-    const ln = lineaDc(loc(d.l));
     return (
       <div key={d.id} className="mur" data-id={de === "muro" ? d.id : undefined} onClick={() => verPlato(d, de === "muro" ? "muro" : undefined)}>
         <div className="ph" style={{ aspectRatio: `1 / ${pinR(d.id)}` }}>
           <img ref={fotoOk} src={img(d.im, 640)} alt="" loading="lazy" onLoad={fotoLista} onError={sinFoto} />
           {pc >= 5 ? <span className="dsc">-{pc}%</span> : np >= 5 ? <span className="rkp"><Fire s={12} />Más pedido</span> : null}
+          {favBtn(d)}
         </div>
         <div className="mb">
           {nombre(d)}
-          {ln ? <div className="dst">{ln}</div> : null}
-          <div className="dcf">{precio(d)}{act}</div>
+          <div className="mpm"><b>{$$(d.p)}</b>{pc >= 5 && d.op ? <s>{$$(d.op)}</s> : null}<span>{d.so ? "Agotado" : loc(d.l).n}</span></div>
         </div>
       </div>
     );
@@ -1753,6 +1928,100 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     return { ...x, [k]: !x[k as keyof typeof x] };
   });
 
+  // Tarjeta de idea: foto grande, nombre y precio; abajo el local y la distancia (en celular, precio y distancia).
+  const ideaCard = (d: MkPlato, i: number) => {
+    const l = loc(d.l);
+    return (
+      <div key={d.id} className="ide-c" role="button" tabIndex={0} onClick={() => verPlato(d)} onKeyDown={(e) => { if (e.key === "Enter") verPlato(d); }}>
+        <div className="ide-ph"><img src={img(d.im, 640)} alt="" loading={i < 4 ? "eager" : "lazy"} onError={() => marcarMala(d.id)} />{favBtn(d)}</div>
+        <div className="ide-t">{nombre(d)}<b className="ide-p">{$$(d.p)}</b></div>
+        <div className="ide-m"><b className="ide-pm">{$$(d.p)}</b><span className="ide-ln">{l.n}</span>{l.km != null ? <span className="ide-km">{kmTxt(l.km)}</span> : null}</div>
+      </div>
+    );
+  };
+  const ideasBloque = () => {
+    const rs = ideas.rondas;
+    const r = rondasVis.length ? rondasVis[ronda % rondasVis.length] : [];
+    return (
+      <div className="sec ide" id="mk-ideas">
+        <div className="ide-h">
+          <h2>{ideas.titulo}</h2>
+          {rs.length > 1 ? <button type="button" className="ide-sh" key={ronda} onClick={() => setRonda((x) => x + 1)} aria-label="Ver otras ideas" title="Ver otras ideas"><Ic n="shuf" s={22} w={2.1} /></button> : null}
+        </div>
+        {r.length ? <div className="ide-g" key={ronda}>{r.map(ideaCard)}</div> : (
+          <div className="ide-0">
+            {soloPedir ? `Ahora no hay platos para pedir con ${mode === "retiro" ? "retiro" : "despacho"} cerca${nFil ? " con esos filtros" : ""}.` : "No encontramos ideas con esos filtros."}
+            {nFil ? <button type="button" className="lnk" onClick={() => setHf({ max: 0, dt: "" })}>Quitar filtros</button> : null}
+            {soloPedir ? <button type="button" className="lnk" onClick={() => ponerTab("exp")}>Ver todo</button> : null}
+          </div>
+        )}
+      </div>
+    );
+  };
+  const lugarCard = (l: ReturnType<typeof loc>) => (
+    <div key={l.id} className="lug-c" role="button" tabIndex={0} onClick={() => openLocal(l.id)} onKeyDown={(e) => { if (e.key === "Enter") openLocal(l.id); }}>
+      <div className="lug-ph"><img src={img(l.cover, 640)} alt="" loading="lazy" onError={() => marcarMala(l.id)} /></div>
+      <h4>{l.n}</h4>
+      <div className="lug-m">{[l.com, kmTxt(l.km), l.open ? "" : "Cerrado"].filter(Boolean).join(" · ")}</div>
+    </div>
+  );
+  const lugaresSec = () => (lugares.length >= 3 ? (
+    <div className="sec" id="mk-lugares">
+      <div className="sh"><h2><span className="onlyd">Lugares para ir a comer</span><span className="onlym">Para ir a comer</span></h2><button type="button" className="vmap" onClick={() => go("", "mapa")}><Ic n="map" s={17} /> Ver mapa <Ic n="arr" s={15} w={2.2} /></button></div>
+      <Carrusel cls="rail lugr" n={lugares.length} foto>{lugares.map(lugarCard)}</Carrusel>
+    </div>
+  ) : null);
+  // Pestañas bajo el buscador: cómo quieres comer.
+  const TABS: [string, string][] = [["exp", "Explorar"], ["despacho", "Despacho"], ["retiro", "Retiro"], ["local", "Ir al local"]];
+  const tabAct = mode === "despacho" ? (exp ? "exp" : "despacho") : mode;
+  const ponerTab = (k: string) => { if (k === "exp") { setExp(true); setMode("despacho"); } else { setExp(false); setMode(k as Mode); } };
+  const tabsBar = () => (
+    <div className="mtb">
+      <nav className="mtabs" aria-label="Cómo quieres comer">{TABS.map(([k, t]) => <button key={k} type="button" className={tabAct === k ? "on" : ""} aria-pressed={tabAct === k} onClick={() => ponerTab(k)}>{t}</button>)}</nav>
+      <button type="button" className="gh fbt-d" onClick={() => setModal({ k: "fil" })}><Ic n="fil" s={17} /> Filtros{nFil ? <span className="cnt">{nFil}</span> : null}</button>
+    </div>
+  );
+  // Tarjeta simple de las secciones de la portada: foto, nombre y «$precio · Local» (o el precio de antes si es oferta).
+  const scard = (d: MkPlato) => {
+    const pc = pct(d);
+    return (
+      <div key={d.id} className="sc-c" role="button" tabIndex={0} onClick={() => verPlato(d)} onKeyDown={(e) => { if (e.key === "Enter") verPlato(d); }}>
+        <div className="sc-ph"><img src={img(d.im, 640)} alt="" loading="lazy" onError={(e) => { const c = e.currentTarget.closest(".sc-c") as HTMLElement | null; if (c) c.style.display = "none"; }} />{pc >= 5 ? <span className="sc-b">-{pc}%</span> : null}</div>
+        {nombre(d)}
+        <div className="sc-m"><b>{$$(d.p)}</b>{pc >= 5 && d.op ? <s>{$$(d.op)}</s> : <span>{loc(d.l).n}</span>}</div>
+      </div>
+    );
+  };
+  // Los filtros y la pestaña también se aplican a las secciones.
+  const pasa = (d: MkPlato) => !!d.im && (!hf.max || d.p <= hf.max) && (hf.dt !== "VEGAN" || d.dt === "VEGAN") && (hf.dt !== "VEG" || d.dt === "VEGAN" || d.dt === "VEGETARIAN") && (!soloPedir || puedeAgregar(d.l));
+  const secS = (id: string, titulo: string, ds0: MkPlato[], ver?: () => void, cls = "", min = 3) => {
+    const ds = ds0.filter(pasa);
+    if (ds.length < min) return null;
+    return (
+      <div className="sec scs" id={id}>
+        <div className="sh"><h2>{ver ? <button type="button" className="sh-t" onClick={ver}>{titulo}</button> : titulo}</h2>{ver ? <button type="button" className="sh-ar" onClick={ver} aria-label={`Ver todo: ${titulo}`}><Ic n="arr" s={18} w={2.2} /></button> : null}</div>
+        <Carrusel cls={`rail sc${cls}`} n={ds.length} foto>{ds.map(scard)}</Carrusel>
+      </div>
+    );
+  };
+  const favDs = favs.map((id) => porId.get(id)).filter((d): d is MkPlato => !!d);
+  // Filtros de la portada: precio y preferencias (cómo lo quieres va en las pestañas). Se aplican al tiro.
+  const filModal = () => (
+    <div className="flm">
+      <h2>Filtros</h2>
+      <h3>Precio</h3>
+      <div className="flr">{[0, 5000, 8000, 12000].map((v) => <button type="button" key={v} className={`chip${hf.max === v ? " on" : ""}`} onClick={() => setHf((x) => ({ ...x, max: v }))}>{v ? `Hasta ${$$(v)}` : "Cualquiera"}</button>)}</div>
+      <h3>Preferencias</h3>
+      <div className="flr">
+        <button type="button" className={`chip${hf.dt === "VEGAN" ? " on" : ""}`} onClick={() => setHf((x) => ({ ...x, dt: x.dt === "VEGAN" ? "" : "VEGAN" }))}><Leaf /> Vegano</button>
+        <button type="button" className={`chip${hf.dt === "VEG" ? " on" : ""}`} onClick={() => setHf((x) => ({ ...x, dt: x.dt === "VEG" ? "" : "VEG" }))}><Leaf /> Vegetariano</button>
+      </div>
+      <div className="flb">
+        <button type="button" className="gh" onClick={() => setHf({ max: 0, dt: "" })} disabled={!nFil}>Limpiar</button>
+        <button type="button" className="btn" onClick={() => setModal(null)}>Listo</button>
+      </div>
+    </div>
+  );
   const irA = (id: string) => {
     setMenu(false);
     if (view !== "inicio") home();
@@ -1826,6 +2095,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
           {locBtn("dloc")}
           <h6>Descubre</h6>
           <button onClick={home}><Ic n="home" />Inicio</button>
+          {favs.length ? <button onClick={() => irA("mk-favs")}><Ic n="heart" />Tus favoritos <span className="dn">{favs.length}</span></button> : null}
           <button onClick={() => { setMenu(false); go("", "mapa"); }}><Ic n="map" />Mapa de locales</button>
           {rank.por.chile.length ? <button onClick={() => { setMenu(false); abrirVista("mas"); }}><Fire s={18} />Lo más pedido</button> : null}
           {ofertas.length >= 2 ? <button onClick={() => irA("mk-ofertas")}><Ic n="tag" />Ofertas hoy</button> : null}
@@ -1935,17 +2205,24 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
           </div>
         </header>
       ) : (
-        <header className="top hi">
+        <header className={`top hi${topSc ? " sc" : ""}`}>
           <div className="w">
             <div className="hl1">
               <button className="hb" onClick={() => setMenu(true)} aria-label="Abrir menú"><Ic n="menu" s={22} /></button>
               <a className="qc" href="/demo" onClick={(e) => { e.preventDefault(); home(); }} aria-label="QuieroComer, inicio"><img src="/logo.png" alt="" /><span>Quiero<b>Comer</b></span></a>
             </div>
             {locBtn("hl")}
+            <div className="hsr">
+              <form className="sbox" onSubmit={(e) => { e.preventDefault(); go(qIn); }}>
+                <Ic n="search" s={18} c="#A8A29E" />
+                <input value={qIn} onChange={(e) => setQIn(e.target.value)} enterKeyHint="search" placeholder="Buscar platos o restaurantes" aria-label="Buscar platos o restaurantes" />
+              </form>
+              <button type="button" className="fbt onlym" onClick={() => setModal({ k: "fil" })} aria-label="Filtros"><Ic n="fil" s={19} />{nFil ? <span>{nFil}</span> : null}</button>
+            </div>
             <div className="hr1">
               {cartIco}
               {cartBtn}
-              <a className="av" href="/entrar" aria-label="Entrar"><Ic n="user" s={18} c="#78716C" /></a>
+              <a className="av usr" href="/entrar" aria-label="Entrar"><Ic n="user" s={18} c="#78716C" /></a>
             </div>
           </div>
         </header>
@@ -1954,41 +2231,29 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
       {base === "inicio" ? (
         <main>
           <div className="w">
+            {tabsBar()}
             {valorarCard()}
-            <div className="hero"><h1>Descubre qué y<br />dónde <b>comer</b></h1><p>Encuentra platos y lugares cerca de ti</p></div>
-            <div className="hsearch">
-              <form className="big" onSubmit={(e) => { e.preventDefault(); go(qIn); }}>
-                <Ic n="search" s={22} c="#A8A29E" />
-                <input value={qIn} onChange={(e) => setQIn(e.target.value)} enterKeyHint="search" placeholder="¿Qué quieres comer hoy?" aria-label="Buscar platos" />
-                <button className="btn" type="submit">Buscar</button>
-              </form>
-            </div>
-            <div className="hctl"><div className="chips c">
-              {mode !== "local" ? <button className="chip" onClick={() => { setF((x) => ({ ...x, onl: true })); go(""); }}><Ic n="bag" s={14} w={2.2} /> Pide online</button> : null}
-              {ofertas.length ? <button className="chip" onClick={() => go("ofertas")}><Ic n="tag" s={14} w={2.2} /> Ofertas</button> : null}
-              <button className="chip" onClick={() => go("hasta $5.000")}>Hasta $5.000</button>
-              <button className="chip" onClick={() => go("vegano")}><Leaf /> Vegano</button>
-              <button className="chip" onClick={() => go("vegetariano")}><Leaf /> Vegetariano</button>
-            </div></div>
-
-            {secciones.volver.length ? seccion("mk-volver", "Volver a pedir", "Lo que ya pediste, a un toque", secciones.volver) : null}
-            {secciones.paraTi.length >= 2 ? seccion("mk-parati", "Para ti", secciones.personal ? "Inspirado en lo que pediste y buscaste" : `Lo más rico cerca de ${short}`, secciones.paraTi) : null}
-            {secciones.masPedido.length >= 4 ? seccion("mk-mas", "Lo más pedido", "", secciones.masPedido, () => abrirVista("mas"), true) : null}
-
-            <div className="sec"><div className="sh"><h2>{shGo("Cerca de ti", () => go("", "mapa"))}</h2></div>
-              <div className="map hmap" ref={prevRef}>
-                {gFail || !data.mapsKey ? mapBox(prevIds, "prev") : null}
-                {mapVis && !gFail && data.mapsKey ? (
-                  <GMapa apiKey={data.mapsKey} center={place} pins={pinsDe(prevIds, false)} gestos="cooperative"
-                    fitKey={`${place.lat},${place.lng}|${mode}`} fitIds={prevFit} pad={{ top: 36, right: 36, bottom: 86, left: 36 }}
-                    onSel={(id) => { setSel(id); go("", "mapa"); }} onFail={() => setGFail(true)} />
-                ) : null}
-                <button className="btn mgo" onClick={() => go("", "mapa")}><Ic n="map" s={17} c="#fff" w={2.2} /> Ver mapa completo</button>
+            {mode === "local" ? lugaresSec() : null}
+            {ideasBloque()}
+            {favDs.length ? (
+              <div className="sec scs" id="mk-favs">
+                <div className="sh"><h2>Tus favoritos</h2></div>
+                <Carrusel cls="rail sc" n={favDs.length} foto>{favDs.map(scard)}</Carrusel>
               </div>
-            </div>
-
-            {ofertas.length >= 2 ? seccion("mk-ofertas", "Ofertas hoy", "", ofertas, () => go("ofertas")) : null}
-            {secciones.dulces.length >= 3 ? seccion("mk-dulce", "Para el antojo dulce", "", secciones.dulces, () => go("postre")) : null}
+            ) : null}
+            {secciones.volver.length ? seccion("mk-volver", "Volver a pedir", "Lo que ya pediste, a un toque", secciones.volver) : null}
+            {mode === "local" || soloPedir ? null : lugaresSec()}
+            {secciones.personal && secciones.paraTi.length >= 2 ? seccion("mk-parati", "Para ti", "Inspirado en lo que pediste y buscaste", secciones.paraTi) : null}
+            {MOMENTO[momento].sec.map((k) => (
+              k === "baratos" ? secS("mk-baratos", "Algo rico por menos de $7.000", extras.baratos, () => go("menos de $7.000"))
+              : k === "liviano" ? secS("mk-liviano", "Algo liviano", extras.liviano)
+              : k === "compartir" ? secS("mk-compartir", "Para compartir", extras.compartir)
+              : k === "gusto" ? secS("mk-gusto", "Para darse un gusto", extras.gusto)
+              : k === "mas" ? secS("mk-mas", "Lo más pedido cerca de ti", secciones.masPedido, () => abrirVista("mas"))
+              : k === "ofertas" ? secS("mk-ofertas", "Ofertas de hoy", ofertas, () => go("ofertas"), " sc4", 2)
+              : k === "dulce" ? secS("mk-dulce", "Algo dulce", secciones.dulces.filter((d) => d.p <= 15000), () => go("postre"))
+              : null
+            ))}
 
             {feedCols.length ? (
               <div className="sec feed" id="mk-feed">
@@ -2069,7 +2334,12 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
       {base !== "inicio" || feedFin ? footer() : null}
 
       {view === "mapa" ? mapaVista() : null}
-      {base === "inicio" && view !== "mapa" && subir ? <button type="button" className="vup" onClick={() => scrollTo({ top: 0, behavior: "smooth" })}><Ic n="up" s={17} w={2.4} />Volver arriba</button> : null}
+      {base === "inicio" && view !== "mapa" && (mapaF || subir) ? (
+        <div className="flt">
+          <button type="button" className="btn vmp" onClick={() => go("", "mapa")}><Ic n="map" s={18} c="#fff" w={2.2} />Ver mapa</button>
+          {subir ? <button type="button" className="vup2" onClick={() => scrollTo({ top: 0, behavior: "smooth" })} aria-label="Volver arriba" title="Volver arriba"><Ic n="up" s={18} w={2.4} /></button> : null}
+        </div>
+      ) : null}
 
       {menu ? drawer() : null}
 
@@ -2079,7 +2349,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
         <div className={`mod${modal.k === "cart" ? " mcart" : ""}`} onClick={() => setModal(null)}>
           <div className="mbox" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
             <button className="mx" onClick={() => setModal(null)} aria-label="Cerrar"><Ic n="x" s={18} /></button>
-            {modal.k === "where" ? whereModal() : modal.k === "opts" ? <OptsModal key={modal.prod.id} prod={modal.prod} localName={loc(modal.plato.l).n} onAdd={(it) => { addLine(modal.plato.l, it); setModal(null); }} /> : cartInner()}
+            {modal.k === "where" ? whereModal() : modal.k === "fil" ? filModal() : modal.k === "opts" ? <OptsModal key={modal.prod.id} prod={modal.prod} localName={loc(modal.plato.l).n} onAdd={(it) => { addLine(modal.plato.l, it); setModal(null); }} /> : cartInner()}
           </div>
         </div>
       ) : null}
