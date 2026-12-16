@@ -1471,10 +1471,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
           {pc >= 5 ? <span className="dsc">-{pc}%</span> : np >= 5 ? <span className="rkp"><Fire s={12} />Más pedido</span> : null}
           {favBtn(d)}
         </div>
-        <div className="mb">
-          {nombre(d)}
-          <div className="mpm"><b>{$$(d.p)}</b>{pc >= 5 && d.op ? <s>{$$(d.op)}</s> : null}<span>{d.so ? "Agotado" : loc(d.l).n}</span></div>
-        </div>
+        <div className="mb">{cuerpo(d)}</div>
       </div>
     );
   };
@@ -1929,14 +1926,24 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     return { ...x, [k]: !x[k as keyof typeof x] };
   });
 
-  // Tarjeta de idea: foto grande, nombre y precio; abajo el local y la distancia (en celular, precio y distancia).
+  // Texto de las tarjetas de la portada (opción A, dueño dic 2026): el local en gris claro, el nombre del plato en negrita
+  // y el precio en letra normal (con el precio de antes tachado si es oferta y, si se pide, la distancia).
+  const cuerpo = (d: MkPlato, conKm = false) => {
+    const l = loc(d.l), pc = pct(d), veg = d.dt === "VEGAN" ? "Vegano" : d.dt === "VEGETARIAN" ? "Vegetariano" : "";
+    return (
+      <div className="kv">
+        <span className="kl">{l.n}</span>
+        <h4 className="kn">{d.n}{veg ? <span className="hv" title={veg} aria-label={veg} role="img"><Leaf /></span> : null}</h4>
+        <div className="kp"><b>{$$(d.p)}</b>{pc >= 5 && d.op ? <s>{$$(d.op)}</s> : null}{d.so ? <span className="kd">Agotado</span> : conKm && l.km != null ? <span className="kd">{kmTxt(l.km)}</span> : null}</div>
+      </div>
+    );
+  };
+  // Tarjeta de idea: foto grande con corazón; abajo local, plato, precio y distancia.
   const ideaCard = (d: MkPlato, i: number) => {
-    const l = loc(d.l);
     return (
       <div key={d.id} className="ide-c" role="button" tabIndex={0} onClick={() => verPlato(d)} onKeyDown={(e) => { if (e.key === "Enter") verPlato(d); }}>
         <div className="ide-ph"><img src={img(d.im, 640)} alt="" loading={i < 4 ? "eager" : "lazy"} onError={() => marcarMala(d.id)} />{favBtn(d)}</div>
-        <div className="ide-t">{nombre(d)}<b className="ide-p">{$$(d.p)}</b></div>
-        <div className="ide-m"><b className="ide-pm">{$$(d.p)}</b><span className="ide-ln">{l.n}</span>{l.km != null ? <span className="ide-km">{kmTxt(l.km)}</span> : null}</div>
+        {cuerpo(d, true)}
       </div>
     );
   };
@@ -1988,8 +1995,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     return (
       <div key={d.id} className="sc-c" role="button" tabIndex={0} onClick={() => verPlato(d)} onKeyDown={(e) => { if (e.key === "Enter") verPlato(d); }}>
         <div className="sc-ph"><img src={img(d.im, 640)} alt="" loading="lazy" onError={(e) => { const c = e.currentTarget.closest(".sc-c") as HTMLElement | null; if (c) c.style.display = "none"; }} />{pc >= 5 ? <span className="sc-b">-{pc}%</span> : null}</div>
-        {nombre(d)}
-        <div className="sc-m"><b>{$$(d.p)}</b>{pc >= 5 && d.op ? <s>{$$(d.op)}</s> : <span>{loc(d.l).n}</span>}</div>
+        {cuerpo(d)}
       </div>
     );
   };
