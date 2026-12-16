@@ -10,9 +10,10 @@
 // proponen las líneas cruzadas con los insumos (alias aprendidos o nombre parecido). El dueño revisa;
 // al guardar se crea la compra y se agregan las líneas elegidas (cada una enseña su alias).
 import { useEffect, useRef, useState } from "react";
-import { Camera, ImagePlus, Loader2, Plus, Sparkles } from "lucide-react";
+import { Camera, ChevronDown, ImagePlus, Loader2, Plus, Search, Sparkles } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
-import { Btn, Field, Panel, Seg, Toast } from "@/components/v2/ui";
+import { Btn, Field, Panel, Seg, Toast, fmt } from "@/components/v2/ui";
+import { CATEGORIA_LABEL, CATEGORIA_ORDER } from "@/lib/bodega/labels";
 
 export const TIPO_DOC: [string, string][] = [["factura", "Factura"], ["boleta", "Boleta"], ["nota_credito", "Nota de crédito"], ["nota_entrega", "Nota de entrega"]];
 export const METODO: [string, string][] = [["transferencia", "Transferencia"], ["efectivo", "Efectivo"], ["debito", "Débito"], ["webpay", "Webpay"]];
@@ -154,7 +155,50 @@ export function CompraStyles() {
     .q-leyendo>svg{width:18px;height:18px;flex:none}.q-leyendo>span{flex:1;min-width:0;display:flex;flex-direction:column}
     .q-leyendo b{font-size:13.5px;color:var(--ink)}.q-leyendo small{font-size:12.5px;color:var(--ink3)}.q-leyendo .q-btn{flex:none;white-space:nowrap}
     .q-ll-c{font-weight:500;color:var(--ink3);font-size:12.5px;margin-left:6px}
-    .q-ll{display:flex;flex-direction:column;gap:8px}
+    .q-ll{display:flex;flex-direction:column;gap:10px}
+    .q-lc{border:1px solid var(--line);border-radius:14px;padding:12px 14px 14px;background:#fff;scroll-margin-top:12px}
+    .q-lc.off{background:#FAF9F7}
+    .q-lc-d{display:flex;align-items:baseline;gap:10px;margin-bottom:8px;font-size:11.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ink3)}
+    .q-lc-d span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .q-lc-d small{flex:none;font-size:12px;letter-spacing:0;text-transform:none;font-variant-numeric:tabular-nums}
+    .q .q-lc-i{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0 12px;border:1px solid var(--pline);border-radius:10px;background:#fff;text-align:left;cursor:pointer}
+    .q .q-lc-i:hover{border-color:#D6D3CD}.q .q-lc-i.is-on{border-color:var(--amber);box-shadow:0 0 0 3px var(--amber-tint2)}
+    .q-lc-i b{flex:1;min-width:0;font-size:15px;font-weight:700;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .q-lc-i>span{flex:1;font-size:14.5px;font-weight:500;color:var(--ink3)}
+    .q-lc-i>svg{width:17px;height:17px;flex:none;color:var(--ink3)}
+    .q-lc-i em{flex:none;font-style:normal;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:#FFF4D6;color:#A86E00;border:1px solid #F7DD9A}
+    .q-lc-i em.ok{background:#EAF5EC;color:#2F7A43;border-color:#CBE6D1}
+    .q-lc-i em.nv{background:#F3F1EC;color:var(--ink2);border-color:#E7E5E0}
+    .q-lc-g{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) auto;gap:10px;align-items:end;margin-top:10px}
+    .q-lc-f{display:flex;flex-direction:column;gap:4px;min-width:0}.q-lc-f>small,.q-lc-t small{font-size:12px;font-weight:600;color:var(--ink3)}
+    .q-lc-f .q-cin{height:40px;padding:0 10px;border:1px solid var(--pline);border-radius:10px;background:#fff}
+    .q-lc-f .q-cin:focus-within{border-color:var(--amber);box-shadow:0 0 0 3px var(--amber-tint2)}
+    .q-lc-f input{flex:1;min-width:0;width:100%;border:0;outline:0;background:none;font:inherit;font-size:15px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums;padding:0}
+    .q-lc-f .q-cin em{min-width:0;flex:none}
+    .q-lc-t{display:flex;flex-direction:column;align-items:flex-end;gap:4px;min-width:78px}
+    .q-lc-t b{height:40px;display:flex;align-items:center;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
+    .q-lc-tot{display:flex;align-items:center;justify-content:space-between;margin-top:12px;padding:12px 14px;border-radius:12px;background:#FAF9F7;font-size:13px;color:var(--ink3)}
+    .q-lc-tot b{font-size:16px;color:var(--ink);font-variant-numeric:tabular-nums}
+    .q-bi{margin-top:8px;padding:6px;border:1px solid var(--pline);border-radius:12px;background:#fff;box-shadow:0 10px 28px rgba(41,37,36,.10);display:flex;flex-direction:column;gap:2px;scroll-margin-top:12px}
+    .q-bi-s{display:flex;align-items:center;gap:8px;height:42px;padding:0 10px;margin-bottom:4px;border-radius:9px;background:#F5F4F1}
+    .q-bi-s svg{width:16px;height:16px;color:var(--ink3);flex:none}
+    .q-bi-s input{flex:1;min-width:0;border:0;outline:0;background:none;font:inherit;font-size:16px;color:var(--ink)}
+    .q-bi-t{padding:6px 10px 2px;font-size:12px;font-weight:600;color:var(--ink3)}
+    .q .q-bi-o{display:flex;align-items:center;gap:10px;width:100%;min-height:42px;padding:8px 10px;border-radius:9px;text-align:left;cursor:pointer;background:none;border:0}
+    .q .q-bi-o:hover,.q .q-bi-o.on{background:#FAF9F7}
+    .q-bi-o b{flex:1;min-width:0;font-size:14.5px;font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .q-bi-o small{flex:none;font-size:12.5px;color:var(--ink3);font-variant-numeric:tabular-nums}
+    .q .q-bi-c{border-top:1px solid #F0EEEA;border-radius:0 0 9px 9px;margin-top:2px}.q-bi-c b{color:#A86E00}.q-bi-c svg{width:16px;height:16px;color:#A86E00;flex:none}
+    .q-bi-k b{font-weight:500;color:var(--ink3)}
+    .q-bi-n{padding:12px;gap:8px}
+    .q-bi-h{font-size:14px;font-weight:700}
+    .q-bi-l{display:flex;flex-direction:column;gap:5px;font-size:12.5px;font-weight:600;color:var(--ink2)}
+    .q-bi-l input,.q-bi-l select{font:inherit;font-size:15px;font-weight:500;height:42px;padding:0 12px;border:1px solid var(--pline);border-radius:10px;background:#fff;color:var(--ink);outline:none}
+    .q-bi-l input:focus,.q-bi-l select:focus{border-color:var(--amber);box-shadow:0 0 0 3px var(--amber-tint2)}
+    .q-bi-u{margin:0}
+    .q-bi-x{font-size:12.5px;color:var(--ink3);line-height:1.45}
+    .q-bi-a{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
+    @media(max-width:560px){.q-lc-g{grid-template-columns:1fr 1fr}.q-lc-t{grid-column:1/-1;flex-direction:row;justify-content:space-between;align-items:center;min-width:0}.q-lc-t b{height:auto}.q-lc{padding:12px}}
     .q-ll-r{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff}
     .q-ll-r.off{background:#FAF9F7}.q-ll-r.off .q-ll-t span{color:var(--ink3)}
     .q-ll-t{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:13px;font-weight:600;color:var(--ink)}
@@ -181,46 +225,147 @@ export function useProveedores(restaurantId: string | null | undefined) {
 }
 
 type InsumoOpt = { id: string; nombre: string; unidadBase: string; ultimoPrecio?: number | null };
-type LineaUI = { texto: string; insumoId: string; cant: string; precio: string; match: "alias" | "parecido" | null; revisarUnidad: boolean; unidadDoc: string | null; uDoc: string | null; cantDoc: number | null; convertida: boolean };
+type LineaUI = { texto: string; insumoId: string; cant: string; precio: string; match: "alias" | "parecido" | "nuevo" | null; revisarUnidad: boolean; unidadDoc: string | null; uDoc: string | null; cantDoc: number | null; convertida: boolean };
 type Leida = { lineas: LineaUI[]; insumos: InsumoOpt[]; provNuevo: { nombre: string; rut: string | null } | null; deOrden?: number };
 const UN_CORTA: Record<string, string> = { KG: "kg", GR: "g", LT: "L", ML: "ml", UN: "un", DOCENA: "doc", PAQUETE: "paq", CAJA: "caja", BANDEJA: "band", ATADO: "atado" };
 const UN_DOC: Record<string, string> = { kg: "kg", g: "g", l: "L", ml: "ml", un: "un", docena: "doc", paquete: "paq", caja: "caja", bandeja: "band", atado: "atado" };
 const numTxt = (n: number | null | undefined) => (n == null ? "" : String(Math.round(n * 1000) / 1000));
 
-/** Lo que leímos de la foto: cada línea con su insumo, cantidad y precio sin IVA, editables. */
-function LineasLeidas({ leida, setLeida, nc }: { leida: Leida; setLeida: (l: Leida) => void; nc: boolean }) {
+/** Lo que leímos de la foto (rediseño, dueño dic 2026): una tarjeta por producto con lo que dice el documento,
+ *  el insumo elegido con un buscador (no una lista desplegable larga) y, si no existe, «Crear» ahí mismo.
+ *  Al guardar la compra, cada línea enseña su alias: la próxima factura con ese texto se reconoce sola. */
+const sinT = (x: string) => x.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const palabras = (x: string) => sinT(x).replace(/[^a-z0-9ñ ]+/g, " ").split(" ").filter((w) => w.length >= 3 && !/^\d/.test(w));
+const frase = (x: string) => { const t = x.trim().toLowerCase().replace(/\s+/g, " "); return t.charAt(0).toUpperCase() + t.slice(1); };
+const UN_DE_DOC: Record<string, string> = { kg: "KG", g: "GR", l: "LT", ml: "ML", un: "UN", docena: "DOCENA", paquete: "PAQUETE", caja: "CAJA", bandeja: "BANDEJA", atado: "ATADO" };
+const UN_NUEVO: [string, string][] = [["UN", "Unidad"], ["KG", "Kilo"], ["GR", "Gramo"], ["LT", "Litro"], ["ML", "ml"], ["PAQUETE", "Paquete"], ["CAJA", "Caja"]];
+// Categoría probable por el nombre (el dueño la puede cambiar antes de crear).
+const categoriaProbable = (x: string) => {
+  const t = sinT(x);
+  if (/papel|toalla|servillet|bolsa|envase|vaso|tapa|cubierto|bombilla|film|alusa|guante|pocillo|bandeja/.test(t)) return "DESECHABLE";
+  if (/deterg|cloro|lavaloza|jabon|desinfect|limpia|esponja|virutilla|escoba|trapero/.test(t)) return "LIMPIEZA";
+  if (/cerveza|vino|pisco|vodka|whisky|\bron\b|\bgin\b|espumante/.test(t)) return "LICOR";
+  if (/bebida|coca|sprite|fanta|agua min|jugo|nectar|kombucha|energetica/.test(t)) return "BEBIDA";
+  if (/leche|queso|crema|mantequilla|yogur/.test(t)) return "LACTEO";
+  if (/\bpan\b|panes|marraqueta|hallulla|brioche|tortilla/.test(t)) return "PANADERIA";
+  if (/pollo|carne|vacuno|cerdo|salmon|atun|camaron|tofu|huevo|tempeh|jamon/.test(t)) return "PROTEINA";
+  if (/tomate|lechuga|palta|cebolla|papa|zanahoria|limon|\bajo\b|pimenton|manzana|platano|cilantro|perejil|champi/.test(t)) return "VERDURA_FRUTA";
+  return "ABARROTE";
+};
+
+function BuscaInsumo({ linea, insumos, restaurantId, onPick, onCreado, onSkip, onClose, onErr }: {
+  linea: LineaUI; insumos: InsumoOpt[]; restaurantId: string; onPick: (i: InsumoOpt) => void; onCreado: (i: InsumoOpt, unidadDoc: string | null) => void;
+  onSkip: () => void; onClose: () => void; onErr: (m: string) => void;
+}) {
+  const [q, setQ] = useState("");
+  const [nuevo, setNuevo] = useState<null | { nombre: string; unidad: string; categoria: string }>(null);
+  const [busy, setBusy] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // Fuera de la tarjeta cierra (el botón del insumo, dentro de la tarjeta, abre y cierra por su cuenta).
+    const h = (e: MouseEvent) => { const c = ref.current?.closest(".q-lc") || ref.current; if (c && !c.contains(e.target as Node)) onClose(); };
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    document.addEventListener("mousedown", h); document.addEventListener("keydown", k);
+    return () => { document.removeEventListener("mousedown", h); document.removeEventListener("keydown", k); };
+  }, [onClose]);
+  useEffect(() => { if (window.matchMedia("(pointer: coarse)").matches) setTimeout(() => ref.current?.scrollIntoView({ block: "start", behavior: "smooth" }), 250); }, []);
+  const t = sinT(q.trim());
+  // Sin escribir: los que comparten alguna palabra con lo que dice el documento (sugerencias).
+  const pal = palabras(linea.texto);
+  const res = t
+    ? insumos.filter((i) => sinT(i.nombre).includes(t)).sort((a, b) => Number(!sinT(a.nombre).startsWith(t)) - Number(!sinT(b.nombre).startsWith(t))).slice(0, 7)
+    : insumos.map((i) => ({ i, n: palabras(i.nombre).filter((w) => pal.some((x) => x === w || (w.length >= 5 && x.length >= 5 && (x.startsWith(w.slice(0, 5)) || w.startsWith(x.slice(0, 5)))))).length }))
+        .filter((x) => x.n > 0).sort((a, b) => b.n - a.n).slice(0, 5).map((x) => x.i);
+  const nombreNuevo = q.trim() ? frase(q) : frase(linea.texto);
+  const exacto = insumos.some((i) => sinT(i.nombre) === sinT(nombreNuevo));
+  const abrirNuevo = () => setNuevo({ nombre: nombreNuevo, unidad: UN_DE_DOC[linea.uDoc || ""] || "UN", categoria: categoriaProbable(`${nombreNuevo} ${linea.texto}`) });
+  async function crear() {
+    if (!nuevo) return;
+    if (!nuevo.nombre.trim()) { onErr("Escribe el nombre del insumo"); return; }
+    setBusy(true);
+    const precio = parseFloat(linea.precio);
+    const r = await fetch("/api/panel/bodega/insumos", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ restaurantId, nombre: nuevo.nombre.trim(), categoria: nuevo.categoria, unidadBase: nuevo.unidad, ultimoPrecio: Number.isFinite(precio) && precio >= 0 ? precio : 0, rendimiento: 100 }) }).catch(() => null);
+    const x = r ? await r.json().catch(() => ({})) : {};
+    setBusy(false);
+    if (!r?.ok || !x.insumo) { onErr(x.error || "No se pudo crear el insumo"); return; }
+    onCreado({ id: x.insumo.id, nombre: x.insumo.nombre, unidadBase: x.insumo.unidadBase, ultimoPrecio: x.insumo.ultimoPrecio }, UN_DE_DOC[linea.uDoc || ""] || null);
+  }
+  if (nuevo) return (
+    <div className="q-bi q-bi-n" ref={ref}>
+      <b className="q-bi-h">Insumo nuevo</b>
+      <label className="q-bi-l">Nombre<input autoFocus value={nuevo.nombre} onChange={(e) => setNuevo({ ...nuevo, nombre: e.target.value })} onKeyDown={(e) => { if (e.key === "Enter") crear(); }} /></label>
+      <span className="q-bi-l">Se mide en</span>
+      <div className="q-tgs q-bi-u">{UN_NUEVO.map(([k, l]) => <button key={k} type="button" className={nuevo.unidad === k ? "on" : ""} onClick={() => setNuevo({ ...nuevo, unidad: k })}>{l}</button>)}</div>
+      <label className="q-bi-l">Categoría<select value={nuevo.categoria} onChange={(e) => setNuevo({ ...nuevo, categoria: e.target.value })}>{CATEGORIA_ORDER.map((k) => <option key={k} value={k}>{CATEGORIA_LABEL[k]}</option>)}</select></label>
+      <small className="q-bi-x">Queda en tu bodega y la próxima vez que llegue «{linea.texto}» lo reconocemos solo.</small>
+      <div className="q-bi-a"><Btn type="button" onClick={() => setNuevo(null)}>Volver</Btn><Btn kind="pri" type="button" disabled={busy} onClick={crear}>{busy ? "Creando…" : "Crear y usar"}</Btn></div>
+    </div>
+  );
+  return (
+    <div className="q-bi" ref={ref}>
+      <label className="q-bi-s"><Search /><input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar en tu bodega…" aria-label={`Buscar insumo para ${linea.texto}`}
+        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (res[0]) onPick(res[0]); else if (q.trim()) abrirNuevo(); } }} /></label>
+      {!t && res.length > 0 && <small className="q-bi-t">Parecidos</small>}
+      {res.map((i) => (
+        <button key={i.id} type="button" className={`q-bi-o${i.id === linea.insumoId ? " on" : ""}`} onClick={() => onPick(i)}>
+          <b>{i.nombre}</b><small>{UN_CORTA[i.unidadBase] || ""}{i.ultimoPrecio != null ? ` · ${fmt(i.ultimoPrecio)}` : ""}</small>
+        </button>
+      ))}
+      {t && !res.length && <small className="q-bi-t">No tienes «{q.trim()}» en tu bodega.</small>}
+      {!exacto && <button type="button" className="q-bi-o q-bi-c" onClick={abrirNuevo}><Plus /><b>Crear «{nombreNuevo}»</b></button>}
+      {linea.insumoId && <button type="button" className="q-bi-o q-bi-k" onClick={onSkip}><b>No agregar esta línea</b></button>}
+    </div>
+  );
+}
+
+function LineasLeidas({ leida, setLeida, nc, restaurantId, onErr }: { leida: Leida; setLeida: (l: Leida) => void; nc: boolean; restaurantId: string; onErr: (m: string) => void }) {
+  const [abierta, setAbierta] = useState<number | null>(null);
   const upd = (i: number, patch: Partial<LineaUI>) => setLeida({ ...leida, lineas: leida.lineas.map((l, j) => (j === i ? { ...l, ...patch } : l)) });
   const listas = leida.lineas.filter((l) => l.insumoId).length;
+  const total = leida.lineas.reduce((a, l) => a + (l.insumoId ? (parseFloat(l.cant.replace(",", ".")) || 0) * (parseFloat(l.precio) || 0) : 0), 0);
   return (
     <div className="q-sec"><h4>{leida.deOrden ? `Pedido N° ${leida.deOrden}` : "Lo que leímos"} <small className="q-ll-c">{listas} de {leida.lineas.length} con insumo</small></h4>
       {leida.lineas.length === 0 && <p className="q-note" style={{ margin: 0 }}>No encontramos productos en la foto. Los agregas después de guardar.</p>}
       <div className="q-ll">
         {leida.lineas.map((l, i) => {
           const ins = leida.insumos.find((x) => x.id === l.insumoId);
+          const un = ins ? UN_CORTA[ins.unidadBase] || "" : UN_DOC[l.unidadDoc || ""] || "";
+          const sub = (parseFloat(l.cant.replace(",", ".")) || 0) * (parseFloat(l.precio) || 0);
+          const tag = !l.insumoId ? null : l.match === "alias" ? ["ok", "Reconocido"] : l.match === "parecido" ? ["", "Revisa"] : l.match === "nuevo" ? ["nv", "Nuevo"] : null;
           return (
-            <div key={i} className={`q-ll-r${l.insumoId ? "" : " off"}`}>
-              <div className="q-ll-t"><span title={l.texto}>{l.texto}</span>
-                {l.match === "alias" && l.insumoId && <em className="ok">Reconocido</em>}
-                {l.match === "parecido" && l.insumoId && <em>Revisa</em>}
-              </div>
-              <div className="q-ll-g">
-                <select value={l.insumoId} aria-label={`Insumo para ${l.texto}`} onChange={(e) => {
-                  const x = leida.insumos.find((y) => y.id === e.target.value);
-                  upd(i, { insumoId: e.target.value, match: null, convertida: false, precio: l.precio || (x?.ultimoPrecio != null ? String(x.ultimoPrecio) : "") });
-                }}>
-                  <option value="">No agregar</option>
-                  {leida.insumos.map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}
-                </select>
-                <label className="q-cin"><input inputMode="decimal" value={l.cant} onChange={(e) => upd(i, { cant: e.target.value.replace(/[^\d.,]/g, "") })} aria-label="Cantidad" placeholder="Cant." /><em>{ins ? UN_CORTA[ins.unidadBase] || "" : UN_DOC[l.unidadDoc || ""] || ""}</em></label>
-                <label className="q-cin"><em>$</em><input inputMode="decimal" value={l.precio} onChange={(e) => upd(i, { precio: e.target.value.replace(/[^\d.]/g, "") })} aria-label="Precio unitario sin IVA" placeholder="Precio s/IVA" /></label>
-              </div>
-              {l.insumoId && l.convertida && !l.revisarUnidad && <small className="q-ll-ok">Convertido como la última vez: {numTxt(l.cantDoc)} {l.uDoc} → {l.cant} {ins ? UN_CORTA[ins.unidadBase] || "" : ""}.</small>}
-              {l.insumoId && l.revisarUnidad && <small className="q-ll-w">En el documento viene en «{l.unidadDoc}»: revisa que la cantidad esté en {ins ? UN_CORTA[ins.unidadBase] : "la unidad del insumo"}.</small>}
+            <div key={i} className={`q-lc${l.insumoId ? "" : " off"}`}>
+              <div className="q-lc-d"><span title={l.texto}>{l.texto}</span>{l.cantDoc != null && <small>{numTxt(l.cantDoc)} {UN_DOC[l.uDoc || ""] || l.uDoc || ""}</small>}</div>
+              <button type="button" className={`q-lc-i${abierta === i ? " is-on" : ""}`} onClick={() => setAbierta(abierta === i ? null : i)} aria-expanded={abierta === i}>
+                {ins ? <b>{ins.nombre}</b> : <span>Elegir insumo</span>}
+                {tag && <em className={tag[0]}>{tag[1]}</em>}
+                <ChevronDown />
+              </button>
+              {abierta === i && (
+                <BuscaInsumo linea={l} insumos={leida.insumos} restaurantId={restaurantId} onErr={onErr} onClose={() => setAbierta(null)}
+                  onPick={(x) => { upd(i, { insumoId: x.id, match: null, convertida: false, precio: l.precio || (x.ultimoPrecio != null ? String(x.ultimoPrecio) : "") }); setAbierta(null); }}
+                  onSkip={() => { upd(i, { insumoId: "", match: null }); setAbierta(null); }}
+                  onCreado={(x, uDocBase) => {
+                    setLeida({ ...leida, insumos: [...leida.insumos, x].sort((a, b) => a.nombre.localeCompare(b.nombre)),
+                      lineas: leida.lineas.map((y, j) => (j === i ? { ...y, insumoId: x.id, match: "nuevo", convertida: false, revisarUnidad: !!y.uDoc && uDocBase !== x.unidadBase } : y)) });
+                    setAbierta(null); onErr(`«${x.nombre}» quedó en tu bodega`);
+                  }} />
+              )}
+              {l.insumoId && abierta !== i && (
+                <div className="q-lc-g">
+                  <label className="q-lc-f"><small>Cantidad</small><span className="q-cin"><input inputMode="decimal" value={l.cant} onChange={(e) => upd(i, { cant: e.target.value.replace(/[^\d.,]/g, "") })} aria-label={`Cantidad de ${l.texto}`} placeholder="0" /><em>{un}</em></span></label>
+                  <label className="q-lc-f"><small>Precio sin IVA</small><span className="q-cin"><em>$</em><input inputMode="decimal" value={l.precio} onChange={(e) => upd(i, { precio: e.target.value.replace(/[^\d.]/g, "") })} aria-label={`Precio sin IVA de ${l.texto}`} placeholder="0" /><em>/{un}</em></span></label>
+                  <span className="q-lc-t"><small>Total</small><b>{sub ? fmt(sub) : "—"}</b></span>
+                </div>
+              )}
+              {l.insumoId && l.convertida && !l.revisarUnidad && <small className="q-ll-ok">Convertido como la última vez: {numTxt(l.cantDoc)} {l.uDoc} → {l.cant} {un}.</small>}
+              {l.insumoId && l.revisarUnidad && <small className="q-ll-w">En el documento viene en «{l.unidadDoc || l.uDoc}»: revisa que la cantidad esté en {un || "la unidad del insumo"}.</small>}
             </div>
           );
         })}
       </div>
-      {leida.lineas.length > 0 && <p className="q-note">Precio por unidad, sin IVA. {nc ? "Al guardar, lo elegido sale del stock (devolución)." : "Al guardar, cada insumo elegido suma su stock."} Lo que quede en «No agregar» lo puedes sumar después. {leida.deOrden ? "Ajusta lo que llegó de verdad." : "La próxima vez reconocemos estos nombres solos."}</p>}
+      {listas > 0 && <div className="q-lc-tot"><span>{listas} {listas === 1 ? "insumo" : "insumos"} · sin IVA</span><b>{fmt(total)}</b></div>}
+      {leida.lineas.length > 0 && <p className="q-note">{nc ? "Al guardar, lo elegido sale del stock (devolución)." : "Al guardar, cada insumo elegido suma su stock."} Lo que quede sin insumo lo puedes sumar después. {leida.deOrden ? "Ajusta lo que llegó de verdad." : "La próxima vez reconocemos estos nombres solos."}</p>}
     </div>
   );
 }
@@ -299,8 +444,8 @@ export default function RegistrarCompraPanel({ onClose, onSaved }: { onClose: ()
     const c = cuerpoCompra(d);
     if (c.error) { setErr(c.error); return; }
     for (const l of aAgregar) {
-      if (!(parseFloat(l.cant.replace(",", ".")) > 0)) { setErr(`Falta la cantidad de «${l.texto}» (o déjalo en «No agregar»).`); return; }
-      if (!(parseFloat(l.precio) >= 0)) { setErr(`Falta el precio sin IVA de «${l.texto}» (o déjalo en «No agregar»).`); return; }
+      if (!(parseFloat(l.cant.replace(",", ".")) > 0)) { setErr(`Falta la cantidad de «${l.texto}» (o elige «No agregar esta línea»).`); return; }
+      if (!(parseFloat(l.precio) >= 0)) { setErr(`Falta el precio sin IVA de «${l.texto}» (o elige «No agregar esta línea»).`); return; }
     }
     setSaving(true); setErr("");
     const r = await fetch("/api/panel/bodega/compras", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId, ...c.body }) });
@@ -339,7 +484,7 @@ export default function RegistrarCompraPanel({ onClose, onSaved }: { onClose: ()
             )}
           </div>
           {restaurantId && <DatosForm restaurantId={restaurantId} d={d} set={set} provs={provs} setProvs={setProvs} onErr={say} />}
-          {leida && <LineasLeidas leida={leida} setLeida={setLeida} nc={nc} />}
+          {leida && restaurantId && <LineasLeidas leida={leida} setLeida={setLeida} nc={nc} restaurantId={restaurantId} onErr={say} />}
         </Panel>
         <Toast text={toast} />
         <CompraStyles />
