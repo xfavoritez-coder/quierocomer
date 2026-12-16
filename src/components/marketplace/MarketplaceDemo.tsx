@@ -982,7 +982,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     const pc = pct(d);
     const tag: React.ReactNode = pc >= 5 ? <span className="bt-tg">-{pc}%</span> : d.dt === "VEGAN" ? <span className="bt-tg veg"><Leaf />Vegano</span> : d.dt === "VEGETARIAN" ? <span className="bt-tg veg"><Leaf />Vegetariano</span> : null;
     return (
-      <button key={d.id} type="button" className={`bt${big ? " bt-l" : ""}`} onClick={() => verPlato(d)}>
+      <button key={d.id} type="button" className={`bto${big ? " bt-l" : ""}`} onClick={() => verPlato(d)}>
         <img src={img(d.im, big ? 828 : 640)} alt="" loading="lazy" />
         {tag}
         <span className="bt-tx"><b>{d.n}</b><small>{l.n}{m ? ` · ${m}` : ""}</small><em>{$$(d.p)}{d.op ? <s>{$$(d.op)}</s> : null}</em></span>
@@ -1376,14 +1376,12 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
           {ofertas.length >= 2 ? <button onClick={() => irA("mk-ofertas")}><Ic n="tag" />Ofertas hoy</button> : null}
           {mode !== "local" ? <button onClick={() => { setMenu(false); setF((x) => ({ ...x, onl: true })); go(""); }}><Ic n="bag" />Pide online</button> : null}
           {conCarrito ? <button onClick={() => { setMenu(false); setModal({ k: "cart" }); }}><Ic n="bag" />Mis pedidos <span className="dn">{cartIds.length}</span></button> : null}
-          <h6>Tu cuenta</h6>
-          <a href="/entrar"><Ic n="user" />Entrar</a>
+          <h6>Ayuda</h6>
           <a href="/contacto"><Ic n="help" />Ayuda y contacto</a>
+          {/* Para restaurantes: solo entrar al panel y ver de qué se trata (dueño, dic 2026). */}
           <h6>Para restaurantes</h6>
-          <a href="/tienda-online"><Ic n="store" />Tienda online</a>
-          <a href="/carta-digital-qr"><Ic n="book" />Carta digital QR</a>
-          <a href="/precios"><Ic n="tag" />Precios</a>
-          <a className="btn dcta" href="/registro">Publicar mi local gratis <Ic n="right" s={16} c="#fff" w={2.6} /></a>
+          <a href="/entrar"><Ic n="user" />Ingresar a mi panel</a>
+          <a href="/"><Ic n="store" />Cómo funciona QuieroComer</a>
         </div>
       </nav>
     </div>
@@ -1449,14 +1447,11 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
             {rank.por.chile.length ? <button onClick={() => abrirVista("mas")}>Lo más pedido</button> : null}
             {ofertas.length >= 2 ? <button onClick={() => irA("mk-ofertas")}>Ofertas hoy</button> : null}
           </div>
-          <div className="fc"><h6>Para locales</h6>
-            <a href="/registro">Publicar gratis</a>
-            <a href="/tienda-online">Tienda online</a>
-            <a href="/carta-digital-qr">Carta digital QR</a>
-            <a href="/precios">Precios</a>
+          <div className="fc"><h6>Para restaurantes</h6>
+            <a href="/entrar">Ingresar a mi panel</a>
+            <a href="/">Cómo funciona</a>
           </div>
           <div className="fc"><h6>QuieroComer</h6>
-            <a href="/entrar">Entrar</a>
             <a href="/contacto">Contacto</a>
             <a href="/soporte">Ayuda</a>
           </div>
