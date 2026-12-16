@@ -144,9 +144,9 @@ const momentoDe = (iso: string): Momento => {
 // estricto: a esa hora solo se proponen platos que calzan (si hay pocos, el título pasa a «Ideas para hoy»).
 // lug: título de la fila de lugares para ir a comer.
 const MOMENTO: Record<Momento, { t: string; lug: string; si: string[]; no: string[]; re?: RegExp; sec: string[]; estricto?: boolean }> = {
-  desayuno: { t: "Ideas para desayunar", lug: "Dónde tomar desayuno", si: ["cafe", "sandwich", "postre"], no: ["sushi", "pizza", "hamburguesa", "pasta", "taco", "completo", "pollo"], re: /desayuno|huevo|tostada|croissant|medialuna|avena|yogur|granola|panqueque|waffle|bagel|queque|scon/, sec: ["dulce", "baratos", "mas", "ofertas"], estricto: true },
-  almuerzo: { t: "Ideas para almorzar", lug: "Dónde almorzar hoy", si: ["ensalada", "pasta", "pollo", "sandwich", "empanada", "completo", "hamburguesa", "sushi", "pizza", "taco"], no: ["postre", "cafe"], re: /almuerzo|menu del dia|plato del dia|colacion|ejecutivo/, sec: ["mas", "ofertas", "baratos", "dulce"] },
-  once: { t: "Ideas para la once", lug: "Dónde tomar once", si: ["cafe", "postre", "sandwich", "empanada", "completo"], no: [], re: /tostada|queque|kuchen|\bpie\b|croissant|marraqueta|hallulla/, sec: ["dulce", "mas", "baratos", "ofertas"], estricto: true },
+  desayuno: { t: "Ideas para desayunar", lug: "Dónde tomar desayuno", si: ["cafe", "sandwich", "postre"], no: ["sushi", "pizza", "hamburguesa", "pasta", "taco", "completo", "pollo"], re: /desayuno|huevo|tostada|croissant|medialuna|avena|yogur|granola|panqueque|waffle|bagel|queque|scon/, sec: ["dulce", "mas", "ofertas"], estricto: true },
+  almuerzo: { t: "Ideas para almorzar", lug: "Dónde almorzar hoy", si: ["ensalada", "pasta", "pollo", "sandwich", "empanada", "completo", "hamburguesa", "sushi", "pizza", "taco"], no: ["postre", "cafe"], re: /almuerzo|menu del dia|plato del dia|colacion|ejecutivo/, sec: ["mas", "ofertas", "dulce"] },
+  once: { t: "Ideas para la once", lug: "Dónde tomar once", si: ["cafe", "postre", "sandwich", "empanada", "completo"], no: [], re: /tostada|queque|kuchen|\bpie\b|croissant|marraqueta|hallulla/, sec: ["dulce", "mas", "ofertas"], estricto: true },
   cena: { t: "Ideas para cenar", lug: "Dónde cenar hoy", si: ["sushi", "pizza", "hamburguesa", "pasta", "taco", "pollo"], no: ["cafe", "postre"], sec: ["mas", "compartir", "ofertas", "gusto", "dulce"] },
   noche: { t: "Antojos de noche", lug: "Dónde comer esta noche", si: ["hamburguesa", "pizza", "completo", "sushi", "taco", "postre", "pollo"], no: ["cafe", "ensalada"], sec: ["mas", "dulce", "compartir", "ofertas"] },
 };
@@ -1251,10 +1251,9 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     const ps = data.platos.filter((d) => d.im && !d.so && (loc(d.l).km ?? 99) < 15 && !NO_IDEA.test(norm(d.cat + " " + d.n)));
     const txt = (d: MkPlato) => norm(d.n + " " + d.cat + " " + (d.ds || ""));
     const COMP = /compartir|para (2|dos|3|tres|4|cuatro)\b|familiar|tabla|picoteo|bandeja|\bdu[oó]\b|\b([3-9]\d|1\d\d) ?(piezas|pzs|pz|bocados|cortes)\b/;
-    const baratos = mixTipos(byOrder(ps.filter((d) => d.p >= 2500 && d.p < 7000)));
     const compartir = mixTipos(byOrder(ps.filter((d) => d.p >= 12000 && COMP.test(txt(d)))));
     const gusto = mixTipos(byOrder(ps.filter((d) => d.p >= 12000 && d.p <= 30000 && !COMP.test(txt(d)) && !AFICHE.test(norm(d.n)))));
-    return { baratos, compartir, gusto };
+    return { compartir, gusto };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data.platos, L, mode, antIdx]);
 
@@ -1953,7 +1952,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     return (
       <div className="sec ide" id="mk-ideas">
         <div className="ide-h">
-          <h2>{ideas.titulo}</h2>
+          <h2>Para ti</h2>
           {rs.length > 1 ? <button type="button" className="ide-sh" key={ronda} onClick={() => setRonda((x) => x + 1)} aria-label="Ver otras ideas" title="Ver otras ideas"><Ic n="shuf" s={22} w={2.1} /></button> : null}
         </div>
         {r.length ? <div className="ide-g" key={ronda}>{r.map(ideaCard)}</div> : (
@@ -2253,10 +2252,9 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
             ) : null}
             {secciones.volver.length ? seccion("mk-volver", "Volver a pedir", "Lo que ya pediste, a un toque", secciones.volver) : null}
             {mode === "local" || soloPedir ? null : lugaresSec()}
-            {secciones.personal && secciones.paraTi.length >= 2 ? seccion("mk-parati", "Para ti", "Inspirado en lo que pediste y buscaste", secciones.paraTi) : null}
+            {secciones.personal && secciones.paraTi.length >= 2 ? seccion("mk-parati", "Según lo que te gusta", "Inspirado en lo que pediste y buscaste", secciones.paraTi) : null}
             {MOMENTO[momento].sec.map((k) => (
-              k === "baratos" ? secS("mk-baratos", "Algo rico por menos de $7.000", extras.baratos, () => go("menos de $7.000"))
-              : k === "compartir" ? secS("mk-compartir", "Para compartir", extras.compartir)
+              k === "compartir" ? secS("mk-compartir", "Para compartir", extras.compartir)
               : k === "gusto" ? secS("mk-gusto", "Para darse un gusto", extras.gusto)
               : k === "mas" ? secS("mk-mas", "Lo más pedido cerca de ti", secciones.masPedido, () => abrirVista("mas"))
               : k === "ofertas" ? secS("mk-ofertas", "Ofertas de hoy", ofertas, () => go("ofertas"), " sc4", 2)

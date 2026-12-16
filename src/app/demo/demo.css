@@ -1372,3 +1372,13 @@
   .mk .top.hi .sbox .sloc>svg{flex:none}
 }
 @media (max-width:979px){ .mk .top.hi .sbox input{text-overflow:ellipsis} }
+
+/* ══ Portada v5 (dic 2026): carro y perfil más grandes y con forma de botón ══ */
+.mk .top.hi .hr1{gap:8px;margin-right:0}
+.mk .top.hi .hr1 .av,.mk .top.hi .hr1 .cico.av{width:42px;height:42px;border-radius:50%;background:#F5F4F1;transition:background .15s}
+@media (hover:hover){ .mk .top.hi .hr1 .av:hover{background:#EBE9E5} }
+.mk .top.hi .hr1 .av svg{width:21px;height:21px;stroke:#44403C}
+@media (max-width:979px){
+  .mk .top.hi .hr1{gap:8px;margin-right:0}
+  .mk .top.hi .hr1 .av,.mk .top.hi .hr1 .cico.av{width:40px;height:40px}
+}
