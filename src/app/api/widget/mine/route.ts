@@ -86,8 +86,12 @@ export async function POST(req: NextRequest) {
         ...donde,
         status: { in: ACTIVOS },
         createdAt: { gte: haceDosDias },
-        // Excluye pedidos con pago online no confirmado (pendiente/fallido).
-        OR: [{ paymentStatus: "paid" }, { paymentMethod: { notIn: ONLINE_METHODS } }],
+        // Excluye pedidos con pago online no confirmado (pendiente/fallido): solo cuenta
+        // si está pagado, o si es pago contra entrega (sin gateway online y método no-online).
+        OR: [
+          { paymentStatus: "paid" },
+          { AND: [{ paymentGateway: null }, { paymentMethod: { notIn: ONLINE_METHODS } }] },
+        ],
       },
       orderBy: { createdAt: "desc" },
       select: { id: true, orderNumber: true, status: true, orderType: true },
