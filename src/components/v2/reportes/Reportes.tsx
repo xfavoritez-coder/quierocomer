@@ -17,6 +17,7 @@ import {
 import { ClientesTab, DeliveryTab, FinanzasTab, LoyaltyTab, MenuTab, MesasTab, SugerenciasTab, TiendaTab, RpOtrosStyles } from "./Pestanas";
 import { ResumenTab, Curva, CURVA_CSS } from "./Resumen";
 
+import SelectorFechas from "@/components/v2/SelectorFechas";
 import CargaQC from "@/components/v2/CargaQC";
 import TiemposPorHora from "./TiemposPorHora";
 export type Ctx = {
@@ -55,8 +56,12 @@ export function useParams() {
     const ini = () => {
       const q = new URLSearchParams(window.location.search);
       if (!q.get("periodo") && !q.get("desde")) {
-        let p: string | null = null;
-        try { p = ({ hoy: "hoy", ayer: "ayer", semana: "esta-semana", mes: "este-mes" } as Record<string, string>)[sessionStorage.getItem("qc:periodoInicio") || ""] || null; } catch {}
+        let p: string | null = null, v = "";
+        try { v = sessionStorage.getItem("qc:periodoInicio") || ""; } catch {}
+        if (v.startsWith("personalizado:")) {
+          const [, de, ha] = v.split(":");
+          if (/^\d{4}-\d{2}-\d{2}$/.test(de || "") && /^\d{4}-\d{2}-\d{2}$/.test(ha || "")) { q.set("desde", de); q.set("hasta", ha); p = "personalizado"; }
+        } else p = ({ semana: "esta-semana", mes: "este-mes" } as Record<string, string>)[v] || (PERIODOS.some((x) => x[0] === v) && v !== "personalizado" ? v : null);
         if (p && p !== "esta-semana") { q.set("periodo", p); window.history.replaceState(window.history.state, "", window.location.pathname + "?" + q.toString()); }
       }
       setSp(q);
@@ -159,14 +164,12 @@ export default function ReportesV2({ ambito }: { ambito?: "tienda" } = {}) {
 
       {pestana !== "sugerencias" && (<>
         <div className="q-rp-bar">
-          <label className="q-rp-sel per">
-            <Clock /><b>{r.nombre}</b><span className="q-rp-dt">{r.fechas}</span><ChevronDown />
-            <select value={periodo} onChange={(e) => {
-              const v = e.target.value;
-              if (v === "personalizado") setSp({ periodo: v, desde: r.from, hasta: r.to, comparar: null, cdesde: null, chasta: null });
-              else setSp({ periodo: v === "esta-semana" ? null : v, desde: null, hasta: null, comparar: null, cdesde: null, chasta: null });
-            }} aria-label="Período">{PERIODOS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-          </label>
+          {/* Selector de fechas (dic 2026, igual que Inicio): atajos + calendario para un día o un rango. */}
+          <SelectorFechas k={periodo} from={r.from} to={r.to} hoy={hoyCL()} className="q-rp-perw" claseBoton="q-rp-sel per" claseFechas="q-rp-dt" icono={<Clock />}
+            etiqueta={periodo === "personalizado" ? undefined : r.nombre}
+            onCambio={(k, f, t) => setSp(k === "personalizado"
+              ? { periodo: k, desde: f, hasta: t, comparar: null, cdesde: null, chasta: null }
+              : { periodo: k === "esta-semana" ? null : k, desde: null, hasta: null, comparar: null, cdesde: null, chasta: null })} />
           {!movil && (<>
             <label className="q-rp-sel">
               <span>{cmpNombre ? `vs ${cmpNombre}` : "Sin comparar"}</span><ChevronDown />
@@ -185,17 +188,11 @@ export default function ReportesV2({ ambito }: { ambito?: "tienda" } = {}) {
           {movil && <button className="q-rp-ic" onClick={() => setSp({ filtros: "1" })} aria-label="Más filtros"><SlidersHorizontal />{filtrosActivos && <i />}</button>}
           <Exportar movil={movil} onCsv={() => exportarCsv(pestana, r, say)} />
         </div>
-        {(periodo === "personalizado" || (cmpKey === "personalizado" && cmp)) && (
+        {cmpKey === "personalizado" && cmp && (
           <div className="q-rp-cus">
-            {periodo === "personalizado" && <div className="q-rp-cusg">
-              <label>Desde<input type="date" value={r.from} max={r.to} onChange={(e) => e.target.value && setSp({ desde: e.target.value })} /></label>
-              <label>Hasta<input type="date" value={r.to} min={r.from} onChange={(e) => e.target.value && setSp({ hasta: e.target.value })} /></label>
-            </div>}
-            {cmpKey === "personalizado" && cmp && <div className="q-rp-cusg q-rp-cusc">
-              <span className="q-rp-cust">Comparar con</span>
-              <label>Desde<input type="date" value={cmp.from} max={cmp.to} onChange={(e) => e.target.value && setSp({ cdesde: e.target.value, chasta: cmp.to })} /></label>
-              <label>Hasta<input type="date" value={cmp.to} min={cmp.from} onChange={(e) => e.target.value && setSp({ cdesde: cmp.from, chasta: e.target.value })} /></label>
-            </div>}
+            {/* Fechas para comparar: el mismo calendario, sin atajos. */}
+            <SelectorFechas k="personalizado" from={cmp.from} to={cmp.to} hoy={hoyCL()} atajos={[]} etiqueta="Comparar con" titulo="Fechas para comparar" aria="Comparar con"
+              onCambio={(_k, f, t) => setSp({ cdesde: f, chasta: t })} />
           </div>
         )}
       </>)}
@@ -596,6 +593,7 @@ export function RpStyles() {
     .q-rp-sel.on,.q-rp-sel.per{background:var(--amber-tint);box-shadow:inset 0 0 0 1px #FBD786;color:#8A5A00}
     .q-rp-sel.per svg{color:#A86E00}.q-rp-sel.per b{font-weight:700}.q-rp-dt{font-weight:500;color:#8A5A00;opacity:.85}
     .q-rp-sel:focus-within{box-shadow:inset 0 0 0 1px var(--amber),0 0 0 4px var(--amber-tint2)}
+    button.q-rp-sel{border:0;font:inherit;font-weight:600}.q-rp-perw{min-width:0}.q-rp-cus .sf{max-width:100%}
     .q-rp-sp{flex:1}
     .q-rp-ic{position:relative;width:42px;height:42px;flex:none;border-radius:10px;background:#fff!important;box-shadow:inset 0 0 0 1px var(--pline);display:grid;place-items:center;color:var(--ink2)!important}
     .q-rp-ic svg{width:18px;height:18px}.q-rp-ic i{position:absolute;top:8px;right:8px;width:8px;height:8px;border-radius:50%;background:var(--amber)}
@@ -699,7 +697,7 @@ export function RpStyles() {
     .q-rp-shf{display:flex;padding:14px 16px 0}.q-rp-shf .q-pri{flex:1;justify-content:center}
     @media(max-width:700px){
       .q-rp-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -16px 12px;padding:0 16px}.q-rp-tabs::-webkit-scrollbar{display:none}
-      .q-rp-sel.per{flex:1}.q-rp-sel.per .q-rp-dt{overflow:hidden;text-overflow:ellipsis}
+      .q-rp-perw{flex:1}.q-rp-perw>.q-rp-sel{width:100%}.q-rp-sel.per{flex:1}.q-rp-sel.per .q-rp-dt{overflow:hidden;text-overflow:ellipsis}
       .q-rp-k4 .q-stats,.q-rp-k3 .q-stats,.q-rp-k5 .q-stats{grid-template-columns:1fr 1fr!important}.q-rp-k5 .q-stats>div:last-child{grid-column:1/-1}
       .q-rp-k4 .q-stats>div:nth-child(3):last-child,.q-rp-k3 .q-stats>div:nth-child(3):last-child{grid-column:1/-1}
       .q-rp-g2{grid-template-columns:1fr;gap:0}

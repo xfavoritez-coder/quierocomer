@@ -63,8 +63,9 @@ export const rangoTxt = (a: string, b: string) => {
   return da.getUTCMonth() === db.getUTCMonth() && da.getUTCFullYear() === db.getUTCFullYear() ? `${da.getUTCDate()} – ${diaCorto(b)}` : `${diaCorto(a)} – ${diaCorto(b)}`;
 };
 
-export const PERIODOS: [string, string][] = [["hoy", "Hoy"], ["ayer", "Ayer"], ["esta-semana", "Esta semana"], ["semana-pasada", "Semana pasada"], ["este-mes", "Este mes"], ["mes-pasado", "Mes pasado"], ["personalizado", "Personalizado"]];
-export const COMPARAR: [string, string][] = [["semana-pasada", "Semana pasada"], ["mismo-dia", "Mismo día semana pasada"], ["mes-pasado", "Mes pasado"], ["ano-pasado", "Mismo período año pasado"], ["personalizado", "Fechas personalizadas"], ["nada", "No comparar"]];
+export const PERIODOS: [string, string][] = [["hoy", "Hoy"], ["ayer", "Ayer"], ["esta-semana", "Esta semana"], ["semana-pasada", "Semana pasada"], ["este-mes", "Este mes"], ["mes-pasado", "Mes pasado"], ["ultimos-7", "Últimos 7 días"], ["ultimos-14", "Últimos 14 días"], ["ultimos-30", "Últimos 30 días"], ["personalizado", "Personalizado"]];
+// «Período anterior» (dic 2026, con los últimos N días): los mismos N días justo antes del período.
+export const COMPARAR: [string, string][] = [["anterior", "Período anterior"], ["semana-pasada", "Semana pasada"], ["mismo-dia", "Mismo día semana pasada"], ["mes-pasado", "Mes pasado"], ["ano-pasado", "Mismo período año pasado"], ["personalizado", "Fechas personalizadas"], ["nada", "No comparar"]];
 export const CANALES: [Canal | "todos", string][] = [["todos", "Todos los canales"], ["mesa", "Mesa"], ["tienda", "Tienda online"], ["app", "App"], ["rapida", "Venta rápida"], ["retiro", "Retiro"], ["ws", "WhatsApp"], ["apps", "Uber Eats y PedidosYa"]];
 
 export type Rango = { from: string; to: string; nombre: string; fechas: string };
@@ -79,6 +80,7 @@ export function rango(periodo: string, desde: string | null, hasta: string | nul
   else if (periodo === "semana-pasada") { from = addD(lun, -7); to = addD(lun, -1); }
   else if (periodo === "este-mes") { from = mes1; to = finMes(mes1); }
   else if (periodo === "mes-pasado") { from = addM(mes1, -1); to = finMes(from); }
+  else if (periodo === "ultimos-7" || periodo === "ultimos-14" || periodo === "ultimos-30") { from = addD(hoy, -(Number(periodo.slice(8)) - 1)); to = hoy; }
   else if (periodo === "personalizado" && desde && hasta && /^\d{4}-\d{2}-\d{2}$/.test(desde) && /^\d{4}-\d{2}-\d{2}$/.test(hasta)) {
     from = desde <= hasta ? desde : hasta; to = desde <= hasta ? hasta : desde;
     if (diasEntre(from, to) > 366) from = addD(to, -366);
@@ -92,7 +94,7 @@ export function rango(periodo: string, desde: string | null, hasta: string | nul
 /** Comparación por defecto según el período: día → mismo día semana pasada, mes → mes pasado, semana → semana pasada. */
 // Personalizado (dueño, dic 2026): un rango largo contra «semana pasada» no tenía sentido; solo se ven las ventas
 // del rango, sin comparar (se puede elegir una comparación a mano).
-export const compararDefecto = (periodo: string) => (periodo === "hoy" || periodo === "ayer" ? "mismo-dia" : periodo === "este-mes" || periodo === "mes-pasado" ? "mes-pasado" : periodo === "personalizado" ? "nada" : "semana-pasada");
+export const compararDefecto = (periodo: string) => (periodo === "hoy" || periodo === "ayer" ? "mismo-dia" : periodo === "este-mes" || periodo === "mes-pasado" ? "mes-pasado" : periodo === "personalizado" ? "nada" : periodo.startsWith("ultimos-") ? "anterior" : "semana-pasada");
 /** Rango de comparación, recortado a los días que ya pasaron del período actual (comparación justa). */
 // Fechas personalizadas (dueño, dic 2026): el rango que elijas en «Comparar con» (?cdesde=&chasta=). Si aún no hay
 // fechas, se propone el mismo largo justo antes del período.
@@ -100,9 +102,9 @@ export function rangoComparar(r: Rango, cmp: string, cdesde?: string | null, cha
   if (cmp === "nada") return null;
   const hoy = hoyCL();
   const hastaReal = r.to > hoy ? (r.from > hoy ? r.from : hoy) : r.to;
-  if (cmp === "personalizado") {
+  if (cmp === "personalizado" || cmp === "anterior") {
     const ok = (x?: string | null): x is string => !!x && /^\d{4}-\d{2}-\d{2}$/.test(x);
-    if (ok(cdesde) && ok(chasta)) {
+    if (cmp === "personalizado" && ok(cdesde) && ok(chasta)) {
       let from = cdesde <= chasta ? cdesde : chasta; const to = cdesde <= chasta ? chasta : cdesde;
       if (diasEntre(from, to) > 366) from = addD(to, -366);
       return { from, to };

@@ -3,9 +3,13 @@
 // Dos modos: cuenta recién creada (primeros pasos + ejemplo) y local con ventas.
 // Ventas: reporte existente /api/panel/ecommerce/pos-orders/report (hoy hasta esta hora
 // vs el mismo día de la semana pasada hasta la misma hora). Avisos: /api/panel/inicio.
-// Período: ?periodo=ayer|semana|mes (hoy no se escribe). Ayer se compara con el mismo día de la semana anterior;
+// Período (selector de fechas, dic 2026): ?periodo=ayer|esta-semana|semana-pasada|este-mes|mes-pasado|ultimos-7|ultimos-14|ultimos-30
+// o ?periodo=personalizado&desde=&hasta= (hoy no se escribe; los antiguos semana/mes se siguen leyendo).
+// Semana pasada y mes pasado se comparan con la semana y el mes anteriores; los últimos N días y un rango a mano,
+// con los N días justo antes. Ayer se compara con el mismo día de la semana anterior;
 // esta semana (lunes a hoy) con los mismos días de la semana pasada; este mes (día 1 a hoy) con el mes pasado a la misma altura.
 import CargaQC from "@/components/v2/CargaQC";
+import SelectorFechas, { SF_ATAJOS, sfDias, sfRangoAtajo, sfTexto } from "@/components/v2/SelectorFechas";
 import { ValoracionPanel } from "@/components/v2/clientes/Satisfaccion";
 import { ValoracionFila, VfStyles } from "@/components/v2/clientes/crm";
 import { abrirRecorrido } from "@/components/v2/Recorrido";
@@ -70,8 +74,9 @@ const hourCl = () => { const h = parseInt(new Intl.DateTimeFormat("en-US", { tim
 const CANAL: Record<string, string> = { Mesa: "Mesas", "Venta rapida": "Venta rápida", "Venta rápida": "Venta rápida", Web: "Tienda online", "Tienda online": "Tienda online", App: "App", "Apps de delivery": "Apps de delivery", Retiro: "Retiro", Delivery: "Delivery manual" }; // «Delivery» = el tomado en el POS (teléfono, WhatsApp o en el local), no la tienda online (dueño, dic 2026)
 const diaDe = (ymdStr: string) => new Date(ymdStr + "T12:00:00Z").toLocaleDateString("es-CL", { timeZone: "UTC", weekday: "long" });
 const masD = (ymdStr: string, n: number) => { const d = new Date(ymdStr + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
-type Periodo = "hoy" | "ayer" | "semana" | "mes";
-const PERIODOS: [Periodo, string][] = [["hoy", "Hoy"], ["ayer", "Ayer"], ["semana", "Esta semana"], ["mes", "Este mes"]];
+type Periodo = "hoy" | "ayer" | "esta-semana" | "semana-pasada" | "este-mes" | "mes-pasado" | "ultimos-7" | "ultimos-14" | "ultimos-30" | "personalizado";
+const CLAVES: Periodo[] = ["hoy", "ayer", "esta-semana", "semana-pasada", "este-mes", "mes-pasado", "ultimos-7", "ultimos-14", "ultimos-30", "personalizado"];
+type Cust = { from: string; to: string } | null;
 const pct = (a: number, b: number) => (b > 0 ? Math.round(((a - b) / b) * 100) : null);
 const VACIO: Rep = { productSales: 0, ordersCount: 0, hourly: [], channels: [], products: [] };
 const INI_VACIO: Ini = { atencion: { stockBajo: 0, resenasMalas: 0, pruebaDias: null, pagoPendiente: false }, pasos: { datos: false, productos: false, horarios: false, pedidoPrueba: false }, conVentas: true, slug: null };
@@ -142,16 +147,26 @@ type Wsp = { actual: { pedidos: number; monto: number; ticket: number }; compara
 type CartaK = { visitantes: number; visitas: number; platosPorVisita: number; volvieron: number };
 type Carta = { actual: CartaK & { llamadas: number }; comparar: CartaK | null; serie: { k: string; visitas: number }[]; top: { name: string; visitas: number }[] };
 /** Rango del período y su comparación (días completos). «Hoy» no se compara: el día va en curso. */
-function rangoDe(periodo: Periodo) {
+function rangoDe(periodo: Periodo, cust?: Cust) {
   const t = ymd(new Date());
   const lun = masD(t, -((new Date(t + "T12:00:00Z").getUTCDay() + 6) % 7));
   const [yA, mA, dA] = t.split("-").map(Number);
   const pM = mA === 1 ? 12 : mA - 1, pY = mA === 1 ? yA - 1 : yA, pMes = `${pY}-${String(pM).padStart(2, "0")}`;
   const ult = new Date(Date.UTC(pY, pM, 0)).getUTCDate();
+  if (periodo === "hoy") return { from: t, to: t, cf: null, ct: null };
   if (periodo === "ayer") return { from: masD(t, -1), to: masD(t, -1), cf: masD(t, -8), ct: masD(t, -8) };
-  if (periodo === "semana") return { from: lun, to: t, cf: masD(lun, -7), ct: masD(t, -7) };
-  if (periodo === "mes") return { from: `${t.slice(0, 7)}-01`, to: t, cf: `${pMes}-01`, ct: `${pMes}-${String(Math.min(dA, ult)).padStart(2, "0")}` };
-  return { from: t, to: t, cf: null, ct: null };
+  if (periodo === "esta-semana") return { from: lun, to: t, cf: masD(lun, -7), ct: masD(t, -7) };
+  if (periodo === "este-mes") return { from: `${t.slice(0, 7)}-01`, to: t, cf: `${pMes}-01`, ct: `${pMes}-${String(Math.min(dA, ult)).padStart(2, "0")}` };
+  if (periodo === "semana-pasada") return { from: masD(lun, -7), to: masD(lun, -1), cf: masD(lun, -14), ct: masD(lun, -8) };
+  if (periodo === "mes-pasado") {
+    const ini = `${pMes}-01`, fin = `${pMes}-${String(ult).padStart(2, "0")}`;
+    const ppM = pM === 1 ? 12 : pM - 1, ppY = pM === 1 ? pY - 1 : pY;
+    return { from: ini, to: fin, cf: `${ppY}-${String(ppM).padStart(2, "0")}-01`, ct: masD(ini, -1) };
+  }
+  // Últimos N días y rango a mano: se comparan con los mismos N días justo antes.
+  const r = (periodo === "personalizado" && cust ? cust : sfRangoAtajo(periodo, t)) || { from: t, to: t };
+  const n = sfDias(r.from, r.to);
+  return { from: r.from, to: r.to, cf: masD(r.from, -n), ct: masD(r.from, -1) };
 }
 const DIAS_C = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 /** Barras simples por día (o por hora si es un solo día), con el máximo en ámbar fuerte. */
@@ -160,7 +175,8 @@ function Serie({ pts }: { pts: { k: string; v: number }[] }) {
   const hora = pts.length === 24;
   const et = (k: string) => (hora ? `${k}h` : pts.length <= 7 ? DIAS_C[new Date(k + "T12:00:00Z").getUTCDay()] : String(Number(k.slice(8))));
   const imax = pts.reduce((b, p, i) => (p.v > pts[b].v ? i : b), 0);
-  const cada = hora ? 3 : pts.length > 16 ? 3 : 1;
+  // Rangos largos (calendario): menos etiquetas para que no se amontonen.
+  const cada = hora ? 3 : pts.length > 90 ? 30 : pts.length > 31 ? 7 : pts.length > 16 ? 3 : 1;
   return (
     <div className="q-sr">
       <div className="q-srb">{pts.map((p, i) => <div key={p.k} title={`${et(p.k)}: ${p.v}`}><i className={i === imax && p.v > 0 ? "mx" : undefined} style={{ height: `${Math.max(2, (p.v / m) * 100)}%` }} /></div>)}</div>
@@ -597,6 +613,9 @@ export default function InicioV2() {
     window.history.pushState(null, "", u.pathname + u.search); setValoracionSt(v);
   };
   const [periodo, setPeriodoSt] = useState<Periodo>("hoy");
+  // Rango marcado a mano en el calendario (periodo «personalizado»).
+  const [cust, setCust] = useState<Cust>(null);
+  const perKey = periodo === "personalizado" && cust ? `p:${cust.from}:${cust.to}` : periodo;
   const [cargando, setCargando] = useState(false);
   // Si la consulta de ventas falla o no responde a tiempo, Inicio deja de estar atenuado y ofrece reintentar.
   const [sinAct, setSinAct] = useState(false);
@@ -618,16 +637,31 @@ export default function InicioV2() {
     return Object.fromEntries(((session?.restaurants || []) as unknown as R[]).filter((x) => ids?.includes(x.id)).map((x) => [x.id, { url: x.faviconUrl || null, inicial: (x.name.trim()[0] || "?").toUpperCase() }])) as Record<string, { url: string | null; inicial: string }>;
   }, [idsKey, session?.restaurants?.length]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    const leer = () => { const p = new URLSearchParams(window.location.search).get("periodo"); setPeriodoSt(p === "ayer" || p === "semana" || p === "mes" ? p : "hoy"); };
+    const leer = () => {
+      const q = new URLSearchParams(window.location.search), p = q.get("periodo") || "";
+      const k = (({ semana: "esta-semana", mes: "este-mes" } as Record<string, Periodo>)[p] || (CLAVES.includes(p as Periodo) ? p : "hoy")) as Periodo;
+      const de = q.get("desde") || "", ha = q.get("hasta") || "", ok = (x: string) => /^\d{4}-\d{2}-\d{2}$/.test(x);
+      if (k === "personalizado") {
+        if (!ok(de) || !ok(ha)) { setCust(null); setPeriodoSt("hoy"); return; }
+        const t = ymd(new Date());
+        let f = de <= ha ? de : ha, to = de <= ha ? ha : de;
+        if (to > t) to = t; if (f > to) f = to; if (sfDias(f, to) > 366) f = masD(to, -365);
+        setCust({ from: f, to }); setPeriodoSt("personalizado"); return;
+      }
+      setCust(null); setPeriodoSt(k);
+    };
     leer(); window.addEventListener("popstate", leer);
     return () => window.removeEventListener("popstate", leer);
   }, []);
   // Reportes abre con el mismo período que tenías marcado en Inicio (dueño, dic 2026).
-  useEffect(() => { try { sessionStorage.setItem("qc:periodoInicio", periodo); } catch {} }, [periodo]);
-  const setPeriodo = (p: Periodo) => {
-    setPeriodoSt(p);
+  useEffect(() => { try { sessionStorage.setItem("qc:periodoInicio", periodo === "personalizado" && cust ? `personalizado:${cust.from}:${cust.to}` : periodo); } catch {} }, [perKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const setPeriodo = (p: Periodo, c?: Cust) => {
+    const cc = p === "personalizado" ? c || null : null;
+    if (p === "personalizado" && !cc) return;
+    setPeriodoSt(p); setCust(cc);
     const u = new URL(window.location.href);
     if (p === "hoy") u.searchParams.delete("periodo"); else u.searchParams.set("periodo", p);
+    if (cc) { u.searchParams.set("desde", cc.from); u.searchParams.set("hasta", cc.to); } else { u.searchParams.delete("desde"); u.searchParams.delete("hasta"); }
     window.history.pushState(null, "", u);
   };
 
@@ -682,7 +716,7 @@ export default function InicioV2() {
   useEffect(() => {
     const sb = supabase;
     const lista = ids || (rid ? [rid] : []);
-    if (!sb || periodo === "ayer" || !lista.length) return;
+    if (!sb || rangoDe(periodo, cust).to < ymd(new Date()) || !lista.length) return;
     const espera = periodo === "hoy" ? 2_000 : 10_000;
     let ult = Date.now(), t: ReturnType<typeof setTimeout> | null = null, pendiente = false;
     const pedir = () => {
@@ -699,7 +733,7 @@ export default function InicioV2() {
       .subscribe());
     document.addEventListener("visibilitychange", onVis);
     return () => { if (t) clearTimeout(t); chs.forEach((ch) => sb.removeChannel(ch)); document.removeEventListener("visibilitychange", onVis); };
-  }, [clave, periodo]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [clave, perKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!rid) return;
@@ -713,20 +747,12 @@ export default function InicioV2() {
       return fetch(u, { signal: ac.signal, cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null).finally(() => clearTimeout(tm));
     };
     const mn = minCl(), t = ymd(new Date());
-    const lun = masD(t, -((new Date(t + "T12:00:00Z").getUTCDay() + 6) % 7));
-    // Mes en curso (día 1 a hoy) vs mes pasado a la misma altura: mismo día del mes (acotado al último
-    // día del mes pasado si hoy no existe allí, p.ej. 31) y cortado a esta misma hora/minuto.
-    const [yA, mA, dA] = t.split("-").map(Number);
-    const mesIni = `${t.slice(0, 7)}-01`;
-    const pM = mA === 1 ? 12 : mA - 1, pY = mA === 1 ? yA - 1 : yA, pMes = `${pY}-${String(pM).padStart(2, "0")}`;
-    const ultDiaPrev = new Date(Date.UTC(pY, pM, 0)).getUTCDate();
-    const pMesIni = `${pMes}-01`, pMesHasta = `${pMes}-${String(Math.min(dA, ultDiaPrev)).padStart(2, "0")}`;
-    const [from, to, cf, ct] = periodo === "ayer" ? [masD(t, -1), masD(t, -1), masD(t, -8), masD(t, -8)]
-      : periodo === "semana" ? [lun, t, masD(lun, -7), masD(t, -7)]
-      : periodo === "mes" ? [mesIni, t, pMesIni, pMesHasta]
-      : [t, t, masD(t, -7), masD(t, -7)];
-    const enCurso = periodo !== "ayer";
-    const ck = `qcven:${clave}:${periodo}:${t}`;
+    // Rango y comparación según el período (ver rangoDe). Mes en curso: vs el mes pasado a la misma altura.
+    // Hoy: vs el mismo día de la semana pasada. Si el rango llega a hoy, la comparación se corta a esta misma hora.
+    const rg = rangoDe(periodo, cust);
+    const from = rg.from, to = rg.to, cf = rg.cf || masD(t, -7), ct = rg.ct || masD(t, -7);
+    const enCurso = to >= t;
+    const ck = `qcven:${clave}:${perKey}:${t}`;
     // Refresco en vivo: sin atenuar la pantalla ni volver a lo guardado; los números cambian solos.
     const silencio = silencioso.current; silencioso.current = false;
     const guardado = silencio ? null : leerCache<CacheVentas>(ck);
@@ -780,7 +806,7 @@ export default function InicioV2() {
       if (!fallo) guardarCache(ck, v);
     }).catch(() => { if (vivo) { ocupado.current = false; setCargando(false); setActualizando(false); setSinAct(true); } });
     return () => { vivo = false; ocupado.current = false; ctrl.forEach((c) => c.abort()); };
-  }, [clave, periodo, vivoN]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [clave, perKey, vivoN]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Si quedó sin actualizar, se reintenta solo al volver a la pestaña o al recuperar internet. Al volver a la página
   // con «atrás» (el iPhone la guarda congelada) se piden los números de nuevo, sin atenuar.
@@ -816,16 +842,16 @@ export default function InicioV2() {
   useEffect(() => {
     if (!rid && !ids) { setTiempo(null); return; }
     let vivo = true;
-    const { from, to } = rangoDe(periodo);
+    const { from, to } = rangoDe(periodo, cust);
     fetch(`/api/panel/inicio/tiempo?${ids ? `ids=${idsKey}` : `restaurantId=${rid}`}&from=${from}&to=${to}`).then((x) => (x.ok ? x.json() : null)).catch(() => null)
       .then((d) => { if (vivo) setTiempo(d && !d.error ? d : null); });
     return () => { vivo = false; };
-  }, [clave, periodo, vivoN]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [clave, perKey, vivoN]); // eslint-disable-line react-hooks/exhaustive-deps
   const bWsp = !!ini?.bloques?.whatsapp, bCarta = !!ini?.bloques?.carta;
   useEffect(() => {
     if (!rid || (!bWsp && !bCarta)) { setWsp(null); setCarta(null); return; }
     let vivo = true;
-    const { from, to, cf, ct } = rangoDe(periodo);
+    const { from, to, cf, ct } = rangoDe(periodo, cust);
     const lista = ids || [rid];
     const q = (id: string) => `restaurantId=${id}&from=${from}&to=${to}${cf && ct ? `&cfrom=${cf}&cto=${ct}` : ""}`;
     const j = (u: string) => fetch(u).then((r) => (r.ok ? r.json() : null)).then((d) => (d && !d.error ? d : null)).catch(() => null);
@@ -837,11 +863,11 @@ export default function InicioV2() {
       setWsp(ws ? sumarWsp(ws.filter(Boolean) as Wsp[]) : null); setCarta(cs ? sumarCarta(cs.filter(Boolean) as Carta[]) : null);
     });
     return () => { vivo = false; };
-  }, [clave, periodo, bWsp, bCarta]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [clave, perKey, bWsp, bCarta]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!rid) { setLoy(null); return; }
     let vivo = true;
-    const { from, to, cf, ct } = rangoDe(periodo);
+    const { from, to, cf, ct } = rangoDe(periodo, cust);
     const lista = ids || [rid];
     const j = (id: string, f: string, t: string) => fetch(`/api/panel/reportes-v2/modulos?que=loyalty&ligero=1&restaurantId=${id}&from=${f}&to=${t}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     const sumaL = (ds: (Record<string, number | boolean> | null)[]): Loy | null => {
@@ -856,7 +882,7 @@ export default function InicioV2() {
       setLoy(la ? { a: la, c: c ? sumaL(c) : null } : null);
     });
     return () => { vivo = false; };
-  }, [clave, periodo]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [clave, perKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const listo = !!(ini && hoy);
   useEffect(() => { if (listo) inicioYaCargo = true; }, [listo]);
@@ -933,20 +959,32 @@ export default function InicioV2() {
   const tHoy = ymd(new Date());
   const diaAyer = diaDe(masD(tHoy, -1));
   const cap = (x: string) => (x ? x[0].toUpperCase() + x.slice(1) : x);
+  const rgP = rangoDe(periodo, cust);
+  const nD = sfDias(rgP.from, rgP.to), unDia = rgP.from === rgP.to;
+  const rtx = sfTexto(rgP.from, rgP.to, tHoy);
+  const nAnt = nD === 1 ? "el día anterior" : `los ${nD} días anteriores`;
   const P = periodo === "ayer"
-    ? { ventas: "Ventas de ayer", corto: "ayer", vs: `el ${diaAyer} anterior`, vsc: `${diaAyer.slice(0, 3)} anterior`, cmp: `${cap(diaAyer)} anterior`, sub: "Ayer", rep: "ayer", pas: "del día anterior" }
-    : periodo === "semana"
-    ? { ventas: "Ventas de la semana", corto: "esta semana", vs: "la semana pasada a esta altura", vsc: "semana pasada", cmp: "Semana pasada", sub: "Esta semana (lunes a hoy), sumando cada hora", rep: "esta-semana", pas: "de la semana pasada" }
-    : periodo === "mes"
-    ? { ventas: "Ventas del mes", corto: "este mes", vs: "el mes pasado a esta altura", vsc: "mes pasado", cmp: "Mes pasado", sub: "Este mes (día 1 a hoy), sumando cada hora", rep: "este-mes", pas: "del mes pasado" }
-    : { ventas: "Ventas de hoy", corto: "hoy", vs: `el ${fecha.dia} pasado a esta hora`, vsc: `${fecha.dia.slice(0, 3)} pasado`, cmp: `${cap(fecha.dia) || "Mismo día"} pasado`, sub: "Hoy", rep: "hoy", pas: "del día pasado" };
+    ? { ventas: "Ventas de ayer", corto: "ayer", vs: `el ${diaAyer} anterior`, vsc: `${diaAyer.slice(0, 3)} anterior`, cmp: `${cap(diaAyer)} anterior`, sub: "Ayer", rep: "ayer", pas: "del día anterior", vsl: `vs el ${diaAyer} anterior` }
+    : periodo === "esta-semana"
+    ? { ventas: "Ventas de la semana", corto: "esta semana", vs: "la semana pasada a esta altura", vsc: "semana pasada", cmp: "Semana pasada", sub: "Esta semana (lunes a hoy), sumando cada hora", rep: "esta-semana", pas: "de la semana pasada", vsl: "vs la semana pasada" }
+    : periodo === "este-mes"
+    ? { ventas: "Ventas del mes", corto: "este mes", vs: "el mes pasado a esta altura", vsc: "mes pasado", cmp: "Mes pasado", sub: "Este mes (día 1 a hoy), sumando cada hora", rep: "este-mes", pas: "del mes pasado", vsl: "vs el mes pasado" }
+    : periodo === "semana-pasada"
+    ? { ventas: "Ventas de la semana pasada", corto: "la semana pasada", vs: "la semana anterior", vsc: "sem. anterior", cmp: "Semana anterior", sub: "Semana pasada (lunes a domingo)", rep: "semana-pasada", pas: "de la semana anterior", vsl: "vs la semana anterior" }
+    : periodo === "mes-pasado"
+    ? { ventas: "Ventas del mes pasado", corto: "el mes pasado", vs: "el mes anterior", vsc: "mes anterior", cmp: "Mes anterior", sub: "Mes pasado", rep: "mes-pasado", pas: "del mes anterior", vsl: "vs el mes anterior" }
+    : periodo !== "hoy"
+    ? { ventas: periodo === "personalizado" ? `Ventas del ${rtx}` : `Ventas de los últimos ${nD} días`, corto: periodo === "personalizado" ? `${unDia ? "el" : "del"} ${rtx}` : `en los últimos ${nD} días`,
+        vs: `${nAnt}${rgP.to >= tHoy ? " a esta altura" : ""}`, vsc: unDia ? "día anterior" : `${nD} días antes`, cmp: unDia ? "Día anterior" : `${nD} días anteriores`,
+        sub: periodo === "personalizado" ? rtx : `Últimos ${nD} días`, rep: periodo, pas: unDia ? "del día anterior" : `de los ${nD} días anteriores`, vsl: `vs ${nAnt}` }
+    : { ventas: "Ventas de hoy", corto: "hoy", vs: `el ${fecha.dia} pasado a esta hora`, vsc: `${fecha.dia.slice(0, 3)} pasado`, cmp: `${cap(fecha.dia) || "Mismo día"} pasado`, sub: "Hoy", rep: "hoy", pas: "del día pasado", vsl: "" };
   const dia = P.cmp;
   // «Esta semana» / «Este mes»: el gráfico va por día. Cada día se compara con el mismo día del período anterior
   // (mismo día de la semana pasada; mismo número de día del mes pasado); el día de hoy se compara hasta esta misma hora.
-  const porDia = periodo === "semana" || periodo === "mes" ? (() => {
-    const r = rangoDe(periodo);
+  const porDia = !unDia ? (() => {
+    const r = rgP;
     const dias: { k: string; c: string | null }[] = [];
-    for (let d = r.from, i = 0; d <= r.to && i < 31; d = masD(d, 1), i++) { const c = r.cf ? masD(r.cf, i) : null; dias.push({ k: d, c: c && r.ct && c <= r.ct ? c : null }); }
+    for (let d = r.from, i = 0; d <= r.to && i < 400; d = masD(d, 1), i++) { const c = r.cf ? masD(r.cf, i) : null; dias.push({ k: d, c: c && r.ct && c <= r.ct ? c : null }); }
     const mapa = (x: Rep | null | undefined) => Object.fromEntries((x?.daily || []).map((v) => [v.day, v.sales]));
     return { dias, actual: mapa(hoy), antes: mapa(ant) };
   })() : null;
@@ -954,12 +992,12 @@ export default function InicioV2() {
   // Con «Todas» se proyecta cada sucursal y se suman; una sucursal sin historia suficiente cuenta con lo que ya vendió.
   const pj = (() => {
     if (!hist || periodo === "ayer" || nowH == null) return null;
-    if (periodo === "mes" && Number(tHoy.slice(8)) < 4) return null;
+    if (periodo === "este-mes" && Number(tHoy.slice(8)) < 4) return null;
     const mn = minCl();
     const lun = masD(tHoy, -((new Date(tHoy + "T12:00:00Z").getUTCDay() + 6) % 7));
     const [yy, mo] = tHoy.split("-").map(Number);
     const finMes = `${tHoy.slice(0, 7)}-${String(new Date(Date.UTC(yy, mo, 0)).getUTCDate()).padStart(2, "0")}`;
-    const [desde, hasta] = periodo === "hoy" ? [tHoy, tHoy] : periodo === "semana" ? [lun, masD(lun, 6)] : [`${tHoy.slice(0, 7)}-01`, finMes];
+    const [desde, hasta] = periodo === "hoy" ? [tHoy, tHoy] : periodo === "esta-semana" ? [lun, masD(lun, 6)] : [`${tHoy.slice(0, 7)}-01`, finMes];
     const base = porSuc || (rid ? [{ id: rid, ventas: hoy.productSales, pedidos: 0, antes: null, dias: Object.fromEntries((hoy.daily || []).map((d) => [d.day, d.sales || 0])) } as Suc] : []);
     if (periodo !== "hoy" && base.some((x) => !x.dias)) return null; // datos guardados de antes: espera los nuevos
     const filas = base.map((x) => ({ id: x.id, ventas: x.ventas, p: proyectar(hist[x.id], tHoy, mn, desde, hasta, periodo === "hoy" ? { [tHoy]: x.ventas } : x.dias!) }));
@@ -974,14 +1012,14 @@ export default function InicioV2() {
     const segun = periodo === "hoy" ? (w === 1 ? `tu último ${dN}` : `tus últimos ${w} ${pl}`) : (w === 1 ? "tu última semana" : `tus últimas ${w} semanas`);
     const frase = periodo === "hoy"
       ? (pj.referencia ? <>Un {dN} normal vendes <b>~{corto(pj.normal)}</b></> : <>A este ritmo cierras hoy en <b>~{corto(pj.total)}</b></>)
-      : <>Proyección a fin de {periodo === "semana" ? "semana" : "mes"} <b>~{corto(pj.total)}</b></>;
+      : <>Proyección a fin de {periodo === "esta-semana" ? "semana" : "mes"} <b>~{corto(pj.total)}</b></>;
     const sub = periodo === "hoy" && pj.referencia ? `aún es temprano para medir el ritmo de hoy · según ${segun}` : `entre ${corto(pj.lo)} y ${corto(pj.hi)} · según ${segun}`;
     const linea = <div className="q-pj-a"><span className="q-pj-ic"><TrendingUp size={14} strokeWidth={2.2} aria-hidden /></span><span>{frase}<small>{sub}</small></span></div>;
     const lista = porSuc && pj.filas.length > 1 ? (
       <details className="q-pj-det" open>
         {/* Dueño, dic 2026: el número grande se confundía con la venta. Ahora el destacado es lo vendido (real) y la
             proyección va chica y gris al lado («de ~$395 mil»), con el título que lo explica. */}
-        <summary>{periodo === "hoy" ? "Por sucursal: vendido y cierre estimado" : `Por sucursal: vendido y proyección a fin de ${periodo === "semana" ? "semana" : "mes"}`}</summary>
+        <summary>{periodo === "hoy" ? "Por sucursal: vendido y cierre estimado" : `Por sucursal: vendido y proyección a fin de ${periodo === "esta-semana" ? "semana" : "mes"}`}</summary>
         <ul className="q-pj-l">{[...pj.filas].sort((x, y) => y.p.total - x.p.total).map((f) => {
           const av = f.p.total > 0 ? Math.min(100, Math.round((f.ventas / f.p.total) * 100)) : 0;
           return <li key={f.id}><span className="q-pj-sn">{nombres[f.id] || "Sucursal"}</span><span className="q-pj-bar"><i style={{ width: `${av}%` }} /></span><b title="Vendido">{corto(f.ventas)}</b><small title={periodo === "hoy" ? "Cierre estimado del día" : "Proyección"}>de ~{corto(f.p.total)}</small></li>;
@@ -993,13 +1031,13 @@ export default function InicioV2() {
     const meta = periodo === "hoy" && pj.referencia ? pj.normal : pj.total;
     const av = meta > 0 ? Math.min(100, Math.round((llevas / meta) * 100)) : 0;
     const cel = <div className="q-pj-c" title={sub}>
-      <small><TrendingUp size={12} strokeWidth={2.4} aria-hidden />{periodo === "hoy" ? (pj.referencia ? `Un ${dN} normal` : "Cierras hoy en") : `Fin de ${periodo === "semana" ? "semana" : "mes"}`}</small>
+      <small><TrendingUp size={12} strokeWidth={2.4} aria-hidden />{periodo === "hoy" ? (pj.referencia ? `Un ${dN} normal` : "Cierras hoy en") : `Fin de ${periodo === "esta-semana" ? "semana" : "mes"}`}</small>
       <b>~{corto(meta)}</b>
       <span className="q-pj-bar"><i style={{ width: `${av}%` }} /></span>
       <em>Llevas el {av}%</em>
     </div>;
     void cel;
-    const tituloPj = periodo === "hoy" ? (pj.referencia ? `Un ${dN} normal` : "Cierre estimado de hoy") : `Proyección a fin de ${periodo === "semana" ? "semana" : "mes"}`;
+    const tituloPj = periodo === "hoy" ? (pj.referencia ? `Un ${dN} normal` : "Cierre estimado de hoy") : `Proyección a fin de ${periodo === "esta-semana" ? "semana" : "mes"}`;
     const detPj = <em className="q-kd">{tituloPj} · llevas {fmt(llevas)} ({av}%)<br />{sub}</em>;
     return { linea, lista, cel, valor: `~${corto(meta)}`, detPj };
   })() : null;
@@ -1012,7 +1050,7 @@ export default function InicioV2() {
   // Últimos comentarios de las encuestas (dueño, dic 2026: reemplaza a «Requiere tu atención»).
   // Con una sucursal va al lado del gráfico; en «Todas» ahí van las ventas por sucursal y los comentarios abajo.
   const cmts = ini.comentarios || [];
-  const repUrl = (pestana: string) => `/panel/analytics?${new URLSearchParams({ pestana, ...(P.rep ? { periodo: P.rep } : {}) })}`;
+  const repUrl = (pestana: string) => `/panel/analytics?${new URLSearchParams({ pestana, ...(P.rep ? { periodo: P.rep } : {}), ...(periodo === "personalizado" ? { desde: rgP.from, hasta: rgP.to } : {}) })}`;
   // Nunca un bloque vacío en Inicio (dueño, dic 2026): sin valoraciones, el bloque no aparece.
   const cmtBox = cmts.length > 0 && (
     <Box title="Últimas valoraciones" className="q-cmtb" mas={{ href: "/panel/ecommerce/encuesta", label: "Ver todas las valoraciones" }}>
@@ -1026,8 +1064,8 @@ export default function InicioV2() {
   );
   const B = ini.bloques;
   const conVentas = !B || B.ventas;
-  const pCorto = periodo === "hoy" ? "Hoy" : periodo === "ayer" ? "Ayer" : periodo === "semana" ? "Esta semana" : "Este mes";
-  const vsTxt = periodo === "ayer" ? `vs el ${diaAyer} anterior` : periodo === "semana" ? "vs la semana pasada" : "vs el mes pasado";
+  const pCorto = periodo === "personalizado" ? rtx : SF_ATAJOS.find((x) => x[0] === periodo)?.[1] || "Hoy";
+  const vsTxt = P.vsl;
   const dlt = (a: number, b: number | undefined | null) => (periodo === "hoy" || b == null ? <em className="q-kd">{periodo === "hoy" ? "En lo que va del día" : "Sin datos para comparar"}</em> : <Delta v={pct(a, b)} vs={vsTxt} />);
   const wspBox = bWsp && (
     <section className="q-blq">
@@ -1040,7 +1078,7 @@ export default function InicioV2() {
           { label: "Visitas que terminaron en pedido", value: carta && carta.actual.visitas ? `${(Math.round((wsp.actual.pedidos / carta.actual.visitas) * 1000) / 10).toLocaleString("es-CL")}%` : "—", d: <em className="q-kd">{carta ? `${wsp.actual.pedidos} de ${carta.actual.visitas.toLocaleString("es-CL")} visitas` : "Visitas a tu carta"}</em>, c: "#8b5cf6" },
         ]} />
         <div className="q-i2 q-i2w">
-          <Box><div className="q-chh"><div><b>{periodo === "hoy" || periodo === "ayer" ? "Pedidos por hora" : "Pedidos por día"}</b><small>Pedidos que te mandaron por WhatsApp</small></div></div><Serie pts={wsp.serie.map((x) => ({ k: x.k, v: x.n }))} /></Box>
+          <Box><div className="q-chh"><div><b>{unDia ? "Pedidos por hora" : "Pedidos por día"}</b><small>Pedidos que te mandaron por WhatsApp</small></div></div><Serie pts={wsp.serie.map((x) => ({ k: x.k, v: x.n }))} /></Box>
           <Box title="Lo más pedido" mas={{ href: "/panel/pedir-online", label: "Ver todos los pedidos" }}>{wsp.top.length ? <Top rows={wsp.top.map((x) => [x.name, x.qty] as [string, number])} /> : <p className="q-note" style={{ margin: "0 18px 16px" }}>Sin pedidos {P.corto}.</p>}</Box>
         </div>
       </> : <div className="q-kc">{[0, 1, 2, 3].map((i) => <div key={i} className="q-skel" style={{ height: 96 }} />)}</div>}
@@ -1057,7 +1095,7 @@ export default function InicioV2() {
           { label: "Volvieron a tu carta", value: carta.actual.visitantes ? `${Math.round((carta.actual.volvieron / carta.actual.visitantes) * 100)}%` : "—", d: <em className="q-kd">{carta.actual.volvieron.toLocaleString("es-CL")} personas que ya habían venido</em>, c: "#8b5cf6" },
         ]} />
         <div className="q-i2 q-i2w">
-          <Box><div className="q-chh"><div><b>{periodo === "hoy" || periodo === "ayer" ? "Visitas por hora" : "Visitas por día"}</b><small>Veces que abrieron tu carta{carta.actual.llamadas ? ` · ${carta.actual.llamadas} llamadas al garzón` : ""}</small></div></div><Serie pts={carta.serie.map((x) => ({ k: x.k, v: x.visitas }))} /></Box>
+          <Box><div className="q-chh"><div><b>{unDia ? "Visitas por hora" : "Visitas por día"}</b><small>Veces que abrieron tu carta{carta.actual.llamadas ? ` · ${carta.actual.llamadas} llamadas al garzón` : ""}</small></div></div><Serie pts={carta.serie.map((x) => ({ k: x.k, v: x.visitas }))} /></Box>
           <Box title={carta.top.length ? undefined : "Los platos más vistos"} mas={{ href: "/panel/menu-digital/reportes" }}>{carta.top.length ? <TopVistos titulo="Los platos más vistos" vistos={carta.top} ventas={hoy?.products || []} /> : <p className="q-note" style={{ margin: "0 18px 16px" }}>Sin visitas {P.corto}.</p>}</Box>
         </div>
       </> : <div className="q-kc">{[0, 1, 2, 3].map((i) => <div key={i} className="q-skel" style={{ height: 96 }} />)}</div>}
@@ -1116,9 +1154,15 @@ export default function InicioV2() {
       {/* Sin saludo ni fecha arriba (dueño, dic 2026: «quitemos esto»): Inicio parte directo en el período. */}
       {/* Los primeros pasos son solo para cuentas nuevas (dueño, dic 2026): a los locales que ya trabajan no se les muestran. */}
       <div className="q-per">
-        <div className="q-segp" role="tablist" aria-label="Período">
-          {PERIODOS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={periodo === k} className={periodo === k ? "on" : ""} onClick={() => setPeriodo(k)}>{l}</button>)}
-        </div>
+        <SelectorFechas k={periodo} from={rgP.from} to={rgP.to} hoy={tHoy}
+          onCambio={(k, f, t) => setPeriodo(k as Periodo, k === "personalizado" ? { from: f, to: t } : null)}
+          nota={(f, t) => {
+            // Con qué se compara el rango marcado (si es igual a un atajo, como ese atajo).
+            const kk = (SF_ATAJOS.find(([x]) => { const r = sfRangoAtajo(x, tHoy); return r && r.from === f && r.to === t; })?.[0] || "personalizado") as Periodo;
+            if (kk === "hoy") return "Se compara con el mismo día de la semana pasada";
+            const r = rangoDe(kk, { from: f, to: t });
+            return r.cf && r.ct ? `Se compara con ${sfTexto(r.cf, r.ct, tHoy)}` : null;
+          }} />
         {conVentas && sinAct && !cargando && <span className="q-per-n">No se pudo actualizar · <button type="button" onClick={() => setVivoN((n) => n + 1)}>Reintentar</button></span>}
         {conVentas && actualizando && !sinAct && <span className="q-per-n q-per-act">Actualizando…</span>}
         {conVentas && sinVentasHoy && !cargando && !sinAct && !actualizando && <span className="q-per-n">Aún no hay ventas hoy · <button type="button" onClick={() => setPeriodo("ayer")}>Ver ayer</button></span>}
@@ -1206,7 +1250,7 @@ export default function InicioV2() {
           const banda = futuro > 0 ? Math.min(0.5, Math.max(0.05, (pj.hi - pj.total) / futuro)) : 0;
           cvV = { a, b, p, banda, fin: corto(pj.total) };
         }
-        const eb = periodo === "hoy" ? fecha.larga : periodo === "ayer" ? "Ayer" : periodo === "semana" ? "Esta semana" : "Este mes";
+        const eb = periodo === "hoy" ? fecha.larga : pCorto;
         return <KpiHero eb={eb} desc={detalle} pj={pjVista}
           curvas={{ ventas: { a: cA.s, b: cB?.s ?? null }, proyeccion: cvV, pedidos: { a: cA.o, b: cB?.o ?? null }, ticket: { a: cA.t, b: cB?.t ?? null } }}
           tabs={{
