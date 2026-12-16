@@ -757,22 +757,42 @@
 
 /* Resultados: el precio normal tachado va bajo el precio de oferta (si no, el botón Agregar lo tapaba en celular). */
 .mk .ri .pr.of .op{display:block;margin:1px 0 0;font-size:13px}
-
-/* Ficha de plato diseño C (dic 2026): borde suave, sin nombre del local, + junto al precio. */
-.mk .dc{display:flex;flex-direction:column;border:1px solid #EEEDEA;border-radius:18px;background:#fff;padding:6px;box-shadow:0 1px 3px rgba(68,64,60,.05);transition:border-color .15s,box-shadow .15s}
-@media (hover:hover){ .mk .dc:hover{border-color:#E4E1DB;box-shadow:0 4px 14px rgba(68,64,60,.08)} }
-.mk .dc .ph{border-radius:13px}
-.mk .dc .ph .veg{top:auto;bottom:8px;left:8px}
-.mk .dc .dcb{display:flex;flex-direction:column;flex:1;min-width:0;padding:8px 4px 2px}
-.mk .dc .dck{display:flex;align-items:center;gap:4px;font-size:11.5px;font-weight:600;line-height:1.3;color:#A86E00;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mk .dc h4{font-size:14px;font-weight:600;line-height:1.3;color:#44403C;margin-top:0;min-height:2.6em}
-.mk .dc .dcb .mpc{margin-top:4px}
-.mk .dc .dcf{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:6px;margin-top:auto;padding-top:8px}
-.mk .dc .dcp{display:flex;flex-direction:column;min-width:0;line-height:1.2}
-.mk .dc .dcp b{font-size:15px;font-weight:700;color:#44403C;white-space:nowrap}
-.mk .dc .dcp s{font-size:11.5px;color:#A8A29E;margin-top:1px;white-space:nowrap}
-.mk .dc .dcp small{font-size:11.5px;color:#A8A29E;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Ficha de plato (dic 2026, QuieroComer + toque Airbnb): foto cuadrada grande sin marco, sin el local. */
+.mk .dc{display:flex;flex-direction:column;width:172px;cursor:pointer}
+.mk .dc .ph{border-radius:20px;aspect-ratio:5/4}
+.mk .dc .ph img{width:100%;height:100%;aspect-ratio:auto;object-fit:cover;transition:transform .35s}
+@media (hover:hover){ .mk .dc:hover .ph img{transform:scale(1.035)} }
+.mk .dc .ph .veg{top:auto;bottom:9px;left:9px}
+.mk .dc .ph .dsc{left:9px;top:9px}
+.mk .rkp{position:absolute;left:9px;top:9px;z-index:1;display:inline-flex;align-items:center;gap:4px;max-width:calc(100% - 18px);background:#FFF4D6;color:#A86E00;border:1px solid #F7DD9A;font-size:11.5px;font-weight:700;line-height:1.3;padding:3px 9px 3px 7px;border-radius:999px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mk .rkp.b{top:42px}
+.mk .dc h4{font-size:15px;font-weight:600;line-height:1.3;color:#44403C;margin-top:10px}
+.mk .dc .mpc{margin-top:4px}
+.mk .dc .dst{font-size:13px;color:var(--t3);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mk .dc .dcf{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;margin-top:auto;padding-top:7px}
 .mk .dc .dcf .add{position:static;flex:none;width:34px;height:34px;box-shadow:none}
 .mk .dc .dcf .qt{position:static;flex:none;height:34px;gap:4px;padding:0 3px;margin-left:auto}
 .mk .dc .dcf .qt i{width:28px;height:28px}
-.mk .dc .dcf .scb{flex:none;margin-left:auto;margin-bottom:6px}
+.mk .dc .dcf .scb{flex:none;margin-left:auto}
+/* Precio con oferta: normal tachado primero, bien visible, y al lado el de oferta */
+.mk .dc .pr,.mk .ri .pr{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:6px;min-width:0;margin:0;font-weight:700;color:#44403C;line-height:1.25;white-space:nowrap}
+.mk .dc .pr{font-size:15.5px}
+.mk .dc .pr .op,.mk .ri .pr.of .op{display:inline;margin:0;font-size:14px;font-weight:500;color:#78716C}
+/* Resultados del buscador: foto grande arriba (1 por fila en celular, 3 en computador) */
+.mk .list{grid-template-columns:minmax(0,1fr);gap:28px;padding-top:8px}
+.mk .ri,.mk .ri:hover,.mk .ri:active{display:block;padding:0;border:0;border-radius:0;background:none;box-shadow:none;transform:none;overflow:visible}
+.mk .ri .ph{position:relative;width:100%;height:auto;aspect-ratio:16/10;border-radius:20px;overflow:hidden;cursor:pointer;background:var(--b2)}
+.mk .ri .ph img{width:100%;height:100%;object-fit:cover;transition:transform .35s}
+@media (hover:hover){ .mk .ri:hover .ph img{transform:scale(1.03)} }
+.mk .ri .ph .dsc{left:10px;top:10px}
+.mk .ri .ph .rkp{left:10px;top:10px}
+.mk .ri .ph .rkp.b{top:44px}
+.mk .ri .ph .veg{left:10px;bottom:10px}
+.mk .ri .i{display:block;padding:12px 2px 0}
+.mk .ri h4{font-size:17px;font-weight:600;line-height:1.3;color:#44403C;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mk .ri .ds{font-size:14px;margin-top:2px}
+.mk .ri .mtl{font-size:13.5px;color:var(--t3);margin-top:2px}
+.mk .ri .bt{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding-top:0}
+.mk .ri .pr{font-size:17px}
+.mk .ri .bt .btn{height:40px;padding:0 16px 0 13px;font-size:15px}
+@media (min-width:980px){ .mk .list{grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:34px 22px;padding-top:12px} }
