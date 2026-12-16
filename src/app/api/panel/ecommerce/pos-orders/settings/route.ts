@@ -40,6 +40,8 @@ export async function GET(req: NextRequest) {
     paymentMethods: mergeConfiguredPaymentMethods(config, r?.orderingPaymentMethods),
     sharkposEnabled: r?.sharkposEnabled === true,
     facturaEnabled: r?.facturaEnabled === true,
+    // Comprobante de pago (no fiscal) al cobrar: se activa en Configuración del POS › Impresión.
+    comprobanteAlCobrar: store.comprobanteAlCobrar === true,
     uberEatsEnabled: !!(ecom.ubereats?.enabled && ecom.ubereats?.storeId),
   });
 }

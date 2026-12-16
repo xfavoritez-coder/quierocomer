@@ -17,6 +17,7 @@ interface PrintCfg {
   printPaperWidth: 58 | 80
   printCopies: 1 | 2
   kitchenComanda: boolean
+  comprobanteAlCobrar: boolean
   printTarget: 'default' | 'name' | 'ip'
   printerName: string | null
   printerIp: string | null
@@ -29,7 +30,7 @@ interface PrintCfg {
 const PRINT_CFG_DEFAULTS: PrintCfg = {
   printTransport: 'agent',
   printMode: 'manual', printPaperWidth: 80, printCopies: 1,
-  kitchenComanda: false, printTarget: 'default',
+  kitchenComanda: false, comprobanteAlCobrar: false, printTarget: 'default',
   printerName: null, printerIp: null,
   kitchenPrintTarget: 'same', kitchenPrinterName: null, kitchenPrinterIp: null,
   printToken: null,
@@ -108,7 +109,7 @@ export default function PosConfigImpresionPanel({ restaurantId, title, onBack }:
         setPrintCfg({
           printTransport: c.printTransport === 'imin' ? 'imin' : 'agent',
           printMode: c.printMode ?? 'manual', printPaperWidth: c.printPaperWidth ?? 80,
-          printCopies: c.printCopies ?? 1, kitchenComanda: c.kitchenComanda ?? false,
+          printCopies: c.printCopies ?? 1, kitchenComanda: c.kitchenComanda ?? false, comprobanteAlCobrar: c.comprobanteAlCobrar === true,
           printTarget: c.printTarget ?? 'default', printerName: c.printerName ?? null,
           printerIp: c.printerIp ?? null, kitchenPrintTarget: c.kitchenPrintTarget ?? 'same',
           kitchenPrinterName: c.kitchenPrinterName ?? null, kitchenPrinterIp: c.kitchenPrinterIp ?? null,
@@ -411,6 +412,7 @@ export default function PosConfigImpresionPanel({ restaurantId, title, onBack }:
                 </div>
               </div>
               <ToggleRow title="Comanda de cocina" desc="Imprime una comanda adicional con letra grande: producto, modificadores, comentarios, cliente. Sin precios." checked={printCfg.kitchenComanda} disabled={savingPrint} onChange={() => savePrintPatch({ kitchenComanda: !printCfg.kitchenComanda })} />
+              <ToggleRow title="Comprobante de pago al cobrar" desc="Al confirmar un cobro imprime un comprobante con el detalle, subtotal, descuento, propina, total, medio de pago y vuelto. No es válido como boleta." checked={printCfg.comprobanteAlCobrar} disabled={savingPrint} onChange={() => savePrintPatch({ comprobanteAlCobrar: !printCfg.comprobanteAlCobrar })} />
               {printCfg.printTransport === 'agent' && (<>
               <div>
                 <div style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--ink-2)', marginBottom: 5 }}>Impresora del agente</div>

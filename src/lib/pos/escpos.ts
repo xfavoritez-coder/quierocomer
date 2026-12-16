@@ -4,7 +4,7 @@
 //
 // Portado de print-bridge/src/encoder.js (mismo formato que diseñó el POS).
 
-import type { ComandaPayload, ComandaItem, CashClosePayload, KitchenComandaPayload, BoletaPayload, PrecuentaPayload } from "./bridge";
+import type { ComandaPayload, ComandaItem, CashClosePayload, KitchenComandaPayload, BoletaPayload, PrecuentaPayload, ComprobantePayload } from "./bridge";
 
 const ESC = 0x1b;
 const GS = 0x1d;
@@ -154,6 +154,58 @@ export function encodePrecuenta(p: PrecuentaPayload): Uint8Array {
   // Pie
   e.alignCenter().line("Muchas gracias por tu pedido");
   e.line("NO VALIDO COMO COMPROBANTE FISCAL");
+  e.lf().lf().lf().cut();
+  return e.toBytes();
+}
+
+/** Comprobante de pago (NO fiscal) → bytes ESC/POS crudos. Detalle, subtotal,
+ *  descuento, propina, total cobrado, medios de pago y vuelto. */
+export function encodeComprobante(p: ComprobantePayload): Uint8Array {
+  const e = new Enc();
+  const money = (n: number) => Math.round(n || 0).toLocaleString("es-CL");
+  const fecha = p.fecha || new Date().toLocaleString("es-CL", {
+    timeZone: "America/Santiago", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hour12: false,
+  }).replace(",", "");
+
+  // Cabecera
+  e.init().alignCenter();
+  if (p.localName) e.boldOn().line(p.localName).boldOff();
+  if (p.localAddress) e.line(p.localAddress);
+  e.line("-".repeat(WIDTH));
+  e.boldOn().line("COMPROBANTE DE PAGO").boldOff();
+  const ref = [p.orderRef ? "Pedido #" + p.orderRef : "", p.orderKind || ""].filter(Boolean).join(" - ");
+  if (ref) e.line(ref);
+  if (p.customer) e.line(p.customer);
+  if (p.garzon) e.line("Garzon: " + p.garzon);
+  e.line(fecha);
+
+  // Ítems
+  e.alignLeft().line("-".repeat(WIDTH));
+  for (const it of (p.items || [])) {
+    const name = String(it.quantity ?? 1) + " " + (it.name || "") + (it.courtesy ? " (cortesia)" : "");
+    e.line(lineColumns(name, money(it.courtesy ? 0 : it.total || 0)));
+  }
+  if ((p.deliveryFee || 0) > 0) e.line(lineColumns("Despacho", money(p.deliveryFee || 0)));
+
+  // Totales
+  e.line("-".repeat(WIDTH));
+  e.line(lineColumns("Subtotal", money(p.subtotal)));
+  if ((p.otherDiscount || 0) > 0) e.line(lineColumns("Otros descuentos", "-" + money(p.otherDiscount || 0)));
+  if ((p.discount || 0) > 0) e.boldOn().line(lineColumns(p.discountLabel || "Descuento", "-" + money(p.discount || 0))).boldOff();
+  if ((p.tip || 0) > 0) e.line(lineColumns("Propina", money(p.tip || 0)));
+  e.line("=".repeat(WIDTH));
+  e.boldOn().raw(GS, 0x21, 0x01).line(lineColumns("TOTAL", clp(p.total))).doubleOff().boldOff();
+  e.line("-".repeat(WIDTH));
+
+  // Pagos
+  for (const pay of (p.payments || [])) e.line(lineColumns(pay.label, money(pay.amount)));
+  if ((p.change || 0) > 0) e.line(lineColumns("Vuelto", money(p.change || 0)));
+  if ((p.payments || []).length || (p.change || 0) > 0) e.line("-".repeat(WIDTH));
+
+  // Pie
+  e.alignCenter().line("NO VALIDO COMO BOLETA");
+  e.line("Gracias por tu compra");
   e.lf().lf().lf().cut();
   return e.toBytes();
 }

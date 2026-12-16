@@ -25,7 +25,7 @@ import { canSeePosSection } from './lib/usePosGuard'
 import { usePosFeatures } from './lib/usePosFeatures'
 import type { PosRestaurant } from './lib/usePosRestaurant'
 import { useIsDesktop } from './lib/useIsDesktop'
-import OrdersBoard, { OrderDetailPanel, CobroModal, DesktopDetailModal } from './components/OrdersBoard'
+import OrdersBoard, { OrderDetailPanel, CobroModal, CobroEnModal, DesktopDetailModal } from './components/OrdersBoard'
 import PrepAlertWatcher from './components/PrepAlertWatcher'
 import DelifastCancelWatcher from './components/DelifastCancelWatcher'
 import { LiveMinutes, syncServerClock } from './components/OrderClock'
@@ -444,6 +444,23 @@ export default function PosHomePage() {
     fetchMesaOrders()
     if (effectiveBranchMode === 'todas') fetchAllBranchMesas()
   }, [fetchMesaOrders, fetchAllBranchMesas, effectiveBranchMode])
+  // Mesa cobrada: se cierra el pedido (delivered) para liberar la mesa y mandarla al
+  // historial (+ boleta). Mismo flujo en escritorio (cobro en el modal) y celular.
+  const onMesaPagada = useCallback(async () => {
+    const o = mesaCobro
+    if (o) {
+      try { await fetch('/api/panel/ecommerce/pos-orders', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ restaurantId: o._branchId || restaurantId, id: o.id, opsStage: 'delivered' }) }) } catch { /* la mesa igual se libera al refrescar (pagada) */ }
+    }
+    setMesaCobro(null); setMesaCuenta(null); refrescarMesas()
+  }, [mesaCobro, restaurantId, refrescarMesas])
+  // Al cerrar la cuenta de la mesa, se descarta el cobro en curso.
+  useEffect(() => { if (!mesaCuenta) setMesaCobro(null) }, [mesaCuenta])
+  // Subtítulo del cobro de mesa: «Mesa 4 · 3 personas · Garzón: Camila».
+  const mesaCobroSub = (o: any): string => {
+    const t = String(o?.tableLabel || '')
+    const mm = (o?.rawPayload && typeof o.rawPayload === 'object' ? o.rawPayload.mesa : null) as { covers?: number; garzon?: string } | null
+    return [t ? (/^\d+$/.test(t) ? `Mesa ${t}` : t) : 'Mesa', mm?.covers ? `${mm.covers} ${mm.covers === 1 ? 'persona' : 'personas'}` : '', mm?.garzon ? `Garzón: ${mm.garzon}` : ''].filter(Boolean).join(' · ')
+  }
   const changeMesaStage = useCallback(async (o: any, stage: string) => {
     setMesaStageBusy(o?.id ?? null)
     try {
@@ -1241,7 +1258,11 @@ export default function PosHomePage() {
 
       {/* Cuenta de una mesa abierta desde la vista «todas» (desktop): mismo detalle que en el plano. */}
       {tab === 'mesas' && effectiveBranchMode === 'todas' && isDesktop && mesaCuenta && (
-        <DesktopDetailModal onClose={() => setMesaCuenta(null)}>
+        <DesktopDetailModal onClose={() => { setMesaCobro(null); setMesaCuenta(null) }}>
+          {mesaCobro && mesaCobro.id === mesaCuenta.order?.id ? (
+            <CobroEnModal order={mesaCobro} restaurantId={mesaCobro._branchId || restaurantId} type="todos" delifastEnabled={false} subtitle={mesaCobroSub(mesaCobro)}
+              onBack={() => setMesaCobro(null)} onClose={() => { setMesaCobro(null); setMesaCuenta(null) }} onPaid={onMesaPagada} />
+          ) : (
           <OrderDetailPanel
             order={mesaCuenta.order}
             restaurantId={mesaCuenta.order?._branchId || restaurantId}
@@ -1261,6 +1282,7 @@ export default function PosHomePage() {
             navigate={navigate}
             inlineHistory
           />
+          )}
         </DesktopDetailModal>
       )}
 
@@ -1398,7 +1420,11 @@ export default function PosHomePage() {
 
       {/* ── Detail modal (desktop) — mesa seleccionada ── */}
       {isDesktop && mesaCuenta && (
-        <DesktopDetailModal onClose={() => setMesaCuenta(null)}>
+        <DesktopDetailModal onClose={() => { setMesaCobro(null); setMesaCuenta(null) }}>
+          {mesaCobro && mesaCobro.id === mesaCuenta.order?.id ? (
+            <CobroEnModal order={mesaCobro} restaurantId={mesaCobro._branchId || restaurantId} type="todos" delifastEnabled={false} subtitle={mesaCobroSub(mesaCobro)}
+              onBack={() => setMesaCobro(null)} onClose={() => { setMesaCobro(null); setMesaCuenta(null) }} onPaid={onMesaPagada} />
+          ) : (
           <OrderDetailPanel
             order={mesaCuenta.order}
             restaurantId={mesaCuenta.order?._branchId || restaurantId}
@@ -1418,6 +1444,7 @@ export default function PosHomePage() {
             navigate={navigate}
             inlineHistory
           />
+          )}
         </DesktopDetailModal>
       )}
 
@@ -1453,7 +1480,8 @@ export default function PosHomePage() {
       )}
       {/* Cobro de mesa (reusa CobroModal del board) → al cobrar, cierra el pedido
           (delivered) para liberar la mesa y mandarla al historial, + boleta. */}
-      {mesaCobro && (
+      {/* En escritorio el cobro va dentro del mismo modal de la mesa (arriba); en celular, encima. */}
+      {mesaCobro && !isDesktop && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 70 }}>
           <CobroModal
             order={mesaCobro}
@@ -1461,10 +1489,7 @@ export default function PosHomePage() {
             type="todos"
             delifastEnabled={false}
             onClose={() => setMesaCobro(null)}
-            onPaid={async () => {
-              try { await fetch('/api/panel/ecommerce/pos-orders', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ restaurantId: mesaCobro._branchId || restaurantId, id: mesaCobro.id, opsStage: 'delivered' }) }) } catch { /* la mesa igual se libera al refrescar (pagada) */ }
-              setMesaCobro(null); setMesaCuenta(null); refrescarMesas()
-            }}
+            onPaid={onMesaPagada}
           />
         </div>
       )}

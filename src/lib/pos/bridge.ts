@@ -2,7 +2,7 @@
 // El POS llama al agente local (http://localhost:7777) para imprimir comandas.
 // El POS renderiza la comanda a bytes ESC/POS y se los manda crudos (base64);
 // el agente solo los imprime. Mismo agente que el del ecommerce (unificado).
-import { encodeComanda, encodeKitchenComanda, encodeTest, encodeCashClose, encodeBoleta, encodePrecuenta, encodeRasterReceipt, bytesToBase64 } from "./escpos";
+import { encodeComanda, encodeKitchenComanda, encodeTest, encodeCashClose, encodeBoleta, encodePrecuenta, encodeComprobante, encodeRasterReceipt, bytesToBase64 } from "./escpos";
 import { pdfBase64ToRaster } from "./pdfRaster";
 import { iminPrintKitchenComanda, iminPrintComanda, iminPrintTest, iminGetStatus } from "./iminPrint";
 
@@ -77,6 +77,30 @@ export interface PrecuentaPayload {
   items: PrecuentaLine[]
   subtotal: number        // total sin propina
   tipPct?: number         // % de propina sugerida (default 10)
+}
+
+// Comprobante de pago (NO fiscal): se imprime al cobrar en caja si el local lo
+// activó (Configuración del POS › Impresión), o a pedido desde el detalle.
+export interface ComprobanteLine { quantity: number; name: string; total: number; courtesy?: boolean }
+export interface ComprobantePayload {
+  jobId: string
+  localName?: string
+  localAddress?: string
+  orderRef?: string                 // número del pedido ("0225")
+  orderKind?: string                // "Delivery" | "Retiro" | "Mesa 4"
+  customer?: string
+  garzon?: string
+  fecha?: string                    // ya formateada; si falta, ahora
+  items: ComprobanteLine[]
+  deliveryFee?: number
+  subtotal: number                  // cuenta antes de descuentos
+  otherDiscount?: number            // descuentos que ya traía el pedido (cupón, etc.)
+  discount?: number                 // descuento aplicado al cobrar
+  discountLabel?: string            // "Descuento 10%"
+  tip?: number
+  total: number                     // total cobrado (con descuento y propina)
+  payments: { label: string; amount: number }[]
+  change?: number                   // vuelto
 }
 
 export interface CashCloseMethod {
@@ -279,6 +303,31 @@ export async function printPrecuenta(payload: PrecuentaPayload): Promise<{ ok: b
   const url = getBridgeUrl()
   try {
     const escpos = bytesToBase64(encodePrecuenta(payload))
+    const res = await fetch(`${url}/print`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jobId: payload.jobId, escpos }),
+      signal: AbortSignal.timeout(5000),
+    })
+    const data = await res.json()
+    if (!res.ok) return { ok: false, error: data.error || `HTTP ${res.status}` }
+    return { ok: true, jobId: data.jobId }
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : 'Error de conexión con el agente' }
+  }
+}
+
+/** Comprobante de pago → base64 (para reenviarlo por el servidor cuando ESTE
+ *  equipo no tiene agente local). */
+export function buildComprobanteEscpos(payload: ComprobantePayload): string {
+  return bytesToBase64(encodeComprobante(payload));
+}
+
+export async function printComprobante(payload: ComprobantePayload): Promise<{ ok: boolean; jobId?: string; error?: string }> {
+  if (getPrintTransport() === 'imin') return { ok: false, error: 'El comprobante aún no se imprime en impresora iMin' }
+  const url = getBridgeUrl()
+  try {
+    const escpos = bytesToBase64(encodeComprobante(payload))
     const res = await fetch(`${url}/print`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

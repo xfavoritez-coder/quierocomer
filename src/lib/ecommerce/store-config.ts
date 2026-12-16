@@ -68,6 +68,7 @@ export interface EcommerceStoreConfig {
   printPaperWidth: 58 | 80; // ancho del papel térmico en mm
   printCopies: 1 | 2; // cuántas copias de la comanda imprimir por pedido (1 o 2)
   kitchenComanda: boolean; // imprimir además una comanda de cocina (letra grande, sin precios) por pedido
+  comprobanteAlCobrar: boolean; // POS: al cobrar en caja imprime un comprobante de pago (no válido como boleta) con descuento, propina y vuelto
   autoPreparingOnTrack: boolean; // al abrir el seguimiento, el pedido pasa solo de ACCEPTED a PREPARING
   trackingEmailEnabled: boolean; // enviar al cliente el correo de seguimiento del pedido (ON por defecto)
   printToken: string | null; // token del agente de impresión local (ESC/POS); null = sin agente
@@ -267,6 +268,7 @@ export function parseStoreConfig(raw: unknown, fb: Fallback = {}): EcommerceStor
     printPaperWidth: Number(o.printPaperWidth) === 58 ? 58 : 80,
     printCopies: Number(o.printCopies) === 2 ? 2 : 1,
     kitchenComanda: o.kitchenComanda === true,
+    comprobanteAlCobrar: o.comprobanteAlCobrar === true,
     autoPreparingOnTrack: o.autoPreparingOnTrack === true,
     trackingEmailEnabled: o.trackingEmailEnabled !== false, // ON por defecto
     printToken: typeof o.printToken === "string" && o.printToken.trim() ? o.printToken.trim() : null,

@@ -36,9 +36,20 @@ export async function POST(req: NextRequest) {
   // precuentaEscpos: ESC/POS ya renderizado de la precuenta de garzones (reenviado
   // desde un equipo sin agente local). La cola lo emite tal cual para la impresora
   // de la caja. One-shot: el ack lo limpia.
-  const precuentaEscpos = typeof body?.precuentaEscpos === "string" && body.precuentaEscpos.length > 0 ? body.precuentaEscpos : null;
+  const comprobanteEscpos = typeof body?.comprobanteEscpos === "string" && body.comprobanteEscpos.length > 0 ? body.comprobanteEscpos : null;
+  // Comprobante de pago (no fiscal) desde un equipo sin agente local: viaja por la
+  // misma vía de la precuenta (ESC/POS ya renderizado). Esa vía el agente la manda a
+  // la impresora de COCINA si el local tiene una aparte, así que en ese caso no se
+  // reenvía (se imprime desde el equipo de caja, que tiene el agente).
+  const precuentaEscpos = typeof body?.precuentaEscpos === "string" && body.precuentaEscpos.length > 0 ? body.precuentaEscpos : comprobanteEscpos;
   if (!restaurantId || !id) return NextResponse.json({ error: "Faltan datos" }, { status: 400 });
   if (!(await assertOwnership(req, restaurantId))) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
+  if (comprobanteEscpos) {
+    const rc = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { ecommerceStoreConfig: true } });
+    const sc = (rc?.ecommerceStoreConfig && typeof rc.ecommerceStoreConfig === "object" && !Array.isArray(rc.ecommerceStoreConfig)) ? (rc.ecommerceStoreConfig as Record<string, unknown>) : {};
+    const kt = sc.kitchenPrintTarget;
+    if (kt === "name" || kt === "ip") return NextResponse.json({ error: "Imprime el comprobante desde el equipo de caja" }, { status: 409 });
+  }
 
   // POS multimarca: el pedido puede ser propio (restaurantId) o estar ruteado a este
   // local (fulfilledByRestaurantId). El dueño de ambos es el mismo (assertOwnership ya pasó).

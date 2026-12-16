@@ -6,7 +6,7 @@ import CouponDiscountRow from './CouponDiscountRow'
 import { setRestaurantId, setUserId } from '@/lib/pos'
 import { usePosCash } from '@/lib/pos/cashApi'
 import type { PaymentMethod } from '@/lib/pos'
-import { getBridgeStatus, printKitchenComanda, printBoletaForOrder, printPrecuenta, buildPrecuentaEscpos, printPrecuentaMulti, buildPrecuentaEscposMulti } from '@/lib/pos/bridge'
+import { getBridgeStatus, printKitchenComanda, printBoletaForOrder, printPrecuenta, buildPrecuentaEscpos, printPrecuentaMulti, buildPrecuentaEscposMulti, printComprobante, buildComprobanteEscpos, type ComprobantePayload } from '@/lib/pos/bridge'
 import { usePosNav } from '../lib/usePosNav'
 import { usePosFeatures } from '../lib/usePosFeatures'
 import { usePosRestaurant } from '../lib/usePosRestaurant'
@@ -216,6 +216,82 @@ function itemLines(items: unknown): ItemLine[] {
     const seat = Number(o.seat) > 0 ? Math.round(Number(o.seat)) : null
     return { name, qty, price, options: itemOptions(o), note, courtesy, courtesyReason, idx, seat }
   })
+}
+
+// ── Comprobante de pago (NO fiscal) ─────────────────────────────────
+// Se imprime al cobrar si el local lo activó (Configuración del POS › Impresión ›
+// «Comprobante de pago al cobrar») y a pedido desde el detalle de un pedido pagado.
+// Va por el agente local de ESTE equipo; si no tiene, se reenvía por el servidor
+// a la impresora de caja (misma vía que la precuenta).
+const PAY_LABELS: Record<string, string> = { efectivo: 'Efectivo', debito: 'Débito', credito: 'Crédito', transferencia: 'Transferencia', webpay: 'Webpay', tarjeta: 'Tarjeta', mercadopago: 'Mercado Pago', flow: 'Flow' }
+const payLabelOf = (k: string, labels?: { key: string; label: string }[]) =>
+  labels?.find(x => x.key === k)?.label ?? PAY_LABELS[k] ?? (k ? k.charAt(0).toUpperCase() + k.slice(1) : 'Pago')
+type PagoComprobante = {
+  preDiscTotal: number                 // cuenta antes del descuento de caja (sin propina)
+  discount: number                     // descuento aplicado al cobrar
+  discountLabel?: string               // "Descuento 10%"
+  tip: number
+  parts: { method: string; amount: number; received?: number }[]
+  change: number                       // vuelto
+  at?: string                          // ISO del cobro (reimpresión); sin él, ahora
+}
+// Datos del cobro guardado en el pedido (rawPayload.posPayment). null si no se cobró en caja.
+function pagoGuardado(order: PosOrderLite): PagoComprobante | null {
+  const rp = (order.rawPayload && typeof order.rawPayload === 'object' && !Array.isArray(order.rawPayload)) ? (order.rawPayload as Record<string, unknown>) : {}
+  const pp = rp.posPayment as { method?: string; parts?: { method?: string; amount?: number; received?: number }[]; received?: number; tip?: number; discount?: number; change?: number; at?: string } | undefined
+  if (!pp || typeof pp !== 'object') return null
+  const discount = Math.max(0, Math.round(Number(pp.discount) || 0))
+  const tip = Math.max(0, Math.round(Number(pp.tip ?? order.tipAmount) || 0))
+  const parts = Array.isArray(pp.parts) && pp.parts.length
+    ? pp.parts.map(p => ({ method: String(p.method || ''), amount: Math.round(Number(p.amount) || 0), received: Math.round(Number(p.received) || 0) }))
+    : pp.method && pp.method !== 'descuento' ? [{ method: String(pp.method), amount: Math.round(order.paidAmount || 0) + tip, received: Math.round(Number(pp.received) || 0) }] : []
+  return { preDiscTotal: Math.round(order.totalAmount || 0) + discount, discount, tip, parts, change: Math.max(0, Math.round(Number(pp.change ?? order.changeAmount) || 0)), at: pp.at }
+}
+async function imprimirComprobantePago(order: PosOrderLite, rid: string, pago: PagoComprobante, labels?: { key: string; label: string }[]): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const info = await fetch(`/api/pos/restaurant?id=${rid}`, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null)
+    const rp = (order.rawPayload && typeof order.rawPayload === 'object' && !Array.isArray(order.rawPayload)) ? (order.rawPayload as Record<string, any>) : {}
+    const isDineIn = order.saleType === 'dine-in' || order.saleType === 'dinein' || !!order.tableLabel
+    const isDelivery = order.isDelivery || order.saleType === 'delivery'
+    const lines = itemLines(order.items)
+    const fee = isDelivery ? Math.max(0, Math.round(order.deliveryFee || 0)) : 0
+    const gross = lines.filter(l => !l.courtesy).reduce((s, l) => s + (l.price || 0) * l.qty, 0) + fee
+    const other = gross > pago.preDiscTotal ? gross - pago.preDiscTotal : 0 // cupón u otro descuento que ya traía el pedido
+    const t = order.tableLabel || ''
+    const fecha = pago.at ? new Date(pago.at).toLocaleString('es-CL', { timeZone: 'America/Santiago', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).replace(',', '') : undefined
+    const payload: ComprobantePayload = {
+      jobId: `${order.id}-comprobante-${Date.now()}`,
+      localName: info?.name || undefined,
+      localAddress: [info?.address, info?.commune].filter(Boolean).join(', ') || undefined,
+      orderRef: order.orderReference ?? (order.dailyNumber != null ? String(order.dailyNumber) : order.id.slice(-6)),
+      orderKind: isDineIn ? (t ? (/^\d+$/.test(t) ? `Mesa ${t}` : t) : 'Mesa') : isDelivery ? 'Delivery' : 'Retiro',
+      customer: !isDineIn && order.customerName ? displayName(order.customerName) : undefined,
+      garzon: isDineIn ? (rp.mesa?.garzon as string | undefined) || undefined : undefined,
+      fecha,
+      items: lines.map(l => ({ quantity: l.qty, name: l.name, total: (l.price || 0) * l.qty, courtesy: l.courtesy })),
+      deliveryFee: fee,
+      subtotal: other > 0 ? gross : pago.preDiscTotal,
+      otherDiscount: other,
+      discount: pago.discount,
+      discountLabel: pago.discountLabel,
+      tip: pago.tip,
+      total: Math.max(0, pago.preDiscTotal - pago.discount) + pago.tip,
+      payments: pago.parts.filter(p => p.amount > 0).map(p => ({ label: payLabelOf(p.method, labels), amount: p.method === 'efectivo' && (p.received || 0) > p.amount ? (p.received || 0) : p.amount })),
+      change: pago.change,
+    }
+    const status = await getBridgeStatus()
+    if (status.ok) return await printComprobante(payload)
+    const onlineId = order.externalId?.startsWith('oo-') ? order.externalId.slice(3) : null
+    if (!onlineId) return { ok: false, error: 'Este equipo no tiene el agente de impresión' }
+    const res = await fetch('/api/panel/ecommerce/print-reenqueue', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ restaurantId: rid, id: onlineId, comprobanteEscpos: buildComprobanteEscpos(payload) }),
+    })
+    const d = await res.json().catch(() => ({}))
+    return res.ok ? { ok: true } : { ok: false, error: d.error || `HTTP ${res.status}` }
+  } catch {
+    return { ok: false, error: 'No se pudo imprimir el comprobante' }
+  }
 }
 
 // Guarda compartida: antes de marcar "Entregado" un pedido de delivery, verifica
@@ -1081,8 +1157,33 @@ export function OrderDetailPanel({
   const [canceling, setCanceling] = useState(false)
   const [finalizing, setFinalizing] = useState(false)
   const [printOpen, setPrintOpen] = useState(false)
-  const [printing, setPrinting] = useState<'ticket' | 'kitchen' | 'precuenta' | null>(null)
+  const [printing, setPrinting] = useState<'ticket' | 'kitchen' | 'precuenta' | 'comprobante' | null>(null)
   const [printMsg, setPrintMsg] = useState<string | null>(null)
+  // Cobro hecho en caja (rawPayload.posPayment): habilita «Comprobante de pago» y «Eliminar pago».
+  const pagoCaja = paidReal ? pagoGuardado(order) : null
+  const handlePrintComprobante = async () => {
+    if (!pagoCaja) return
+    setPrintOpen(false); setPrinting('comprobante'); setPrintMsg(null)
+    const r = await imprimirComprobantePago(order, order._branchId || restaurantId, pagoCaja)
+    setPrintMsg(r.ok ? '✓ Comprobante enviado' : '✗ ' + (r.error || 'Error'))
+    setPrinting(null)
+    setTimeout(() => setPrintMsg(null), 3000)
+  }
+  // Eliminar pago: el pedido vuelve a «Por pagar» (no se anula). Solo cobros hechos en caja.
+  const [unpaying, setUnpaying] = useState(false)
+  const handleUnpay = async () => {
+    if (!window.confirm('¿Eliminar el pago de este pedido? Volverá a quedar «Por pagar» y podrás cobrarlo de nuevo.')) return
+    setUnpaying(true)
+    try {
+      const r = await fetch('/api/panel/ecommerce/pos-orders', {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ restaurantId: order._branchId || restaurantId, id: order.id, action: 'unpay' }),
+      })
+      if (r.ok) onRefresh?.()
+      else { const d = await r.json().catch(() => ({})); window.alert(d.error || 'No se pudo eliminar el pago') }
+    } catch { window.alert('Error de conexión') }
+    setUnpaying(false)
+  }
   // Cuentas separadas por productos (selección manual): modal + ítems marcados (por idx).
   const [splitOpen, setSplitOpen] = useState(false)
   const [splitSel, setSplitSel] = useState<Set<number>>(new Set())
@@ -1739,6 +1840,13 @@ export function OrderDetailPanel({
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
                     Precuenta garzones
                   </button>
+                  {pagoCaja && (<>
+                    <div style={{ height: 1, background: 'var(--line)' }} />
+                    <button onClick={handlePrintComprobante} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '12px 14px', border: 'none', background: 'transparent', cursor: 'pointer', fontSize: 14, color: 'var(--ink)', fontFamily: 'var(--sans)', fontWeight: 500, textAlign: 'left' }}>
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 2v20l3-2 3 2 3-2 3 2 3-2 1 .7V2l-1 .7-3-2-3 2-3-2-3 2-3-2z"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+                      Comprobante de pago
+                    </button>
+                  </>)}
                   {/* Mesa: precuentas separadas (cuentas por cliente / por productos). */}
                   {isDineIn && perClient && (<>
                     <button onClick={() => { setPrintOpen(false); setClientSel(new Set(seatGroups().map(g => g.seat))); setClientOpen(true) }} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '12px 14px', border: 'none', background: 'transparent', cursor: 'pointer', fontSize: 14, color: 'var(--ink)', fontFamily: 'var(--sans)', fontWeight: 500, textAlign: 'left' }}>
@@ -1767,6 +1875,22 @@ export function OrderDetailPanel({
 
           {/* Anular pedido */}
           <AnularPedido confirm={confirmCancel} setConfirm={setConfirmCancel} reason={cancelReason} setReason={setCancelReason} canceling={canceling} onConfirm={handleCancel} noBorder />
+
+          {/* Eliminar pago (cobro hecho en caja): vuelve a «Por pagar» para cobrarlo de nuevo. */}
+          {pagoCaja && chargesEnabled && !paymentFromToteat && (
+            <button
+              onClick={handleUnpay}
+              disabled={unpaying}
+              style={{
+                alignSelf: 'center', marginTop: 2, padding: '4px 8px', border: 'none', background: 'none',
+                color: '#C53030', cursor: unpaying ? 'wait' : 'pointer',
+                fontFamily: 'var(--sans)', fontSize: 12, fontWeight: 600, opacity: unpaying ? 0.6 : 0.85,
+                textDecoration: 'underline', textUnderlineOffset: 2,
+              }}
+            >
+              {unpaying ? 'Eliminando pago…' : 'Eliminar pago'}
+            </button>
+          )}
 
           {/* Mesa: cerrar sin cobrar (crédito/cortesía). Enlace pequeño y discreto.
               Solo con cobro activo; sin cobro se usa el botón "Cerrar mesa" de arriba. */}
@@ -2126,7 +2250,7 @@ function MobileDetailSheet({ children, onClose }: { children: React.ReactNode; o
 // Para locales con POS operativo completo (register/cobros ON). Reemplaza al
 // modal de detalle + modal de cobro: izquierda = detalle (OrderDetailPanel),
 // derecha = cobro (CobroModal embebido). Overlay fixed sobre el tablero.
-function PosChargeScreen(props: {
+export function PosChargeScreen(props: {
   order: PosOrderLite; restaurantId: string; type: OrderType; cajaOpen: boolean; stageBusy: string | null;
   delifastEnabled: boolean; mesaReadyButton: boolean; blocked: boolean; chargesEnabled: boolean; paymentFromToteat: boolean;
   onStageChange: (o: PosOrderLite, stage: string) => void; onBlock: (o: PosOrderLite) => void; onDismissBlock: () => void;
@@ -2225,6 +2349,36 @@ export function DesktopDetailModal({ children, onClose }: { children: React.Reac
   )
 }
 
+// Cobro DENTRO del mismo modal del detalle (sin modal encima): encabezado con
+// «Volver» (regresa al detalle), título y subtítulo, y el cobro embebido.
+export function CobroEnModal({ order, restaurantId, type, delifastEnabled, subtitle, onBack, onClose, onPaid }: {
+  order: PosOrderLite; restaurantId: string; type: OrderType; delifastEnabled: boolean; subtitle?: string;
+  onBack: () => void; onClose: () => void; onPaid: () => void;
+}) {
+  const sub = subtitle ?? `Pedido #${order.orderReference ?? (order.dailyNumber != null ? String(order.dailyNumber) : order.id.slice(-6))}${order.customerName ? ' · ' + displayName(order.customerName) : ''}`
+  return (
+    <>
+      <style>{`.qc-cobro-en .pos-charge-cobro > .pos-modal-title{display:none}`}</style>
+      <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--line)', display: 'flex', alignItems: 'center', gap: 12, flexShrink: 0 }}>
+        <button onClick={onBack} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '6px 10px 6px 4px', color: 'var(--ink-2)', display: 'flex', alignItems: 'center', gap: 6, fontSize: 14, fontFamily: 'var(--sans)', fontWeight: 600, flexShrink: 0 }}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M19 12H5M12 5l-7 7 7 7"/></svg>
+          Volver
+        </button>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontWeight: 700, fontSize: 18, color: 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Cobrar pedido</div>
+          <div style={{ fontSize: 13, color: 'var(--ink-3)', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{sub}</div>
+        </div>
+        <button onClick={onClose} aria-label="Cerrar" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, width: 32, height: 32, borderRadius: 8, background: 'var(--sunk)', border: '1px solid var(--line)', cursor: 'pointer', color: 'var(--ink-2)' }}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div className="qc-cobro-en" style={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
+        <CobroModal order={order} restaurantId={restaurantId} type={type} delifastEnabled={delifastEnabled} embedded onClose={onBack} onPaid={onPaid} />
+      </div>
+    </>
+  )
+}
+
 // ── Main component ──────────────────────────────────────────────────
 
 export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersUpdate, refreshRef, onNewOrder, chargesEnabled = true, cashEnabled = true, paymentFromToteat = false, restaurantName, restaurantLogo, multiBrandPos = false, brandDirectory, barraNueva = false }: { barraNueva?: boolean; restaurantId: string; type: OrderType; allBranches?: BranchInfo[]; onOrdersUpdate?: (orders: PosOrderLite[]) => void; refreshRef?: React.MutableRefObject<() => void>; onNewOrder?: () => void; chargesEnabled?: boolean; cashEnabled?: boolean; paymentFromToteat?: boolean; restaurantName?: string; restaurantLogo?: string | null; multiBrandPos?: boolean; brandDirectory?: { id: string; name: string; branchName?: string | null; logoUrl?: string | null; faviconUrl?: string | null }[] }) {
@@ -2257,6 +2411,9 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
   const [loading, setLoading] = useState(true)
   const [selected, setSelected] = useState<PosOrderLite | null>(null)
   const [cobro, setCobro] = useState<PosOrderLite | null>(null)
+  // Escritorio: id del pedido cuyo modal de detalle está mostrando el cobro (mismo modal, con «Volver»).
+  const [cobroEnId, setCobroEnId] = useState<string | null>(null)
+  useEffect(() => { if (!selected) setCobroEnId(null) }, [selected])
   const [stageBusy, setStageBusy] = useState<string | null>(null)
   const [blockedId, setBlockedId] = useState<string | null>(null)
   // Vista del tablero: 1 = filas, 2/3 = columnas. Se recuerda POR DISPOSITIVO
@@ -2335,9 +2492,9 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
     if (!chargesEnabled) return
     setBlockedId(null)
     if (!cajaOpen) { navigate('/pos/caja'); return }
-    // Desktop con register ON: el cobro vive en la pantalla unificada full-screen
-    // (detalle + cobro). Abrirla = seleccionar el pedido. En móvil: modal de cobro.
-    if (isDesktop) { setSelected(o); return }
+    // Escritorio: el cobro se muestra DENTRO del mismo modal del detalle (con «Volver»),
+    // sin abrir otro modal encima. En móvil: modal de cobro.
+    if (isDesktop) { setSelected(o); setCobroEnId(o.id); return }
     setCobro(o)
     setSelected(null)
   }, [cajaOpen, isDesktop, navigate, chargesEnabled])
@@ -3051,29 +3208,24 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
         {/* Register ON (POS operativo completo): pantalla unificada que cubre SOLO
             el área del tablero (absolute inset-0), dejando visibles el menú lateral
             y la barra superior. Register OFF (ej. Hand Roll): modal de detalle actual. */}
-        {selected && chargesEnabled && (
-          <PosChargeScreen
-            order={selected}
-            restaurantId={selected._branchId || restaurantId}
-            type={type}
-            cajaOpen={cajaOpen}
-            stageBusy={stageBusy}
-            delifastEnabled={delifastEnabled}
-            mesaReadyButton={mesaReadyButton}
-            blocked={blockedId === selected.id}
-            chargesEnabled={chargesEnabled}
-            paymentFromToteat={paymentFromToteat}
-            onStageChange={changeStage}
-            onBlock={blockAdvance}
-            onDismissBlock={dismissBlock}
-            onClose={() => setSelected(null)}
-            onPaid={() => { setBlockedId(null); fetchOrders() }}
-            onRefresh={() => fetchOrders()}
-            navigate={navigate}
-          />
+        {/* Detalle en modal. Con cobros activos, «Cobrar» cambia el contenido del MISMO
+            modal al cobro (encabezado con «Volver»), sin modal encima ni pantalla aparte.
+            (PosChargeScreen, la pantalla completa de detalle + cobro, queda sin uso.) */}
+        {selected && chargesEnabled && cobroEnId === selected.id && (
+          <DesktopDetailModal onClose={() => { setSelected(null); setCobroEnId(null) }}>
+            <CobroEnModal
+              order={selected}
+              restaurantId={selected._branchId || restaurantId}
+              type={type}
+              delifastEnabled={delifastEnabled}
+              onBack={() => setCobroEnId(null)}
+              onClose={() => { setSelected(null); setCobroEnId(null) }}
+              onPaid={() => { setCobroEnId(null); setBlockedId(null); fetchOrders() }}
+            />
+          </DesktopDetailModal>
         )}
-        {selected && !chargesEnabled && (
-          <DesktopDetailModal onClose={() => setSelected(null)}>
+        {selected && !(chargesEnabled && cobroEnId === selected.id) && (
+          <DesktopDetailModal onClose={() => { setSelected(null); setCobroEnId(null) }}>
             <OrderDetailPanel
               order={selected}
               restaurantId={selected._branchId || restaurantId}
@@ -3150,6 +3302,7 @@ export function CobroModal({ order, restaurantId, type, delifastEnabled, onClose
   // Métodos de pago configurados por el local (o los 5 por defecto).
   const [payMethods, setPayMethods] = useState<{ key: string; label: string }[]>(METHODS.map(m => ({ key: m.id, label: m.label })))
   const [facturaEnabled, setFacturaEnabled] = useState(false)
+  const [comprobanteOn, setComprobanteOn] = useState(false) // imprimir comprobante de pago al cobrar (config del local)
   useEffect(() => {
     if (!restaurantId) return
     fetch(`/api/panel/ecommerce/pos-orders/settings?restaurantId=${restaurantId}`)
@@ -3161,6 +3314,7 @@ export function CobroModal({ order, restaurantId, type, delifastEnabled, onClose
           setCurMethod(cur => pm.some((x: { key: string }) => x.key === cur) ? cur : pm[0].key)
         }
         setFacturaEnabled(d?.facturaEnabled === true)
+        setComprobanteOn(d?.comprobanteAlCobrar === true)
       }).catch(() => {})
   }, [restaurantId])
   // Factura: el cliente pide factura → datos de receptor (RUT válido obligatorio).
@@ -3278,6 +3432,15 @@ export function CobroModal({ order, restaurantId, type, delifastEnabled, onClose
         }),
       })
       if (r.ok) {
+        // Comprobante de pago (no fiscal) si el local lo activó. No bloquea el cobro.
+        if (comprobanteOn) {
+          const change = finalParts.reduce((acc, p) => acc + (p.method === 'efectivo' ? Math.max(0, (p.received || 0) - p.amount) : 0), 0)
+          void imprimirComprobantePago(order, restaurantId, {
+            preDiscTotal: total, discount: orderDisc,
+            discountLabel: orderDisc > 0 && discMode === 'pct' ? `Descuento ${Math.min(discInput, 100)}%` : undefined,
+            tip: effTip, parts: finalParts, change,
+          }, payMethods)
+        }
         onPaid()
         // Imprime la boleta en la caja cuando SharkPOS la emita (async). No bloquea
         // el cobro; en locales sin boleta no hace nada.
@@ -3351,18 +3514,20 @@ export function CobroModal({ order, restaurantId, type, delifastEnabled, onClose
     )
   }
 
-  const fieldStyle: React.CSSProperties = { width: '100%', padding: '9px 11px', borderRadius: 9, border: '1px solid var(--line)', background: 'var(--sunk)', fontSize: 15, fontFamily: 'var(--mono)', color: 'var(--ink)', outline: 'none', boxSizing: 'border-box' }
+  const fieldStyle: React.CSSProperties = { width: '100%', padding: '11px 12px', borderRadius: 10, border: '1px solid var(--line)', background: 'var(--sunk)', fontSize: 15, fontFamily: 'var(--mono)', color: 'var(--ink)', outline: 'none', boxSizing: 'border-box' }
+  // Cobro con más aire (dueño, dic 2026): cada sección separada y su etiqueta con espacio propio.
+  const secLabel: React.CSSProperties = { marginTop: 0, marginBottom: 8 }
 
   // Propina: va justo después de los métodos de pago. Suma al grandTotal (total
   // de arriba + monto a cobrar). Botón de 10% además del monto manual.
   const propinaBlock = (
-    <div style={{ marginBottom: 10 }}>
-      <label className="pos-modal-label" style={{ marginTop: 0 }}>Propina (opcional)</label>
+    <div style={{ marginBottom: 22 }}>
+      <label className="pos-modal-label" style={secLabel}>Propina (opcional)</label>
       <div style={{ display: 'flex', gap: 8 }}>
         <input type="number" inputMode="numeric" value={tip} onChange={(e) => setTip(e.target.value)} placeholder="0" style={{ ...fieldStyle, flex: 1 }} />
         {tip10 > 0 && (
           <button type="button" onClick={() => setTip(tipNum === tip10 ? '' : String(tip10))}
-            style={{ flexShrink: 0, padding: '0 14px', borderRadius: 9, border: `1px solid ${tipNum === tip10 ? 'var(--amber)' : 'var(--line)'}`, background: tipNum === tip10 ? 'var(--amber-tint)' : 'transparent', color: tipNum === tip10 ? 'var(--amber-press)' : 'var(--ink-2)', fontWeight: 700, fontSize: 13, cursor: 'pointer', fontFamily: 'var(--sans)', whiteSpace: 'nowrap' }}>
+            style={{ flexShrink: 0, padding: '0 14px', borderRadius: 10, border: `1px solid ${tipNum === tip10 ? 'var(--amber)' : 'var(--line)'}`, background: tipNum === tip10 ? 'var(--amber-tint)' : 'transparent', color: tipNum === tip10 ? 'var(--amber-press)' : 'var(--ink-2)', fontWeight: 700, fontSize: 13, cursor: 'pointer', fontFamily: 'var(--sans)', whiteSpace: 'nowrap' }}>
             10% · {clp(tip10)}
           </button>
         )}
@@ -3372,24 +3537,24 @@ export function CobroModal({ order, restaurantId, type, delifastEnabled, onClose
 
   // Descuento (opcional): $ fijo o % del total. En modo % un botón decide si el
   // descuento también se aplica a la propina. Resta al grandTotal.
-  const descuentoBlock = (
-    <div style={{ marginBottom: 10 }}>
-      {/* Encabezado desplegable: colapsado por defecto (el descuento no se usa siempre) */}
-      <button type="button" onClick={() => setDiscOpen((o) => !o)}
-        style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', background: 'none', border: 'none', padding: '2px 0', cursor: 'pointer' }}>
-        <span className="pos-modal-label" style={{ marginTop: 0, marginBottom: 0 }}>
-          Descuento (opcional){orderDisc > 0 ? <span style={{ color: '#16a34a', fontWeight: 700 }}> · −{clp(orderDisc)}</span> : null}
-        </span>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"
-          style={{ color: 'var(--ink-3)', flexShrink: 0, transition: 'transform .15s', transform: discOpen ? 'rotate(180deg)' : 'rotate(0deg)' }}>
-          <path d="M6 9l6 6 6-6" />
-        </svg>
-      </button>
-      {!discOpen ? null : (
-      <div style={{ marginTop: 8 }}>
+  // Descuento (dueño, dic 2026): va junto al Total (primero se define cuánto se cobra y después
+  // cómo pagan). Cerrado es un botón «Agregar descuento»; abierto, un recuadro con $ / % y «Quitar».
+  const descuentoBlock = !discOpen && orderDisc <= 0 ? (
+    <button type="button" onClick={() => setDiscOpen(true)}
+      style={{ marginTop: 10, display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 14px', borderRadius: 10, border: '1px solid var(--line)', background: 'var(--surface)', color: 'var(--ink-2)', fontFamily: 'var(--sans)', fontSize: 13, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
+      Agregar descuento
+    </button>
+  ) : (
+    <div style={{ marginTop: 12, padding: 12, borderRadius: 12, border: '1px solid var(--line)', background: 'var(--sunk)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+        <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--ink-2)' }}>Descuento</span>
+        <button type="button" onClick={() => { setDiscount(''); setDiscOnTip(false); setDiscOpen(false) }}
+          style={{ border: 'none', background: 'none', padding: '2px 0', color: 'var(--ink-3)', fontFamily: 'var(--sans)', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: 2 }}>Quitar</button>
+      </div>
       <div style={{ display: 'flex', gap: 8 }}>
-        <input type="number" inputMode="decimal" value={discount} onChange={(e) => setDiscount(e.target.value)} placeholder="0" style={{ ...fieldStyle, flex: 1 }} />
-        <div style={{ display: 'flex', flexShrink: 0, borderRadius: 9, overflow: 'hidden', border: '1px solid var(--line)' }}>
+        <input type="number" inputMode="decimal" value={discount} onChange={(e) => setDiscount(e.target.value)} placeholder="0" autoFocus style={{ ...fieldStyle, flex: 1, background: 'var(--surface)' }} />
+        <div style={{ display: 'flex', flexShrink: 0, borderRadius: 10, overflow: 'hidden', border: '1px solid var(--line)', background: 'var(--surface)' }}>
           {(['clp', 'pct'] as const).map((m) => (
             <button key={m} type="button" onClick={() => setDiscMode(m)}
               style={{ padding: '0 16px', border: 'none', cursor: 'pointer', fontWeight: 800, fontSize: 15, fontFamily: 'var(--sans)', background: discMode === m ? 'var(--amber-tint)' : 'transparent', color: discMode === m ? 'var(--amber-press)' : 'var(--ink-3)' }}>
@@ -3400,19 +3565,12 @@ export function CobroModal({ order, restaurantId, type, delifastEnabled, onClose
       </div>
       {tipNum > 0 && (
         <button type="button" onClick={() => setDiscOnTip((v) => !v)}
-          style={{ marginTop: 8, display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '8px 10px', borderRadius: 9, cursor: 'pointer', fontFamily: 'var(--sans)', fontSize: 12.5, fontWeight: 600, textAlign: 'left', border: `1px solid ${discOnTip ? 'var(--amber)' : 'var(--line)'}`, background: discOnTip ? 'var(--amber-tint)' : 'transparent', color: discOnTip ? 'var(--amber-press)' : 'var(--ink-2)' }}>
+          style={{ marginTop: 8, display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '8px 10px', borderRadius: 9, cursor: 'pointer', fontFamily: 'var(--sans)', fontSize: 12.5, fontWeight: 600, textAlign: 'left', border: `1px solid ${discOnTip ? 'var(--amber)' : 'var(--line)'}`, background: discOnTip ? 'var(--amber-tint)' : 'var(--surface)', color: discOnTip ? 'var(--amber-press)' : 'var(--ink-2)' }}>
           <span style={{ width: 16, height: 16, borderRadius: 4, border: `1.5px solid ${discOnTip ? 'var(--amber-press)' : 'var(--line-strong)'}`, background: discOnTip ? 'var(--amber-press)' : 'transparent', display: 'grid', placeItems: 'center', flexShrink: 0 }}>
             {discOnTip && <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3.5"><path d="M20 6L9 17l-5-5" /></svg>}
           </span>
           Aplicar el descuento también a la propina
         </button>
-      )}
-      {orderDisc > 0 && (
-        <div style={{ marginTop: 6, fontSize: 12, color: '#16a34a', fontWeight: 700 }}>
-          Descuento −{clp(orderDisc)}{discMode === 'pct' ? ` (${Math.min(discInput, 100)}%)` : ''}{tipDisc > 0 ? ` · propina −${clp(tipDisc)}` : ''}
-        </div>
-      )}
-      </div>
       )}
     </div>
   )
@@ -3426,18 +3584,35 @@ export function CobroModal({ order, restaurantId, type, delifastEnabled, onClose
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M18 6L6 18M6 6l12 12"/></svg>
         </button>
         )}
-        <div className="pos-modal-title" style={{ marginBottom: 10, paddingRight: embedded ? 0 : 32, fontSize: embedded ? 22 : undefined }}>{embedded ? 'Cobrar pedido' : `Cobrar · ${displayName(order.customerName || 'Cliente')}`}</div>
+        <div className="pos-modal-title" style={{ marginBottom: 12, paddingRight: embedded ? 0 : 32, fontSize: embedded ? 22 : undefined }}>{embedded ? 'Cobrar pedido' : `Cobrar · ${displayName(order.customerName || 'Cliente')}`}</div>
 
-        <div style={{ borderBottom: '1px dashed var(--line-strong)', paddingBottom: 8, marginBottom: 8 }}>
-          <div style={row}>
-            <span style={{ color: 'var(--ink-2)', fontSize: 14 }}>{(effTip > 0 || orderDisc > 0) ? 'Total a cobrar' : 'Total'}</span>
-            <span style={{ ...num, fontWeight: 800, fontSize: 20, color: 'var(--ink)' }}>{clp(grandTotal)}</span>
-          </div>
+        <div style={{ borderBottom: '1px dashed var(--line-strong)', paddingBottom: 18, marginBottom: 20 }}>
+          {/* Desglose: con descuento o propina se ve Subtotal / Descuento / Propina y el Total abajo */}
           {(effTip > 0 || orderDisc > 0) && (
-            <div style={{ ...row, padding: 0, fontSize: 12, color: 'var(--ink-3)' }}>
-              <span>Cuenta {clp(total)}{orderDisc > 0 ? ` − desc. ${clp(orderDisc)}` : ''}{effTip > 0 ? ` + propina ${clp(effTip)}` : ''}</span>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 2, paddingBottom: 10, marginBottom: 6, borderBottom: '1px solid var(--line)' }}>
+              <div style={{ ...row, padding: '3px 0' }}>
+                <span style={{ color: 'var(--ink-3)', fontSize: 14 }}>Subtotal</span>
+                <span style={{ ...num, fontSize: 14, color: 'var(--ink-2)' }}>{clp(total)}</span>
+              </div>
+              {orderDisc > 0 && (
+                <div style={{ ...row, padding: '3px 0' }}>
+                  <span style={{ color: 'var(--jade)', fontSize: 14, fontWeight: 600 }}>Descuento{discMode === 'pct' ? ` ${Math.min(discInput, 100)}%` : ''}</span>
+                  <span style={{ ...num, fontSize: 14, fontWeight: 700, color: 'var(--jade)' }}>−{clp(orderDisc)}</span>
+                </div>
+              )}
+              {effTip > 0 && (
+                <div style={{ ...row, padding: '3px 0' }}>
+                  <span style={{ color: 'var(--ink-3)', fontSize: 14 }}>Propina{tipDisc > 0 ? ' (con descuento)' : ''}</span>
+                  <span style={{ ...num, fontSize: 14, color: 'var(--ink-2)' }}>+{clp(effTip)}</span>
+                </div>
+              )}
             </div>
           )}
+          <div style={row}>
+            <span style={{ color: 'var(--ink)', fontSize: 15, fontWeight: 700 }}>{(effTip > 0 || orderDisc > 0) ? 'Total a cobrar' : 'Total'}</span>
+            <span style={{ ...num, fontWeight: 800, fontSize: 22, color: 'var(--ink)' }}>{clp(grandTotal)}</span>
+          </div>
+          {remaining > 0 && descuentoBlock}
         </div>
 
         {/* Partes ya agregadas (pago combinado) */}
@@ -3466,11 +3641,12 @@ export function CobroModal({ order, restaurantId, type, delifastEnabled, onClose
         {/* Formulario para agregar un método (mientras falte por cubrir) */}
         {remaining > 0 && (
           <>
-            <label className="pos-modal-label">{parts.length > 0 ? 'Agregar método' : 'Método de pago'}</label>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6, marginBottom: 10 }}>
+            <label className="pos-modal-label" style={secLabel}>{parts.length > 0 ? 'Agregar método' : 'Método de pago'}</label>
+            {/* 2 o 4 métodos: grilla pareja de 2 columnas; si no, 3 (o 2 en pantallas angostas). */}
+            <div style={{ display: 'grid', gridTemplateColumns: payMethods.length === 2 || payMethods.length === 4 ? '1fr 1fr' : 'repeat(3, minmax(0, 1fr))', gap: 8, marginBottom: 22 }}>
               {payMethods.map((m) => (
                 <button key={m.key} onClick={() => setCurMethod(m.key)} style={{
-                  padding: '8px 4px', borderRadius: 9, cursor: 'pointer', fontFamily: 'var(--sans)', fontWeight: 600, fontSize: 12,
+                  padding: '11px 4px', borderRadius: 10, cursor: 'pointer', fontFamily: 'var(--sans)', fontWeight: 600, fontSize: 13, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
                   border: curMethod === m.key ? '2px solid var(--amber)' : '1px solid var(--line)',
                   background: curMethod === m.key ? 'var(--amber-tint)' : 'var(--sunk)',
                   color: curMethod === m.key ? 'var(--amber-press)' : 'var(--ink-2)',
@@ -3481,16 +3657,13 @@ export function CobroModal({ order, restaurantId, type, delifastEnabled, onClose
             {/* Propina — justo después de los métodos de pago (suma al total/cobro) */}
             {propinaBlock}
 
-            {/* Descuento — resta al total a cobrar (opcional) */}
-            {descuentoBlock}
-
-            <div style={{ marginBottom: curMethod === 'efectivo' ? 8 : 10 }}>
-              <label className="pos-modal-label" style={{ marginTop: 0 }}>{curMethod === 'efectivo' ? 'Monto recibido' : 'Monto'}</label>
+            <div style={{ marginBottom: 18 }}>
+              <label className="pos-modal-label" style={secLabel}>{curMethod === 'efectivo' ? 'Monto recibido' : 'Monto'}</label>
               <input autoFocus type="number" inputMode="numeric" value={curAmount} onChange={(e) => setCurAmount(e.target.value)} onDoubleClick={() => setCurAmount(String(remaining))} placeholder={clp(remaining)} title={curMethod === 'efectivo' ? 'Si recibes más que el total, el vuelto se calcula solo' : 'Doble clic: rellenar con lo que resta'} style={fieldStyle} />
             </div>
 
             {canSplit && (
-              <button onClick={addPart} style={{ width: '100%', padding: '9px', borderRadius: 9, border: '1px dashed var(--amber)', background: 'var(--amber-tint)', color: 'var(--amber-ink,var(--amber-press))', fontWeight: 700, fontSize: 13, cursor: 'pointer', fontFamily: 'var(--sans)', marginBottom: 6 }}>
+              <button onClick={addPart} style={{ width: '100%', padding: '10px', borderRadius: 10, border: '1px dashed var(--amber)', background: 'var(--amber-tint)', color: 'var(--amber-ink,var(--amber-press))', fontWeight: 700, fontSize: 13, cursor: 'pointer', fontFamily: 'var(--sans)', marginBottom: 18 }}>
                 + Agregar pago parcial ({clp(curAmountNum)}) · falta {clp(remaining - pendingApplied)}
               </button>
             )}
@@ -3498,7 +3671,7 @@ export function CobroModal({ order, restaurantId, type, delifastEnabled, onClose
         )}
 
         {totalChange > 0 && (
-          <div style={{ ...row, marginBottom: 4 }}>
+          <div style={{ ...row, marginTop: -6, marginBottom: 14 }}>
             <span style={{ color: 'var(--ink-2)', fontSize: 14 }}>Vuelto</span>
             <span style={{ ...num, fontWeight: 700, fontSize: 18, color: 'var(--amber-ink,var(--amber-press))' }}>{clp(totalChange)}</span>
           </div>
@@ -3506,13 +3679,13 @@ export function CobroModal({ order, restaurantId, type, delifastEnabled, onClose
 
         {/* Factura: solo si el local la tiene habilitada. Si no, se emite boleta. */}
         {facturaEnabled && (
-          <div style={{ marginBottom: 14, padding: 10, borderRadius: 10, border: `1px solid ${factura.on ? 'var(--amber)' : 'var(--line)'}`, background: factura.on ? 'var(--amber-tint)' : 'transparent' }}>
+          <div style={{ marginBottom: 22, padding: '12px 14px', borderRadius: 12, border: `1px solid ${factura.on ? 'var(--amber)' : 'var(--line)'}`, background: factura.on ? 'var(--amber-tint)' : 'transparent' }}>
             <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontWeight: 700, fontSize: 14, color: 'var(--ink)' }}>
               <input type="checkbox" checked={factura.on} onChange={e => setFactura(f => ({ ...f, on: e.target.checked }))} />
               El cliente quiere factura
             </label>
             {factura.on && (
-              <div style={{ display: 'grid', gap: 6, marginTop: 8 }}>
+              <div style={{ display: 'grid', gap: 8, marginTop: 12 }}>
                 <input value={factura.rut} onChange={e => setFactura(f => ({ ...f, rut: e.target.value }))} placeholder="RUT (ej. 76.543.210-K)" style={fieldStyle} />
                 <input value={factura.name} onChange={e => setFactura(f => ({ ...f, name: e.target.value }))} placeholder="Razón social" style={fieldStyle} />
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
@@ -3530,7 +3703,7 @@ export function CobroModal({ order, restaurantId, type, delifastEnabled, onClose
         <div className="pos-modal-actions" style={{ marginTop: 0 }}>
           {!embedded && <button className="pos-modal-cancel" onClick={onClose}>Cancelar</button>}
           <button className="pos-modal-ok" disabled={!canPay || sending || (factura.on && !facturaReady)} onClick={handlePay} style={{ opacity: !canPay || sending || (factura.on && !facturaReady) ? 0.6 : 1, width: embedded ? '100%' : undefined }}>
-            {sending ? 'Cobrando…' : embedded ? `Confirmar cobro · ${clp(grandTotal)}` : factura.on ? `Cobrar y facturar ${clp(grandTotal)}` : `Cobrar ${clp(grandTotal)}`}
+            {sending ? 'Cobrando…' : factura.on ? 'Confirmar y facturar' : 'Confirmar cobro'}
           </button>
         </div>
     </>
