@@ -65,7 +65,10 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
       q ? { OR: ["localName", "ownerName", "email", "whatsapp", "commune", "city", "generatedSlug"].map((f) => ({ [f]: { contains: q, mode: "insensitive" } })) } : {},
     ],
   };
-  const seguir: Prisma.LeadWhereInput = { crmFollowUpAt: { lte: finDeHoy() } };
+  // Una fecha para seguir que pasó hace más de 30 días ya no cuenta (dueño, dic 2026): no sale como «Seguir», no va
+  // arriba en la lista ni en «Por seguir». No se borra de la base: si se pone una fecha nueva, vuelve a contar.
+  const corte = new Date(msAhora() - 30 * 864e5);
+  const seguir: Prisma.LeadWhereInput = { crmFollowUpAt: { gte: corte, lte: finDeHoy() } };
   const grupo = CRM_GRUPOS.find((g) => g.id === ver);
   const where: Prisma.LeadWhereInput = {
     AND: [
@@ -77,17 +80,25 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
 
   const seller = await getCurrentSeller();
   const esAdmin = seller?.role === "ADMIN";
+  const sel = { id: true, localName: true, ownerName: true, whatsapp: true, email: true, generatedSlug: true, city: true, commune: true, crmStatus: true, crmFollowUpAt: true, createdAt: true, updatedAt: true, convertedToOwnerId: true, activatedAt: true, sellerId: true, captureSource: true, crmNotes: true, seller: { select: { name: true } } } satisfies Prisma.LeadSelect;
+  // Orden «Fecha para seguir»: primero los que tienen una fecha vigente (de la más antigua a la más nueva) y después el
+  // resto (sin fecha o vencida hace más de 30 días) por última actividad. Se piden en dos partes para paginar bien.
+  const traerLeads = async () => {
+    const skip = (pagina - 1) * POR_PAGINA;
+    if (orden !== "seguir") return prisma.lead.findMany({ where, orderBy: orden === "registro" ? { createdAt: "desc" } : { updatedAt: "desc" }, skip, take: POR_PAGINA, select: sel });
+    const conFecha: Prisma.LeadWhereInput = { AND: [where, { crmFollowUpAt: { gte: corte } }] };
+    const resto: Prisma.LeadWhereInput = { AND: [where, { OR: [{ crmFollowUpAt: null }, { crmFollowUpAt: { lt: corte } }] }] };
+    const nCon = await prisma.lead.count({ where: conFecha });
+    const a = skip < nCon ? await prisma.lead.findMany({ where: conFecha, orderBy: [{ crmFollowUpAt: "asc" }, { updatedAt: "desc" }], skip, take: POR_PAGINA, select: sel }) : [];
+    const falta = POR_PAGINA - a.length;
+    const b = falta > 0 ? await prisma.lead.findMany({ where: resto, orderBy: { updatedAt: "desc" }, skip: Math.max(0, skip - nCon), take: falta, select: sel }) : [];
+    return [...a, ...b];
+  };
   const [porEstado, nSeguir, total, leads, nBorrados] = await Promise.all([
     prisma.lead.groupBy({ by: ["crmStatus"], where: base, _count: { _all: true } }),
     prisma.lead.count({ where: { AND: [base, seguir] } }),
     prisma.lead.count({ where }),
-    prisma.lead.findMany({
-      where,
-      orderBy: orden === "registro" ? { createdAt: "desc" } : orden === "actividad" ? { updatedAt: "desc" } : [{ crmFollowUpAt: { sort: "asc", nulls: "last" } }, { updatedAt: "desc" }],
-      skip: (pagina - 1) * POR_PAGINA,
-      take: POR_PAGINA,
-      select: { id: true, localName: true, ownerName: true, whatsapp: true, email: true, generatedSlug: true, city: true, commune: true, crmStatus: true, crmFollowUpAt: true, createdAt: true, updatedAt: true, convertedToOwnerId: true, activatedAt: true, sellerId: true, captureSource: true, crmNotes: true, seller: { select: { name: true } } },
-    }),
+    traerLeads(),
     // «Borrados»: solo los administradores ven el enlace (escondido al final de la lista).
     esAdmin ? prisma.lead.count({ where: { crmStatus: "eliminado", OR: [{ captureSource: null }, { captureSource: { not: "example" } }] } }) : Promise.resolve(0),
   ]);
@@ -166,7 +177,8 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
         <div className="crm-list">
           {leads.map((l) => {
             const st = estadoCrm(l.crmStatus);
-            const vencido = l.crmFollowUpAt && l.crmFollowUpAt.getTime() < ahora;
+            const segVig = l.crmFollowUpAt && l.crmFollowUpAt >= corte ? l.crmFollowUpAt : null;
+            const vencido = segVig && segVig.getTime() < ahora;
             return (
               <Link key={l.id} href={`/ventas/crm/${l.id}${href({}) !== "/ventas/crm" ? `?volver=${encodeURIComponent(href({}))}` : ""}`} className="crm-row">
                 <div style={{ minWidth: 0 }}>
@@ -180,7 +192,7 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
                 </div>
                 <span className="crm-pill" style={{ color: st.color, background: `${st.color}1A` }}>{st.label}</span>
                 <div className="w">
-                  {l.crmFollowUpAt && <b style={vencido ? { color: "#C2410C" } : undefined}>Seguir {fmt(l.crmFollowUpAt) === hoyTxt ? "hoy" : fmt(l.crmFollowUpAt)}</b>}
+                  {segVig && <b style={vencido ? { color: "#C2410C" } : undefined}>Seguir {fmt(segVig) === hoyTxt ? "hoy" : fmt(segVig)}</b>}
                   <span className="ventas-mono">reg. {fmt(l.createdAt)}</span>
                 </div>
               </Link>
