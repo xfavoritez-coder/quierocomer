@@ -18,6 +18,10 @@ export const dynamic = "force-dynamic";
  */
 
 const ACTIVOS = ["PENDING", "ACCEPTED", "PREPARING", "READY", "IN_DELIVERY"];
+// Métodos de pago online (gateway). Un pedido con uno de estos SOLO cuenta como
+// "en curso" si ya está pagado; si no, es un intento con pago pendiente/fallido y NO
+// debe mostrarse en el widget. Pago contra entrega (efectivo/transferencia) sí cuenta.
+const ONLINE_METHODS = ["webpay", "flow", "mercadopago", "tuu"];
 
 function estadoTexto(status: string, orderType: string): string {
   switch (status) {
@@ -78,7 +82,17 @@ export async function POST(req: NextRequest) {
   const haceDosDias = new Date(Date.now() - 2 * 864e5);
   const [activo, ultimos, favMarcado] = await Promise.all([
     prisma.onlineOrder.findFirst({
-      where: { ...donde, status: { in: ACTIVOS }, createdAt: { gte: haceDosDias } },
+      where: {
+        ...donde,
+        status: { in: ACTIVOS },
+        createdAt: { gte: haceDosDias },
+        // Excluye pedidos con pago online no confirmado (pendiente/fallido): solo cuenta
+        // si está pagado, o si es pago contra entrega (sin gateway online y método no-online).
+        OR: [
+          { paymentStatus: "paid" },
+          { AND: [{ paymentGateway: null }, { paymentMethod: { notIn: ONLINE_METHODS } }] },
+        ],
+      },
       orderBy: { createdAt: "desc" },
       select: { id: true, orderNumber: true, status: true, orderType: true },
     }),
