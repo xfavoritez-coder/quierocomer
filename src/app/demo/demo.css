@@ -551,6 +551,11 @@
 .mk .lmi{width:30px;height:30px}
 .mk .lmi svg{width:15px;height:15px}
 .mk .qc img{width:34px;height:34px}
+/* Marca (dic 2026): logo y nombre en proporción, el nombre de un solo color (sin ámbar) */
+.mk .qc{gap:9px;color:#44403C;font-weight:800;font-size:20px;letter-spacing:-.03em}
+.mk .qc b{color:inherit;font-weight:inherit}
+@media (min-width:760px){ .mk .top .qc img{width:28px;height:28px} }
+.mk .dh .qc img{width:28px;height:28px}
 .mk .top .av{width:40px;height:40px}
 @media (min-width:980px){
   .mk .loc{height:42px}

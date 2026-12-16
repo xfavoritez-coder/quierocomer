@@ -567,7 +567,8 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   const enHist = () => { try { return !!(window.history.state as { mkv?: string } | null)?.mkv; } catch { return false; } };
   const home = () => {
     setQ(""); setQIn(""); setMenu(false);
-    if (view !== "inicio" && enHist()) window.history.back(); else setView("inicio");
+    // Siempre al inicio (antes, con dos vistas seguidas, «atrás» dejaba en la vista anterior y no en el inicio).
+    if (view !== "inicio") { setView("inicio"); if (enHist()) { try { window.history.replaceState(null, ""); } catch { /* sin historial */ } } }
     window.scrollTo(0, 0);
   };
   const cerrarMapa = () => {
@@ -1562,7 +1563,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   const base: Exclude<Vista, "mapa"> = view === "mapa" ? volverA.current : view;
   // Ícono del carrito siempre visible (se puede pedir a varios locales a la vez). En computador, con platos, se ve el botón grande.
   const cartIco = mode !== "local" ? <button className={`av cico${cartIds.length ? " onlym" : ""}`} onClick={() => setModal({ k: "cart" })} aria-label={cartIds.length ? `Ver mis pedidos (${cartIds.length})` : "Ver carrito"}><Ic n="cart" s={19} c="#78716C" />{cartIds.length ? <span>{cartIds.length}</span> : null}</button> : null;
-  const cartBtn = cartIds.length && mode !== "local" ? <button className="btn cartbtn" onClick={() => setModal({ k: "cart" })}><Ic n="cart" s={16} c="#fff" w={2.4} /> {cartIds.length} pedido{cartIds.length > 1 ? "s" : ""} · {$$(total)}</button> : null;
+  const cartBtn = cartIds.length && mode !== "local" ? <button className="btn cartbtn" onClick={() => setModal({ k: "cart" })}><Ic n="cart" s={16} c="#fff" w={2.4} /> {cartIds.length} pedido{cartIds.length > 1 ? "s" : ""}</button> : null;
   const ids = [...new Set(res.list.map((d) => d.l))];
   const mapIds = (q ? ids : [...near.cli.map((l) => l.id), ...near.sc.slice(0, 60).map((l) => l.id)]).filter((id) => {
     const l = loc(id);
