@@ -863,3 +863,7 @@
 .mk .dc .ph:has(.rkp) .veg,.mk .mur .ph:has(.rkp) .veg,.mk .ri .ph:has(.rkp) .veg{top:auto;bottom:9px}
 .mk .bto .bt-tg.veg{left:auto;right:12px}
 @media (min-width:980px){ .mk .bto .bt-tg.veg{right:16px} }
+/* Encabezado: el ícono del modo (moto, bolsa, cubiertos) va suelto, sin el círculo blanco (dueño, dic 2026). */
+.mk .lmi{width:auto;height:auto;background:none;box-shadow:none;border-radius:0;padding:0 2px 0 6px}
+.mk .lmi svg.mdi{width:20px;height:20px}
+@media (max-width:979px){ .mk .lmi svg.mdi{width:19px;height:19px} }
