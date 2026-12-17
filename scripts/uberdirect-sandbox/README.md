@@ -56,7 +56,7 @@ status** y **courier update** se validan con la URL configurada en el dashboard 
 Uber Direct apuntando al endpoint ya desplegado:
 
 ```
-https://handroll.cl/api/ecommerce/uber/webhook
+https://quierocomer.com/api/ecommerce/uber/webhook
 ```
 
 Durante `robo` / `robo-unhappy`, Uber dispara esos webhooks. Confirma la recepción

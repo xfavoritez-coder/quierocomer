@@ -252,7 +252,7 @@ async function cmdCert() {
   console.log(`
 Casos 27–28 (webhooks de estado y de courier): se validan con la URL de webhook
 configurada en el dashboard de Uber Direct apuntando a:
-  https://handroll.cl/api/ecommerce/uber/webhook
+  https://quierocomer.com/api/ecommerce/uber/webhook
 Durante los casos 25/26 (RoboCourier) Uber dispara esos webhooks. Confirma su
 recepción en los logs del servidor (o revisa que el pedido cambie de estado).
 `);
