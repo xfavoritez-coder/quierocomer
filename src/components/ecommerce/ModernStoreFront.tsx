@@ -20,16 +20,17 @@ import StoreFooter from "./StoreFooter";
 import CartDrawer from "./CartDrawer";
 import { useGoogleMaps } from "@/lib/ecommerce/useGoogleMaps";
 import PageContentRenderer from "./PageContentRenderer";
+import { storeFontById, storeFontHref, storeFontVarsFor, bgPhotoLayer, DEFAULT_BG_VEIL } from "@/lib/ecommerce/storeFonts";
 const PageContentRendererLazy = PageContentRenderer;
 
-const MODERN_SANS = "'DM Sans', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
-const modernFontVars: React.CSSProperties = {
-  fontFamily: MODERN_SANS,
-  ["--font-body" as string]: MODERN_SANS,
-  ["--font-display" as string]: MODERN_SANS,
-  ["--font-category" as string]: MODERN_SANS,
-  ["--font-product-name" as string]: MODERN_SANS,
-  ["--font-product-detail" as string]: MODERN_SANS,
+const MODERN_SANS_DEFAULT = "'DM Sans', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
+const modernFontVarsDefault: React.CSSProperties = {
+  fontFamily: MODERN_SANS_DEFAULT,
+  ["--font-body" as string]: MODERN_SANS_DEFAULT,
+  ["--font-display" as string]: MODERN_SANS_DEFAULT,
+  ["--font-category" as string]: MODERN_SANS_DEFAULT,
+  ["--font-product-name" as string]: MODERN_SANS_DEFAULT,
+  ["--font-product-detail" as string]: MODERN_SANS_DEFAULT,
 } as React.CSSProperties;
 
 interface Props {
@@ -70,6 +71,10 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
   const categoryColor = tenant.categoryColor;
   // Fondo de la tienda (configurable en Diseño). El tema modern nació beige #f5f3ee.
   const pageBg = tenant.pageBgColor || "#f5f3ee";
+  // Tipografía elegida en Diseño (si no eligió, DM Sans como siempre).
+  const fuente = storeFontById(tenant.storeFont);
+  const MODERN_SANS = fuente ? fuente.family : MODERN_SANS_DEFAULT;
+  const modernFontVars = (fuente ? storeFontVarsFor(fuente.family) : modernFontVarsDefault) as React.CSSProperties;
   const headerDark = isDarkHex(tenant.headerBgColor);
   useFavicon(tenant.faviconUrl || tenant.logoUrl);
 
@@ -575,7 +580,9 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
   const estimatedTime = deliverySelected ? ((deliveryType === "delivery" ? tenant.waitTimeDelivery : tenant.waitTimePickup) || tenant.waitTime || "") : "";
 
   return (
-    <div className="qc-storefront min-h-screen flex flex-col" style={{ ...modernFontVars, paddingTop: "env(safe-area-inset-top)", background: pageBg }}>
+    <div className="qc-storefront min-h-screen flex flex-col" style={{ ...modernFontVars, paddingTop: "env(safe-area-inset-top)", background: pageBg, ...(tenant.pageBgImageUrl ? { isolation: "isolate" as const } : {}) }}>
+      {/* Foto de fondo (Diseño), fija detrás de la carta y cubierta con un velo del color de fondo. */}
+      {tenant.pageBgImageUrl && <div aria-hidden style={{ position: "fixed", inset: 0, zIndex: -1, pointerEvents: "none", background: bgPhotoLayer(tenant.pageBgImageUrl, pageBg, tenant.pageBgImageVeil ?? DEFAULT_BG_VEIL) }} />}
       {/* Desktop: tipografía más grande para mejor legibilidad */}
       <style>{`
         @media (min-width: 768px) {
@@ -587,7 +594,7 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
       `}</style>
       {/* Load DM Sans from Google Fonts */}
       {/* eslint-disable-next-line @next/next/no-page-custom-font */}
-      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;0,9..40,800;1,9..40,400&display=swap" />
+      {fuente ? <link rel="stylesheet" href={storeFontHref(fuente)} /> : <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;0,9..40,800;1,9..40,400&display=swap" />}
       <style dangerouslySetInnerHTML={{ __html: `html{background:${tenant.headerBgColor || "#ffffff"};overscroll-behavior-y:none}body{overscroll-behavior-y:none}.qc-storefront,.qc-storefront *,.qc-storefront ::before,.qc-storefront ::after{font-family:${MODERN_SANS}}.qc-storefront button,.qc-storefront a,.qc-storefront [role=button]{cursor:pointer}@keyframes qc-cart-shake{0%{transform:scale(1) rotate(0)}15%{transform:scale(1.08) rotate(-10deg)}30%{transform:scale(1.08) rotate(10deg)}45%{transform:scale(1.05) rotate(-6deg)}60%{transform:scale(1.03) rotate(4deg)}75%{transform:scale(1.01) rotate(-2deg)}100%{transform:scale(1) rotate(0)}}.qc-storefront .cart-bump{animation:qc-cart-shake .6s ease!important}.qc-catnav{top:calc(env(safe-area-inset-top) + 66px)}@media(min-width:1024px){.qc-catnav{top:calc(env(safe-area-inset-top) + 64px)}}` }} />
       <div aria-hidden className="fixed top-0 inset-x-0 z-[35]" style={{ height: "env(safe-area-inset-top)", background: tenant.headerBgColor || "#ffffff" }} />
       <StoreStyles />

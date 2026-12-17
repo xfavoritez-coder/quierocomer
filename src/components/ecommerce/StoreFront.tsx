@@ -24,6 +24,7 @@ import { useFavicon } from "@/lib/ecommerce/useFavicon";
 import { useCloseAnimation } from "@/lib/ecommerce/useCloseAnimation";
 import ProductModal from "./ProductModal";
 import StoreStyles from "./StoreStyles";
+import { storeFontById, storeFontHref, storeFontVarsFor, bgPhotoLayer, DEFAULT_BG_VEIL } from "@/lib/ecommerce/storeFonts";
 import { trackStoreView, trackDishView, trackCartAdd, trackCartView, trackSessionEnd, trackScrollCategory, trackSearch, trackModifierOpen } from "@/lib/ecommerce/storeAnalytics";
 
 // Controles de "marca" (multisucursal): la tienda se muestra directo en
@@ -460,9 +461,14 @@ export default function StoreFront({ tenant, categories, products, basePath, bra
   }, [headerDark, tenant.headerBgColor]);
 
   const badge = mounted ? itemCount : 0;
+  const fuenteTienda = storeFontById(tenant.storeFont);
 
   return (
-    <div className="qc-storefront min-h-screen" style={{ ...storeFontVars, paddingTop: "env(safe-area-inset-top)", background: tenant.pageBgColor || "#f9fafb" }}>
+    <div className="qc-storefront min-h-screen" style={{ ...storeFontVars, ...(fuenteTienda ? storeFontVarsFor(fuenteTienda.family) : {}), paddingTop: "env(safe-area-inset-top)", background: tenant.pageBgColor || "#f9fafb", ...(tenant.pageBgImageUrl ? { isolation: "isolate" as const } : {}) }}>
+      {/* Tipografía y foto de fondo elegidas en Configuración › Diseño */}
+      {fuenteTienda && <link rel="stylesheet" href={storeFontHref(fuenteTienda)} />}
+      {fuenteTienda && <style dangerouslySetInnerHTML={{ __html: `.qc-storefront,.qc-storefront *{font-family:${fuenteTienda.family}}` }} />}
+      {tenant.pageBgImageUrl && <div aria-hidden style={{ position: "fixed", inset: 0, zIndex: -1, pointerEvents: "none", background: bgPhotoLayer(tenant.pageBgImageUrl, tenant.pageBgColor || "#f9fafb", tenant.pageBgImageVeil ?? DEFAULT_BG_VEIL) }} />}
       {/* Overscroll (rubber-band) en la app: el documento pinta su fondo con el color
           del header, así al tirar hacia abajo no se ve el BLANCO detrás del status bar.
           Inline (no useEffect) para que aplique desde el primer paint, sin ventana blanca.

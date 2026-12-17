@@ -6,6 +6,8 @@ import { toast } from "sonner";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { parseStoreConfig, type EcommerceStoreConfig } from "@/lib/ecommerce/store-config";
 import MetaCapiToken from "@/components/ecommerce/MetaCapiToken";
+import StoreDesignPreview from "@/components/ecommerce/StoreDesignPreview";
+import { STORE_FONTS, BG_VEILS } from "@/lib/ecommerce/storeFonts";
 import ImpresionConfig from "@/components/ecommerce/ImpresionConfig";
 import HorarioEditor from "@/components/ecommerce/HorarioEditor";
 import CierresEditor from "@/components/ecommerce/CierresEditor";
@@ -75,6 +77,7 @@ export default function EcommerceConfiguracionPage() {
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [uploadingFav, setUploadingFav] = useState(false);
   const [uploadingBanner, setUploadingBanner] = useState(false);
+  const [uploadingBg, setUploadingBg] = useState(false);
   // Locales del dueño (para elegir qué POS prepara los pedidos de esta marca).
   const [ownerRestaurants, setOwnerRestaurants] = useState<{ id: string; name: string; branchName?: string | null }[]>([]);
   useEffect(() => {
@@ -177,6 +180,20 @@ export default function EcommerceConfiguracionPage() {
     } catch { toast.error("Error de conexión"); }
     setUploadingBanner(false);
   }
+  async function uploadBg(file: File) {
+    setUploadingBg(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("folder", "banners");
+      const res = await fetch("/api/upload", { method: "POST", body: fd });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok || !d.url) { toast.error(d.error || "No se pudo subir la foto"); setUploadingBg(false); return; }
+      patch({ pageBgImageUrl: d.url });
+      toast.success("Foto subida — recuerda Guardar");
+    } catch { toast.error("Error de conexión"); }
+    setUploadingBg(false);
+  }
   const togglePay = (m: string) => setCfg((c) => ({ ...c, paymentMethods: c.paymentMethods.includes(m) ? c.paymentMethods.filter((x) => x !== m) : [...c.paymentMethods, m] }));
 
   async function save() {
@@ -230,7 +247,19 @@ export default function EcommerceConfiguracionPage() {
       {loading ? (
         <CargaQC enLinea />
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 14, marginTop: 16 }}>
+        <div className={en("tienda", "diseno") ? "qcfg-grid" : undefined} style={{ display: "flex", flexDirection: "column", gap: 14, marginTop: 16 }}>
+          {/* Vista previa en vivo (en computador queda fija a la derecha mientras se ajusta) */}
+          {en("tienda", "diseno") && (
+          <section className="qcfg-prev" style={{ ...card, padding: "16px 14px 18px" }}>
+            <p style={{ fontFamily: F, fontSize: "0.82rem", fontWeight: 700, color: "var(--adm-text)", margin: "0 0 2px", textAlign: "center" }}>Así se ve tu tienda</p>
+            <p style={{ fontFamily: FB, fontSize: "0.72rem", color: "var(--adm-text3)", margin: "0 0 12px", textAlign: "center" }}>Cambia en vivo. Recuerda Guardar.</p>
+            <StoreDesignPreview
+              cfg={cfg}
+              nombre={(session as any)?.restaurant?.name ?? "Tu local"}
+              logoUrl={cfg.storeLogoUrl ?? (session as any)?.restaurant?.logoUrl ?? null}
+            />
+          </section>
+          )}
           {/* Tipos de entrega */}
           {en("tienda", "tienda") && (
           <section style={card}>
@@ -411,18 +440,6 @@ export default function EcommerceConfiguracionPage() {
               )}
               <ColorField label="Color de las categorías" value={cfg.categoryColor} onChange={(v) => patch({ categoryColor: v })} />
             </div>
-            {/* Preview */}
-            <div style={{ marginTop: 14, borderRadius: 12, overflow: "hidden", border: "1px solid var(--adm-card-border)" }}>
-              <div style={{ background: cfg.headerBgColor, padding: "10px 14px", fontFamily: F, fontWeight: 900, color: "#111" }}>Tu Local</div>
-              <div style={{ padding: "12px 14px", background: cfg.theme === "impact" ? "#0b0b0b" : cfg.pageBgColor }}>
-                <p style={{ fontFamily: F, fontSize: "0.72rem", fontWeight: 900, textTransform: "uppercase", letterSpacing: 1, color: cfg.categoryColor, margin: "0 0 6px" }}>Aperitivos</p>
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: "#fff", borderRadius: 10, padding: "8px 10px", border: "1px solid #eee" }}>
-                  <span style={{ fontFamily: FB, fontSize: "0.8rem", color: "#111", fontWeight: 700 }}>Gyozas</span>
-                  <span style={{ fontFamily: FB, fontSize: "0.8rem", fontWeight: 900, color: cfg.primaryColor }}>$5.900</span>
-                </div>
-                <button style={{ marginTop: 8, width: "100%", padding: "8px", borderRadius: 10, border: "none", background: cfg.primaryColor, color: "#fff", fontFamily: F, fontWeight: 800, fontSize: "0.8rem" }}>Continuar con mi pedido →</button>
-              </div>
-            </div>
           </section>
           )}
 
@@ -456,6 +473,71 @@ export default function EcommerceConfiguracionPage() {
                 accent={cfg.primaryColor}
               />
             </div>
+          </section>
+          )}
+
+          {/* Tipografía */}
+          {en("tienda", "diseno") && (
+          <section style={card}>
+            <SectionTitle icon={Palette} title="Tipografía" sub={cfg.theme === "impact" ? "El tema Impact usa su propia letra. Cambia a Base o Modern para elegir otra." : "La letra de toda tu tienda: nombres, descripciones, precios y botones."} />
+            {cfg.theme !== "impact" && (
+              <>
+                {/* eslint-disable-next-line @next/next/no-page-custom-font */}
+                <link rel="stylesheet" href={`https://fonts.googleapis.com/css2?${STORE_FONTS.map((f) => "family=" + f.google).join("&")}&display=swap`} />
+                <div className="qcfg-fonts">
+                  {[{ id: null as string | null, label: "La del tema", desc: cfg.theme === "modern" ? "DM Sans" : "Inter", family: cfg.theme === "modern" ? "'DM Sans', Inter, sans-serif" : "Inter, sans-serif" }, ...STORE_FONTS].map((f) => {
+                    const on = (cfg.storeFont ?? null) === f.id;
+                    return (
+                      <button key={f.id ?? "tema"} type="button" onClick={() => patch({ storeFont: f.id })} className={`qcfg-font${on ? " on" : ""}`} aria-pressed={on}>
+                        <span style={{ fontFamily: f.family }} className="qcfg-font-aa">Gyozas $5.900</span>
+                        <span className="qcfg-font-n">{f.label}</span>
+                        <span className="qcfg-font-d">{f.desc}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+          </section>
+          )}
+
+          {/* Foto de fondo */}
+          {en("tienda", "diseno") && (
+          <section style={card}>
+            <SectionTitle icon={ImageIcon} title="Foto de fondo" sub={cfg.theme === "impact" ? "El tema Impact tiene fondo oscuro fijo. Cambia a Base o Modern para usar una foto de fondo." : "Una foto detrás de tu carta (tu local, una textura, tu comida). Se cubre con un velo de tu color de fondo para que todo se lea bien."} />
+            {cfg.theme !== "impact" && (
+              <div style={{ marginTop: 12, display: "flex", flexDirection: "column", gap: 12 }}>
+                <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+                  <div style={{ width: 96, height: 64, borderRadius: 10, border: "1px solid var(--adm-card-border)", background: cfg.pageBgImageUrl ? `center/cover url("${cfg.pageBgImageUrl}")` : "var(--adm-hover)", display: "grid", placeItems: "center", flex: "none" }}>
+                    {!cfg.pageBgImageUrl && <ImageIcon size={18} color="var(--adm-text3)" />}
+                  </div>
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                    <label style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "9px 14px", borderRadius: 10, border: "1px solid var(--adm-card-border)", background: "var(--adm-card)", color: "var(--adm-text)", fontFamily: F, fontSize: "0.82rem", fontWeight: 700, cursor: uploadingBg ? "wait" : "pointer" }}>
+                      <Upload size={15} /> {uploadingBg ? "Subiendo…" : cfg.pageBgImageUrl ? "Cambiar foto" : "Subir foto"}
+                      <input type="file" accept="image/png,image/jpeg,image/webp" style={{ display: "none" }} disabled={uploadingBg}
+                        onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadBg(f); e.currentTarget.value = ""; }} />
+                    </label>
+                    {cfg.pageBgImageUrl && (
+                      <button type="button" onClick={() => patch({ pageBgImageUrl: null })} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "9px 14px", borderRadius: 10, border: "1px solid var(--adm-card-border)", background: "transparent", color: "var(--adm-text2)", fontFamily: F, fontSize: "0.82rem", fontWeight: 700, cursor: "pointer" }}>
+                        <XIcon size={15} /> Quitar
+                      </button>
+                    )}
+                  </div>
+                </div>
+                {cfg.pageBgImageUrl && (
+                  <div>
+                    <p style={{ fontFamily: FB, fontSize: "0.72rem", fontWeight: 700, color: "var(--adm-text3)", margin: "0 0 6px" }}>Cuánto se ve la foto</p>
+                    <div style={{ display: "inline-flex", gap: 6, flexWrap: "wrap" }}>
+                      {BG_VEILS.map((v) => {
+                        const on = Math.abs((cfg.pageBgImageVeil ?? 0.9) - v.value) < 0.01;
+                        return <button key={v.id} type="button" onClick={() => patch({ pageBgImageVeil: v.value })} className={`qcfg-chip${on ? " on" : ""}`} aria-pressed={on}>{v.label}</button>;
+                      })}
+                    </div>
+                  </div>
+                )}
+                <p style={{ fontFamily: FB, fontSize: "0.72rem", color: "var(--adm-text3)", margin: 0, lineHeight: 1.5 }}>Ideal: foto horizontal de unos 2000 px (JPG o WebP). Con «Suave» casi no compite con tus platos.</p>
+              </div>
+            )}
           </section>
           )}
 
@@ -947,6 +1029,16 @@ const CFG_CSS = `
 .qcfg-atx{color:var(--mute);flex:none}
 .qcfg-save{position:sticky;bottom:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:4px -6px 0;padding:12px 14px calc(12px + env(safe-area-inset-bottom,0px));background:rgba(255,255,255,.92);backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:14px;box-shadow:0 -6px 20px rgba(23,22,15,.06)}
 .qcfg-save span{font-size:13px;color:var(--ink3)}
+@media (min-width:960px){.qcfg-grid{display:grid!important;grid-template-columns:minmax(0,1fr) 300px;align-items:start;column-gap:16px;row-gap:0!important}.qcfg-grid>*{grid-column:1;margin-bottom:14px}.qcfg-grid>.qcfg-prev{grid-column:2;grid-row:1/span 40;position:sticky;top:12px}}
+.qcfg-fonts{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin-top:12px}
+.qcfg-font{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:11px 12px;border-radius:12px;border:1px solid var(--adm-card-border)!important;background:#fff!important;cursor:pointer;min-width:0}
+.qcfg-font:hover{border-color:#D6D3CD!important}
+.qcfg-font.on{background:#FFF4D6!important;border-color:#F7DD9A!important}
+.qcfg-font-aa{font-size:16px;font-weight:700;color:var(--adm-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;margin-bottom:4px}
+.qcfg-font-n{font-size:12.5px;font-weight:700;color:var(--adm-text2)}.qcfg-font.on .qcfg-font-n{color:#A86E00}
+.qcfg-font-d{font-size:11.5px;color:var(--adm-text3)}
+.qcfg-chip{padding:7px 14px;border-radius:999px;border:1px solid var(--adm-card-border)!important;background:#fff!important;font-size:13px;font-weight:600;color:var(--adm-text2);cursor:pointer}
+.qcfg-chip.on{background:#FFF4D6!important;border-color:#F7DD9A!important;color:#A86E00}
 .qcfg-save .q-btn{padding:11px 18px}
 @media (max-width:640px){.qcfg-tabs{-webkit-mask-image:linear-gradient(90deg,#000 82%,transparent);mask-image:linear-gradient(90deg,#000 82%,transparent);padding-right:28px}.qcfg-save span{display:none}.qcfg-save .q-btn{width:100%;justify-content:center}.qcfg section{padding:16px!important}}
 `;

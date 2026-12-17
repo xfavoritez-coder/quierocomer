@@ -4,6 +4,8 @@
 //  Vive en Restaurant.ecommerceStoreConfig (JSON).
 // ═══════════════════════════════════════════════════════════
 
+import { storeFontById, DEFAULT_BG_VEIL } from "./storeFonts";
+
 export const ALL_PAYMENT_METHODS = ["webpay", "flow", "mercadopago", "tuu", "efectivo", "transferencia", "tarjeta"] as const;
 export type PaymentMethod = (typeof ALL_PAYMENT_METHODS)[number];
 
@@ -52,6 +54,9 @@ export interface EcommerceStoreConfig {
   storeLogoUrl: string | null; // logo propio de la tienda ecommerce (null = usa el logo del local en configuración)
   faviconUrl: string | null; // favicon de la tienda y de la web de seguimiento (null = usa el logo)
   bannerUrl: string | null; // imagen de banner/hero de la tienda (tema base); null = sin banner
+  storeFont: string | null; // tipografía elegida (ver storeFonts.ts); null = la del tema
+  pageBgImageUrl: string | null; // foto de fondo de la tienda (temas claros), con velo del color de fondo
+  pageBgImageVeil: number; // cuánto cubre el velo la foto (0.4-0.97; 0.9 = suave)
   gtmId: string | null; // Google Tag Manager container id (ej: "GTM-XXXXXX"); null = sin GTM
   metaPixelId: string | null; // Meta (Facebook) Pixel ID (solo dígitos, 15-16 cifras); null = sin Pixel
   pageTitle: string | null; // <title> personalizado en Google (null = "{Nombre} · Pedir online")
@@ -253,6 +258,9 @@ export function parseStoreConfig(raw: unknown, fb: Fallback = {}): EcommerceStor
     storeLogoUrl: typeof o.storeLogoUrl === "string" && o.storeLogoUrl.trim() ? o.storeLogoUrl.trim() : null,
     faviconUrl: typeof o.faviconUrl === "string" && o.faviconUrl.trim() ? o.faviconUrl.trim() : null,
     bannerUrl: typeof o.bannerUrl === "string" && o.bannerUrl.trim() ? o.bannerUrl.trim() : null,
+    storeFont: storeFontById(typeof o.storeFont === "string" ? o.storeFont : null)?.id ?? null,
+    pageBgImageUrl: typeof o.pageBgImageUrl === "string" && /^https?:\/\//.test(o.pageBgImageUrl.trim()) ? o.pageBgImageUrl.trim() : null,
+    pageBgImageVeil: typeof o.pageBgImageVeil === "number" && o.pageBgImageVeil >= 0.4 && o.pageBgImageVeil <= 0.97 ? o.pageBgImageVeil : DEFAULT_BG_VEIL,
     gtmId: normalizeGtmId(o.gtmId),
     metaPixelId: typeof o.metaPixelId === "string" && o.metaPixelId.trim() ? o.metaPixelId.trim().replace(/\D/g, "").slice(0, 20) || null : null,
     pageTitle: typeof o.pageTitle === "string" && o.pageTitle.trim() ? o.pageTitle.trim().slice(0, 120) : null,

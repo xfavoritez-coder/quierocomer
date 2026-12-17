@@ -30,6 +30,9 @@ export interface StoreTenant {
   primaryColor: string;
   headerBgColor: string;
   pageBgColor: string;
+  storeFont?: string | null; // tipografía elegida (null = la del tema)
+  pageBgImageUrl?: string | null; // foto de fondo (temas claros)
+  pageBgImageVeil?: number;
   categoryColor: string;
   notesEnabled: boolean;
   itemNotesEnabled: boolean; // nota por producto en el modal (config tienda online)
@@ -229,7 +232,7 @@ export async function loadEcommerceTenant(slug: string, opts?: { previa?: boolea
   const avail = resolveAvailability(hours, { deliveryEnabled: store.deliveryEnabled, pickupEnabled: store.pickupEnabled });
   return {
     id: r.id, slug: r.slug, name: r.name, branchName: store.branchName, logoUrl: store.storeLogoUrl ?? r.logoUrl, bannerUrl: store.bannerUrl ?? r.orderingBannerUrl, appAndroidUrl: r.appAndroidUrl ?? null, appIosUrl: r.appIosUrl ?? null,
-    primaryColor: store.primaryColor, headerBgColor: store.headerBgColor, pageBgColor: store.pageBgColor, categoryColor: store.categoryColor, notesEnabled: store.notesEnabled, itemNotesEnabled: store.itemNotesEnabled, posShowDescriptions: store.posShowDescriptions,
+    primaryColor: store.primaryColor, headerBgColor: store.headerBgColor, pageBgColor: store.pageBgColor, storeFont: store.storeFont, pageBgImageUrl: store.pageBgImageUrl, pageBgImageVeil: store.pageBgImageVeil, categoryColor: store.categoryColor, notesEnabled: store.notesEnabled, itemNotesEnabled: store.itemNotesEnabled, posShowDescriptions: store.posShowDescriptions,
     address: direccionConDetalle(r.address, (r.ecommerceStoreConfig as { addressDetail?: string } | null)?.addressDetail), whatsapp: r.whatsapp, phone: r.phone,
     instagram: r.instagram, tiktok: (r as any).tiktok ?? null, facebook: (r as any).facebook ?? null, youtube: (r as any).youtube ?? null, googleMapsUrl: (r as any).googleMapsUrl ?? null, lat: r.lat ?? null, lng: r.lng ?? null, website: r.website, contactEmail: r.owner?.email ?? null, privacyEmail: store.privacyEmail, privacyPhone: store.privacyPhone, privacyAddress: store.privacyAddress, favoritesEnabled: store.favoritesEnabled, theme: store.theme, bannerProductIds: store.bannerProductIds, customDomain: store.customDomain, faviconUrl: store.faviconUrl, gtmId: store.gtmId, metaPixelId: store.metaPixelId, pageTitle: store.pageTitle, metaDescription: store.metaDescription, brandSlug: store.brandSlug,
     deliveryEnabled: avail.deliveryEnabled, pickupEnabled: avail.pickupEnabled,
@@ -475,6 +478,9 @@ export async function loadEcommerceStorefront(slug: string, opts?: { includeHidd
       primaryColor: store.primaryColor,
       headerBgColor: store.headerBgColor,
       pageBgColor: store.pageBgColor,
+      storeFont: store.storeFont,
+      pageBgImageUrl: store.pageBgImageUrl,
+      pageBgImageVeil: store.pageBgImageVeil,
       categoryColor: store.categoryColor,
       notesEnabled: store.notesEnabled,
       itemNotesEnabled: store.itemNotesEnabled,
