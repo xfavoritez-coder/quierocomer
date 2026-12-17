@@ -116,7 +116,8 @@ const P: Record<string, string> = {
   sort: '<path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/>',
   bag: '<path d="M5 8h14l-1 13H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>', cart: '<circle cx="9.5" cy="19.5" r="1.5"/><circle cx="17.5" cy="19.5" r="1.5"/><path d="M2.5 3.5h2.3l2.4 11.1a1.6 1.6 0 0 0 1.6 1.3h8.6a1.6 1.6 0 0 0 1.6-1.2L21 7.5H5.7"/>', bike: '<circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="M6 17h4l3-7h3l2 7M10 10h3"/>',
   walk: '<circle cx="13" cy="4.5" r="2"/><path d="m9 21 2-6 3 3v3M8 11l3-3 3 2 2 3M11 8l-1 6"/>', heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
-  nav: '<path d="m3 11 18-8-8 18-2-8z"/>', menu: '<path d="M4 7h16M4 12h16M4 17h16"/>', check: '<path d="m5 12 5 5 9-10"/>',
+  nav: '<path d="m3 11 18-8-8 18-2-8z"/>', ne: '<path d="M7 17 17 7M8 7h9v9"/>',
+  tel: '<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/>', menu: '<path d="M4 7h16M4 12h16M4 17h16"/>', check: '<path d="m5 12 5 5 9-10"/>',
   map: '<path d="m9 4-6 3v13l6-3 6 3 6-3V4l-6 3z"/><path d="M9 4v13M15 7v13"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   book: '<path d="M12 6.5C10.5 5 8 4.5 4 4.5v14c4 0 6.5.5 8 2 1.5-1.5 4-2 8-2v-14c-4 0-6.5.5-8 2z"/><path d="M12 6.5v14"/>',
   loc: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/>',
@@ -364,7 +365,6 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   const [vEnv, setVEnv] = useState(false);
   const [carts, setCarts] = useState<Record<string, CartItem[]>>({});
   const [sent, setSent] = useState<Record<string, number>>({});
-  const [quiero, setQuiero] = useState<Record<string, boolean>>({});
   const [modal, setModal] = useState<Modal>(null);
   const [pila, setPila] = useState<Ficha[]>([]);
   const pilaRef = useRef<Ficha[]>([]);
@@ -461,7 +461,6 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     const valid = new Set(data.locales.filter((l) => l.cli).map((l) => l.id));
     setCarts(Object.fromEntries(Object.entries(c.carts || {}).filter(([k, v]) => valid.has(k) && v?.length)));
     setSent(c.sent || {});
-    setQuiero(leer("qc-demo-quiero", {}));
     setValoradas(leer("qc-demo-val", {}));
     const pd = leer<unknown>("qc-demo-pedidos", []), gs = leer<unknown>("qc-demo-gusto", []);
     setPedidos(Array.isArray(pd) ? pd.filter((x) => x && Array.isArray(x.it)).slice(0, 12) : []);
@@ -473,7 +472,6 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   }, [data.locales]);
   useEffect(() => { if (listo.current) guardar("qc-demo-pref", { mode, place }); }, [mode, place]);
   useEffect(() => { if (listo.current) guardar("qc-demo-carts", { carts, sent }); }, [carts, sent]);
-  useEffect(() => { if (listo.current) guardar("qc-demo-quiero", quiero); }, [quiero]);
   useEffect(() => { if (listo.current) guardar("qc-demo-pedidos", pedidos); }, [pedidos]);
   useEffect(() => { if (listo.current) guardar("qc-demo-gusto", gusto); }, [gusto]);
   useEffect(() => { if (listo.current) guardar("qc-demo-vis", abiertos); }, [abiertos]);
@@ -878,14 +876,19 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     const l = loc(d.l);
     // Ya en el carrito: el + se convierte ahí mismo en − 1 + (el + queda donde estaba y crece hacia la izquierda).
     const enQt = puedeAgregar(d.l) && !d.so && qty(d) > 0 && d.oq === 0;
-    let act: React.ReactNode = null;
-    if (puedeAgregar(d.l)) act = d.so ? <span className="scb">Agotado</span> : enQt ? stepper(d, "qf") : <div className="add" role="button" aria-label="Agregar" onClick={(e) => { e.stopPropagation(); inc(d); }}><Ic n="plus" s={18} c="#fff" w={2.8} /></div>;
+    // El «+» va sobre la foto, abajo a la derecha, blanco (dueño, dic 2026, opción 2); con el plato en el carro, ahí mismo
+    // queda el − 1 +. «Agotado» sigue junto al precio.
+    let act: React.ReactNode = null, enFoto: React.ReactNode = null;
+    if (puedeAgregar(d.l)) {
+      if (d.so) act = <span className="scb">Agotado</span>;
+      else enFoto = enQt ? stepper(d, "qf") : <div className="fadd" role="button" aria-label="Agregar" onClick={(e) => { e.stopPropagation(); inc(d); }}><Ic n="plus" s={20} c="#44403C" w={2.6} /></div>;
+    }
     const pc = pct(d);
     // Si no se puede pedir, lo dice este texto gris (sin otra etiqueta al lado).
     const est = sinLinea ? null : (pub && l.cli && mode !== "local" && !puedeAgregar(d.l) && !estCorto(l) ? "No disponible" : null) || lineaDc(l);
     return (
       <div key={d.id} className="dc" onClick={() => verPlato(d)}>
-        <div className="ph"><img src={img(d.im)} alt="" loading="lazy" />{rk ? <span className="rkp"><Fire s={12} />{rk === 1 ? "El más pedido" : `${rk}.º más pedido`}</span> : pc >= 5 ? <span className="dsc">-{pc}%</span> : null}</div>
+        <div className="ph"><img src={img(d.im)} alt="" loading="lazy" />{rk ? <span className="rkp"><Fire s={12} />{rk === 1 ? "El más pedido" : `${rk}.º más pedido`}</span> : pc >= 5 ? <span className="dsc">-{pc}%</span> : null}{enFoto}</div>
         {nombre(d)}
         {en ? <span className="mpc"><Fire s={12} />Más pedido en {en}</span> : null}
         {est ? <div className="dst">{est}</div> : null}
@@ -893,11 +896,27 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
       </div>
     );
   };
-  const quieroBtn = (id: string) => (
-    <button className="gh" style={quiero[id] ? { color: "#A86E00", borderColor: "#F7DD9A", background: "#FFF4D6" } : undefined} onClick={(e) => { e.stopPropagation(); setQuiero((x) => ({ ...x, [id]: !x[id] })); }}>
-      <Ic n={quiero[id] ? "check" : "heart"} s={14} /> {quiero[id] ? "Anotado" : "Quiero pedir aquí"}
-    </button>
-  );
+  // Acciones de un local donde no se pide por QuieroComer (dueño, dic 2026, diseño B): una lista con a dónde lleva cada
+  // opción. Pedir online (su web, Justo, Uber Eats…) si la tiene, Llamar si hay teléfono y Cómo llegar.
+  const telVer = (t: string) => { const d = t.replace(/\D/g, ""); const m = d.match(/^(?:56)?(9)(\d{4})(\d{4})$/); return m ? `+56 ${m[1]} ${m[2]} ${m[3]}` : t; };
+  const accLocal = (l: MkLocal & { km?: number | null }) => {
+    const host = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } };
+    const fila = (k: string, href: string, ic: string, t: string, sub: string, ext: boolean) => (
+      <a key={k} className="la-r" href={href} {...(ext ? { target: "_blank", rel: "noopener noreferrer" } : {})} onClick={(e) => e.stopPropagation()}>
+        <span className="la-ic"><Ic n={ic} s={17} /></span>
+        <span className="la-t"><b>{t}</b>{sub ? <span className="ell">{sub}</span> : null}</span>
+        <Ic n={ext ? "ne" : "right"} s={16} c="#C7C3BE" />
+      </a>
+    );
+    const w = l.web;
+    return (
+      <div className="la">
+        {w ? fila("w", w.u, w.pide ? "bag" : "ext", w.pide ? "Pedir online" : "Su página web", (w.por ? `En ${w.por} · ` : "") + host(w.u), true) : null}
+        {l.tel ? fila("t", `tel:${l.tel}`, "tel", "Llamar", telVer(l.tel), false) : null}
+        {fila("m", mapsUrl(l), "nav", "Cómo llegar", [l.dir, l.km != null ? kmTxt(l.km) : ""].filter(Boolean).join(" · "), true)}
+      </div>
+    );
+  };
   const ritem = (d: MkPlato) => {
     const l = loc(d.l);
     let bt: React.ReactNode;
@@ -1735,8 +1754,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
           {cerrado ? <div className="fp-nt"><Ic n="clock" s={15} c="#A8A29E" w={2.4} /><span>{estadoTxt(l) || "Cerrado ahora"}. {l.prog ? "Puedes agregarlo y elegir la hora al pagar." : "Puedes agregarlo; te guardamos el carrito para cuando abra."}</span></div> : null}
           {!l.cli && mode !== "local" ? (
             <>
-              <div className="fp-nt"><span>Este local todavía no recibe pedidos por QuieroComer.</span></div>
-              <div className="fp-acts"><a className="gh" href={mapsUrl(l)} target="_blank" rel="noopener noreferrer"><Ic n="nav" s={15} /> Cómo llegar</a>{quieroBtn(l.id)}</div>
+              {accLocal(l)}
             </>
           ) : null}
           {act ? <div className="fp-act">{act}</div> : null}
@@ -1782,11 +1800,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
           {l.dir ? <div className="lz-dir">{l.dir}</div> : null}
           {cerrado ? <div className="lz-nt">{l.prog ? "Puedes armar tu pedido y elegir la hora al pagar." : "Puedes armar tu pedido; te lo guardamos para cuando abra."}</div> : null}
           {mode === "local" || !l.cli ? (
-            <div className="lz-acts">
-              <a className="gh" href={mapsUrl(l)} target="_blank" rel="noopener noreferrer"><Ic n="nav" s={15} /> Cómo llegar</a>
-              {l.carta ? <a className="gh" href={l.carta} target="_blank" rel="noopener noreferrer"><Ic n="book" s={15} /> Carta completa</a> : null}
-              {!l.cli ? quieroBtn(id) : null}
-            </div>
+            accLocal(l)
           ) : null}
         </div>
         {porCat.length > 1 ? <nav className="lz-cats" aria-label="Categorías"><div>{porCat.map(([c], i) => <button type="button" key={c + i} onClick={() => ir(i)}>{c}</button>)}</div></nav> : <div className="lz-sep" />}

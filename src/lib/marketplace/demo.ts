@@ -46,6 +46,8 @@ export interface MkLocal {
   fee: MkFee;
   carta: string; // link a la carta (QR) del local
   cats: string[]; // categorías de su carta (en orden)
+  tel?: string | null; // teléfono para «Llamar» (solo dígitos y +)
+  web?: { u: string; pide: boolean; por: string | null } | null; // su web; pide = sirve para pedir online (Justo, Uber Eats…)
 }
 
 export interface MkPlato {
@@ -146,11 +148,29 @@ const pedidosReales = unstable_cache(async (ids: string[]): Promise<{ pop: Recor
   return { pop, jun };
 }, ["mk-demo-pedidos-v1"], { revalidate: 900 });
 
+// Plataformas donde el local recibe pedidos online (para «Pedir online · En Justo»).
+const PLATAFORMAS: [RegExp, string][] = [
+  [/getjusto\.com|justo\.cl|justo\.pe/i, "Justo"], [/mercat\.cl|mer-cat\.com/i, "Mercat"], [/rappi\.c/i, "Rappi"],
+  [/ubereats\.com/i, "Uber Eats"], [/pedidosya\./i, "PedidosYa"], [/(^|\.)fu\.do/i, "Fudo"],
+];
+const PROVEEDOR_PIDE: Record<string, string> = { Justo: "Justo", Mercat: "Mercat", Rappi: "Rappi", UberEats: "Uber Eats" };
+// Web del local (de /admin/proveedores): si es de una plataforma de pedidos o está marcada como link de pedidos, es «Pedir online».
+function webDe(website: string | null, esPedido: boolean, proveedor: string | null): MkLocal["web"] {
+  const w = (website || "").trim();
+  if (!w) return null;
+  let u: URL;
+  try { u = new URL(/^https?:\/\//i.test(w) ? w : `https://${w}`); } catch { return null; }
+  if (u.protocol !== "https:" && u.protocol !== "http:") return null;
+  const por = PLATAFORMAS.find(([re]) => re.test(u.hostname))?.[1] ?? (esPedido && proveedor ? PROVEEDOR_PIDE[proveedor] ?? null : null);
+  return { u: u.toString(), pide: esPedido || !!por, por };
+}
+const telDe = (t: string | null) => { const x = (t || "").replace(/[^\d+]/g, ""); return x.replace(/\D/g, "").length >= 8 ? x : null; };
+
 async function construir(): Promise<MkData> {
   // ── Locales con Tienda online ──────────────────────────────
   const tiendas = await prisma.restaurant.findMany({
     where: { isActive: true, isDemo: false, isInternal: false, ecommerceEnabled: true },
-    select: { slug: true, ecommerceStoreConfig: true, googleRating: true, dietType: true },
+    select: { slug: true, ecommerceStoreConfig: true, googleRating: true, dietType: true, phone: true },
   });
   const visibles = tiendas.filter((t) => !(t.ecommerceStoreConfig as { hiddenBranch?: boolean } | null)?.hiddenBranch);
 
@@ -198,6 +218,7 @@ async function construir(): Promise<MkData> {
       fee,
       carta: `/qr/${tn.slug}?carta=1`,
       cats: d.categories.map((c) => c.name),
+      tel: telDe(t.phone),
     });
     for (const p of prods.slice(0, MAX_PLATOS_TIENDA)) {
       platos.push({
@@ -229,7 +250,7 @@ async function construir(): Promise<MkData> {
     },
     select: {
       id: true, slug: true, name: true, logoUrl: true, lat: true, lng: true, commune: true, address: true,
-      googleRating: true, dietType: true, ecommerceStoreConfig: true,
+      googleRating: true, dietType: true, ecommerceStoreConfig: true, phone: true, website: true, websiteIsOrderUrl: true, cartaProvider: true,
       dishes: {
         where: { isActive: true, deletedAt: null, hiddenFromFeed: false, appOnly: false, price: { gt: 0 }, photos: { isEmpty: false }, category: { isActive: true, dishType: { not: "drink" } } },
         select: { id: true, name: true, description: true, price: true, discountPrice: true, photos: true, dishDiet: true, category: { select: { name: true } } },
@@ -252,6 +273,7 @@ async function construir(): Promise<MkData> {
       r: r.googleRating ?? null, cli: false, veg: r.dietType === "VEGAN", open: true, estado: null,
       del: false, pick: false, tDel: null, tPick: null, minDel: 0, minPick: 0, fee: null,
       carta: `/qr/${r.slug}?carta=1`, cats: [...new Set(ds.map((x) => x.category.name))],
+      tel: telDe(r.phone), web: webDe(r.website, r.websiteIsOrderUrl, r.cartaProvider),
     });
     for (const x of ds) {
       const oferta = x.discountPrice && x.discountPrice > 0 && x.discountPrice < x.price ? x.discountPrice : null;
@@ -287,4 +309,4 @@ async function construir(): Promise<MkData> {
 }
 
 /** Datos del marketplace, cacheados 60 s (abierto/cerrado se refresca cada minuto). */
-export const cargarMarketplace = unstable_cache(construir, ["mk-demo-v7"], { revalidate: 60, tags: ["mk-demo"] });
+export const cargarMarketplace = unstable_cache(construir, ["mk-demo-v8"], { revalidate: 60, tags: ["mk-demo"] });
