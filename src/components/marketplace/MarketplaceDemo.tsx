@@ -249,6 +249,7 @@ const azar = (semilla: number) => {
 const NO_MURO = /bebida|bebestible|jugo|agua|gaseosa|cerveza|vino|trago|coctel|salsa|agregado|adicional|extra|topping|aderezo/;
 const STOP = new Set("de con y el la los las en un una para que quiero comer algo rico me unos unas al del".split(" "));
 
+const FRASES_BUSCAR = ["¿Qué quieres comer hoy?", "¿Qué quieres comer?", "¿Qué se te antoja?", "¿Qué comemos?", "¿Qué comer?"];
 // Nombre + hojita de vegano: la hoja va pegada a la última palabra, así nunca queda sola en otra línea.
 const conHoja = (n: string, h: React.ReactNode) => {
   if (!h) return n;
@@ -384,6 +385,26 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   const [geoBusy, setGeoBusy] = useState(false);
   // Pantalla angosta (celular): en el mapa completo los pines muestran solo el logo para no taparse.
   const [narrow, setNarrow] = useState(false);
+  // Texto del buscador: la frase más larga que quepa entera (nunca con «…»); en celulares angostos, una más corta.
+  const [busEl, setBusEl] = useState<HTMLInputElement | null>(null);
+  const [busPh, setBusPh] = useState(FRASES_BUSCAR[1]);
+  useEffect(() => {
+    const el = busEl;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ctx = document.createElement("canvas").getContext("2d");
+    const medir = () => {
+      if (!ctx) return;
+      const cs = getComputedStyle(el);
+      ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      const libre = el.clientWidth - 2;
+      const f = FRASES_BUSCAR.find((t) => ctx.measureText(t).width <= libre) ?? FRASES_BUSCAR[FRASES_BUSCAR.length - 1];
+      setBusPh((x) => (x === f ? x : f));
+    };
+    const ro = new ResizeObserver(medir);
+    ro.observe(el);
+    document.fonts?.ready.then(medir).catch(() => {});
+    return () => ro.disconnect();
+  }, [busEl]);
   useEffect(() => {
     const mq = window.matchMedia("(max-width: 700px)");
     const f = () => setNarrow(mq.matches); f();
@@ -902,15 +923,15 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   const accLocal = (l: MkLocal & { km?: number | null }) => {
     const host = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } };
     const fila = (k: string, href: string, ic: string, t: string, sub: string, ext: boolean) => (
-      <a key={k} className="la-r" href={href} {...(ext ? { target: "_blank", rel: "noopener noreferrer" } : {})} onClick={(e) => e.stopPropagation()}>
-        <span className="la-ic"><Ic n={ic} s={17} /></span>
-        <span className="la-t"><b>{t}</b>{sub ? <span className="ell">{sub}</span> : null}</span>
+      <a key={k} className="lacc-r" href={href} {...(ext ? { target: "_blank", rel: "noopener noreferrer" } : {})} onClick={(e) => e.stopPropagation()}>
+        <span className="lacc-ic"><Ic n={ic} s={17} /></span>
+        <span className="lacc-t"><b>{t}</b>{sub ? <span className="ell">{sub}</span> : null}</span>
         <Ic n={ext ? "ne" : "right"} s={16} c="#C7C3BE" />
       </a>
     );
     const w = l.web;
     return (
-      <div className="la">
+      <div className="lacc">
         {w ? fila("w", w.u, w.pide ? "bag" : "ext", w.pide ? "Pedir online" : "Su página web", (w.por ? `En ${w.por} · ` : "") + host(w.u), true) : null}
         {l.tel ? fila("t", `tel:${l.tel}`, "tel", "Llamar", telVer(l.tel), false) : null}
         {fila("m", mapsUrl(l), "nav", "Cómo llegar", [l.dir, l.km != null ? kmTxt(l.km) : ""].filter(Boolean).join(" · "), true)}
@@ -2369,7 +2390,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
               <a className="qc qcp" href="/demo" onClick={(e) => { e.preventDefault(); scrollTo({ top: 0, behavior: "smooth" }); }} aria-label="QuieroComer, volver arriba" tabIndex={topPg ? 0 : -1}><img src="/logo.png" alt="" /></a>
               <form className="sbox" onSubmit={(e) => { e.preventDefault(); go(qIn); }}>
                 <Ic n="search" s={18} c="#A8A29E" />
-                <input value={qIn} onChange={(e) => setQIn(e.target.value)} enterKeyHint="search" placeholder={narrow ? "Buscar platos" : "Busca sushi, ramen, una hamburguesa…"} aria-label="Buscar platos o restaurantes" />
+                <input ref={setBusEl} value={qIn} onChange={(e) => setQIn(e.target.value)} enterKeyHint="search" placeholder={busPh} aria-label="¿Qué quieres comer? Busca platos o restaurantes" />
                 {/* Celular: la ubicación va dentro del buscador (opción D); en el computador sigue al lado del logo */}
                 <span className="sdv" aria-hidden="true" />
                 {locBtn("sloc")}

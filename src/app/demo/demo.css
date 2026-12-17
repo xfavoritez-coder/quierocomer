@@ -1512,15 +1512,15 @@
 .mk .lz-f{margin-top:auto;padding-top:8px}
 
 /* Acciones de un local donde no se pide por QuieroComer (dic 2026, diseño B): lista con a dónde lleva cada opción. */
-.mk .la{margin-top:16px;border:1px solid var(--b2);border-radius:16px;overflow:hidden;background:#fff;text-align:left}
-.mk .la-r{display:flex;align-items:center;gap:12px;padding:12px 14px;color:inherit;text-decoration:none;border-top:1px solid #F1EFEC;transition:background .15s}
-.mk .la-r:first-child{border-top:0}
-@media (hover:hover){.mk .la-r:hover{background:#FAF9F7}}
-.mk .la-ic{flex:none;width:36px;height:36px;border-radius:50%;background:#F5F4F1;color:#57534E;display:flex;align-items:center;justify-content:center}
-.mk .la-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
-.mk .la-t b{font-size:14.5px;font-weight:700;color:#44403C}
-.mk .la-t span{font-size:12.5px;color:#A8A29E}
-.mk .lz-hd .la{max-width:460px}
+.mk .lacc{margin-top:16px;border:1px solid var(--b2);border-radius:16px;overflow:hidden;background:#fff;text-align:left}
+.mk .lacc-r{display:flex;align-items:center;gap:12px;padding:12px 14px;color:inherit;text-decoration:none;border-top:1px solid #F1EFEC;transition:background .15s}
+.mk .lacc-r:first-child{border-top:0}
+@media (hover:hover){.mk .lacc-r:hover{background:#FAF9F7}}
+.mk .lacc-ic{flex:none;width:36px;height:36px;border-radius:50%;background:#F5F4F1;color:#57534E;display:flex;align-items:center;justify-content:center}
+.mk .lacc-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.mk .lacc-t b{font-size:14.5px;font-weight:700;color:#44403C}
+.mk .lacc-t span{font-size:12.5px;color:#A8A29E}
+.mk .lz-hd .lacc{max-width:460px}
 
 /* «+» de la tarjeta sobre la foto, abajo a la derecha (dic 2026, opción 2); con el plato en el carro, el − 1 + en una
    pastilla blanca en el mismo lugar. */
