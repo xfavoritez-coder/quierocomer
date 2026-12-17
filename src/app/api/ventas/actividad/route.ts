@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSellerFromRequest } from "@/lib/ventas/session";
-import { VENTAS_RID, rangoDiaChile, hoyChile } from "@/lib/ventas/actividad";
+import { VENTAS_RID, ocultoEnActividad, rangoDiaChile, hoyChile } from "@/lib/ventas/actividad";
 import { estadoCrm } from "@/lib/ventas/crm";
 
 export const runtime = "nodejs";
@@ -64,6 +64,8 @@ export async function GET(req: NextRequest) {
   const leads = ids.size ? await prisma.lead.findMany({ where: { id: { in: [...ids] } }, select: { id: true, localName: true, crmNotes: true } }) : [];
   const nombre = new Map(leads.map((l) => [l.id, l.localName]));
 
+  // Vendedores ocultos de la pantalla de actividad (p. ej. Alfredo): no se muestran ni sus registros.
+  const ocultos = new Set(sellers.filter((x) => ocultoEnActividad(x.name)).map((x) => x.id));
   const items: Item[] = [];
   const push = (it: Item) => items.push(it);
 
@@ -112,8 +114,8 @@ export async function GET(req: NextRequest) {
   // La actividad propia no se muestra (dueño, dic 2026): quien mira Equipo › Actividad ve solo a los demás.
   return NextResponse.json({
     dia,
-    sellers: sellers.filter((x) => x.id !== me.id).map((x) => ({ id: x.id, name: x.name, role: x.role, active: x.active, lastLoginAt: x.lastLoginAt?.toISOString() ?? null })),
-    items: items.filter((i) => i.sellerId !== me.id).slice(0, 3000),
+    sellers: sellers.filter((x) => x.id !== me.id && !ocultoEnActividad(x.name)).map((x) => ({ id: x.id, name: x.name, role: x.role, active: x.active, lastLoginAt: x.lastLoginAt?.toISOString() ?? null })),
+    items: items.filter((i) => i.sellerId !== me.id && !ocultos.has(i.sellerId)).slice(0, 3000),
   });
 }
 

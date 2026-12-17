@@ -6,6 +6,11 @@ import { prisma } from "@/lib/prisma";
 // acción). Acciones: ventas_login, ventas_vista, ventas_clic, ventas_link, ventas_fin.
 export const VENTAS_RID = "_ventas";
 
+// Vendedores que no se muestran en la pantalla de actividad del equipo (dueño, dic 2026: ver solo a los vendedores
+// que importa seguir). Por nombre, en minúsculas y sin espacios al borde.
+const OCULTOS_ACTIVIDAD = new Set(["alfredo"]);
+export const ocultoEnActividad = (nombre: string) => OCULTOS_ACTIVIDAD.has(nombre.trim().toLowerCase());
+
 export function registrarVentas(sellerId: string, accion: string, details: Record<string, unknown> = {}) {
   prisma.panelActivity
     .create({ data: { restaurantId: VENTAS_RID, action: `ventas_${accion}`, details: { sellerId, ...details } } })
