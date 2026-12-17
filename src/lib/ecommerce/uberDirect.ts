@@ -3,10 +3,16 @@
 //  Credenciales por restaurante desde ecommerceConfig.uberDirect.
 //  Flujo: OAuth (client_credentials) → crear entrega → webhooks de estado.
 // ═══════════════════════════════════════════════════════════
+import { randomUUID } from "crypto";
 import { parseEcommerceConfig } from "@/lib/ecommerce/config";
 
 const LOGIN_URL = "https://login.uber.com/oauth/v2/token";
 const API_BASE = "https://api.uber.com/v1";
+
+// Uber exige REUSAR el token OAuth, no pedir uno por request (si no, dispara
+// alertas de "API abuse" y pueden restringir la cuenta). Caché en memoria del
+// proceso por clientId; en Vercel dura lo que viva la lambda caliente.
+const tokenCache = new Map<string, { token: string; exp: number }>();
 
 export interface UberCreds {
   customerId?: string;
@@ -24,9 +30,12 @@ export function uberConfigured(creds: UberCreds): boolean {
   return !!(creds.customerId && creds.clientId && creds.clientSecret);
 }
 
-/** OAuth client_credentials → access token. */
+/** OAuth client_credentials → access token (cacheado y reusado hasta ~expirar). */
 export async function uberToken(creds: UberCreds): Promise<string | null> {
   if (!creds.clientId || !creds.clientSecret) return null;
+  const now = Date.now();
+  const cached = tokenCache.get(creds.clientId);
+  if (cached && cached.exp > now + 60_000) return cached.token; // margen de 60s antes de expirar
   try {
     const res = await fetch(LOGIN_URL, {
       method: "POST",
@@ -39,7 +48,12 @@ export async function uberToken(creds: UberCreds): Promise<string | null> {
       }).toString(),
     });
     const data = await res.json().catch(() => ({} as Record<string, unknown>));
-    return (data as { access_token?: string }).access_token || null;
+    const token = (data as { access_token?: string }).access_token || null;
+    if (token) {
+      const ttl = typeof (data as { expires_in?: number }).expires_in === "number" ? (data as { expires_in: number }).expires_in : 2592000;
+      tokenCache.set(creds.clientId, { token, exp: now + ttl * 1000 });
+    }
+    return token;
   } catch {
     return null;
   }
@@ -168,9 +182,18 @@ export interface CreateDeliveryParams {
   dropoffLng?: number | null;
   dropoffCity?: string | null;
   dropoffNotes?: string | null;
-  manifestItems: { name: string; quantity: number }[];
-  manifestTotalValue: number; // CLP
-  externalId: string;
+  pickupNotes?: string | null; // instrucciones para el courier al retirar (nº local, piso, etc.)
+  // price = precio UNITARIO del ítem en CLP (para reembolsos parciales). La suma de
+  // price×quantity debe cuadrar con manifestTotalValue. size = tamaño t-shirt de Uber.
+  manifestItems: { name: string; quantity: number; price?: number; size?: "small" | "medium" | "large" | "xlarge" }[];
+  manifestTotalValue: number; // CLP (valor total del pedido, para reembolso completo)
+  externalId: string; // id interno del pedido (no visible al courier)
+  manifestReference?: string; // nº de pedido VISIBLE al courier/local (default: externalId)
+  externalStoreId?: string; // id del local → Uber mapea la tienda (siempre el mismo por local)
+  deliverableAction?: "deliverable_action_meet_at_door" | "deliverable_action_leave_at_door";
+  undeliverableAction?: "return" | "leave_at_door" | "discard"; // qué hacer si no se puede entregar
+  idempotencyKey?: string; // estable por intento de entrega (reusar en reintentos 5XX)
+  pickupVerifyPicture?: boolean; // exigir foto al retirar en el local
   quoteId?: string | null; // fija el precio cotizado (del delivery_quote), opcional
 }
 
@@ -179,6 +202,25 @@ export interface CreateDeliveryResult {
   delivery?: CourierInfo;
   error?: string;
   raw?: unknown;
+}
+
+/**
+ * Arma los manifest_items con precio UNITARIO, pero solo si la suma (precio×cant.)
+ * cuadra con el valor total del pedido. Si no cuadra (p. ej. el total incluye el
+ * despacho, o el ítem guarda el total de línea), manda los ítems SIN precio para no
+ * provocar descuadres de reembolso. `unit` es el precio por unidad en CLP.
+ */
+export function buildManifestItems(
+  raw: { name: string; quantity: number; unit?: number | null }[],
+  totalValue: number,
+): { name: string; quantity: number; price?: number }[] {
+  const sum = raw.reduce((s, it) => s + (it.unit && it.unit > 0 ? Math.round(it.unit) * Math.max(1, it.quantity) : NaN), 0);
+  const reconciles = Number.isFinite(sum) && Math.abs(sum - Math.round(totalValue)) <= raw.length; // tolerancia de redondeo
+  return raw.map((it) => ({
+    name: it.name,
+    quantity: Math.max(1, it.quantity),
+    ...(reconciles && it.unit && it.unit > 0 ? { price: Math.round(it.unit) } : {}),
+  }));
 }
 
 /** Crea una entrega en Uber Direct. */
@@ -196,15 +238,28 @@ export async function uberCreateDelivery(creds: UberCreds, params: CreateDeliver
     dropoff_name: params.dropoffName,
     dropoff_address: uberAddress(params.dropoffAddress, dropoffCity),
     dropoff_phone_number: uberPhone(params.dropoffPhone),
-    manifest_items: params.manifestItems.map((it) => ({ name: it.name.slice(0, 60), quantity: it.quantity, size: "small" })),
+    manifest_items: params.manifestItems.map((it) => ({
+      name: it.name.slice(0, 60),
+      quantity: it.quantity,
+      size: it.size || "small",
+      // CLP no tiene decimales → precio en pesos, no ×100. Solo si es un unitario válido (>0).
+      ...(typeof it.price === "number" && it.price > 0 ? { price: Math.round(it.price) } : {}),
+    })),
     // CLP no tiene decimales → se envía el monto en su unidad mínima (peso), no ×100.
     manifest_total_value: Math.max(1, Math.round(params.manifestTotalValue)),
     external_id: params.externalId,
+    manifest_reference: (params.manifestReference || params.externalId).slice(0, 40), // visible al courier
+    idempotency_key: params.idempotencyKey || randomUUID(), // evita entregas duplicadas en reintentos
+    deliverable_action: params.deliverableAction || "deliverable_action_meet_at_door",
+    undeliverable_action: params.undeliverableAction || "return", // por defecto: devolver al local
     pickup_ready_dt: new Date().toISOString(),
     ...(params.quoteId ? { quote_id: params.quoteId } : {}),
     // Verificación en la entrega: PIN de 4 dígitos (respaldo del cliente) + foto.
     dropoff_verification: { pincode: { enabled: true }, picture: true },
+    ...(params.pickupVerifyPicture ? { pickup_verification: { picture: true } } : {}),
+    ...(params.externalStoreId ? { external_store_id: params.externalStoreId } : {}),
     ...(params.pickupLat != null && params.pickupLng != null ? { pickup_latitude: params.pickupLat, pickup_longitude: params.pickupLng } : {}),
+    ...(params.pickupNotes ? { pickup_notes: params.pickupNotes.slice(0, 280) } : {}),
     ...(params.dropoffNotes ? { dropoff_notes: params.dropoffNotes.slice(0, 280) } : {}),
     ...(params.dropoffLat != null && params.dropoffLng != null ? { dropoff_latitude: params.dropoffLat, dropoff_longitude: params.dropoffLng } : {}),
   };
@@ -295,14 +350,15 @@ export async function uberGetDelivery(creds: UberCreds, deliveryId: string): Pro
   }
 }
 
-/** Cancela una entrega. */
-export async function uberCancelDelivery(creds: UberCreds, deliveryId: string): Promise<{ ok: boolean; error?: string }> {
+/** Cancela una entrega. `reason` es opcional (si se envía, Uber lo registra para análisis). */
+export async function uberCancelDelivery(creds: UberCreds, deliveryId: string, reason?: string): Promise<{ ok: boolean; error?: string }> {
   const token = await uberToken(creds);
   if (!token) return { ok: false, error: "No se pudo autenticar con Uber" };
   try {
     const res = await fetch(`${API_BASE}/customers/${creds.customerId}/deliveries/${deliveryId}/cancel`, {
       method: "POST",
-      headers: { Authorization: `Bearer ${token}` },
+      headers: reason ? { "Content-Type": "application/json", Authorization: `Bearer ${token}` } : { Authorization: `Bearer ${token}` },
+      ...(reason ? { body: JSON.stringify({ cancellation_reason: reason }) } : {}),
     });
     return { ok: res.ok, error: res.ok ? undefined : `HTTP ${res.status}` };
   } catch (err) {
