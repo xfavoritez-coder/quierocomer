@@ -7,7 +7,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { getPricing } from "@/lib/pricing";
-import { sincronizarModulos } from "@/lib/billing/subscription-helpers";
+import { calculateMonthlyTotal, sincronizarModulos } from "@/lib/billing/subscription-helpers";
 import { bonosDe, montoBono } from "@/lib/billing/bonos";
 import { incluidosDePlanes } from "@/lib/precios/catalogo";
 
@@ -79,6 +79,26 @@ export async function totalConItems(restaurantId: string, items: ItemSel[]): Pro
     totalNet -= montoBono(subtotal, totalNet, items.filter((i) => bonif.has(i.itemId)).reduce((s, i) => s + precio(i.itemId), 0));
   }
   return { totalNet, totalGross: Math.round(totalNet * (1 + IVA_RATE)) };
+}
+
+/**
+ * Cambio de plan con el período pagado vigente (dueño, dic 2026: «Todas las sucursales» cobraba el mes completo al
+ * sumar un módulo). Misma regla que Mi suscripción de una sucursal (/api/billing/plan/pagar, «prorrateo»): se cobra
+ * solo la diferencia mensual por los días que quedan de su ciclo y el período no se mueve.
+ * null = no corresponde (vencida, en prueba, sin plan o precio acordado): se cobra el mes completo como siempre.
+ */
+export async function prorrateoCambio(
+  r: { id: string; subscriptionStatus: string; currentPeriodEnd: Date | null; billingCustomPrice: number | null; billingExempt?: boolean },
+  nuevoNet: number,
+): Promise<{ neto: number; bruto: number; quedan: number; hasta: string } | null> {
+  const fin = r.currentPeriodEnd ? new Date(r.currentPeriodEnd) : null;
+  const ahora = Date.now();
+  if (r.billingExempt || r.billingCustomPrice != null || r.subscriptionStatus !== "ACTIVE" || !fin || fin.getTime() <= ahora) return null;
+  const actual = (await calculateMonthlyTotal(r.id)).totalNet;
+  if (actual <= 0) return null;
+  const quedan = Math.min(30, Math.max(1, Math.ceil((fin.getTime() - ahora) / 864e5)));
+  const neto = Math.round((Math.max(0, nuevoNet - actual) * quedan) / 30);
+  return { neto, bruto: Math.round(neto * (1 + IVA_RATE)), quedan, hasta: fin.toISOString() };
 }
 
 /** Deja activa exactamente esta selección (igual que applyItems de subscription-pay). Idempotente. */

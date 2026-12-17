@@ -37,11 +37,26 @@ export async function confirmarPagoGrupo(token: string): Promise<ResultadoGrupo>
     try { await prisma.platformSetting.create({ data: { key: llave, value: JSON.stringify({ at: now.toISOString() }) } }); }
     catch { continue; } // otro camino ya la está procesando
     try {
-      const d = p.details as { amountNet?: number; amountGross?: number; sucursales?: number; commerceOrder?: string; items?: ItemSel[] };
+      const d = p.details as { amountNet?: number; amountGross?: number; sucursales?: number; commerceOrder?: string; items?: ItemSel[]; prorrateo?: boolean; hasta?: string };
       const r = await prisma.restaurant.findUnique({ where: { id: p.restaurantId }, select: { subscriptionStatus: true, currentPeriodEnd: true } });
       if (!r) continue;
       // Si en el pago se cambió el plan de esta sucursal, se aplica ahora que está pagado.
       if (Array.isArray(d.items)) await aplicarItems(p.restaurantId, d.items);
+      // Cambio de plan pagado por los días que quedan (prorrateo): se aplica y el período sigue igual.
+      if (d.prorrateo) {
+        await prisma.restaurant.update({ where: { id: p.restaurantId }, data: { lastPaymentAt: now } });
+        await prisma.panelActivity.create({
+          data: {
+            restaurantId: p.restaurantId, action: "payment_received",
+            details: {
+              token, commerceOrder: d.commerceOrder || payment.commerceOrder, amountNet: d.amountNet || 0, amountGross: d.amountGross || 0,
+              plan: "Cambio de plan · días que quedan del mes", method: "Pago online", periodEnd: r.currentPeriodEnd?.toISOString() || d.hasta || null, source: "group",
+            },
+          },
+        });
+        n++;
+        continue;
+      }
       const fin = r.currentPeriodEnd ? new Date(r.currentPeriodEnd) : null;
       const base = r.subscriptionStatus === "ACTIVE" && fin && fin > now ? fin : now;
       const periodEnd = new Date(base.getTime() + 30 * DIA);

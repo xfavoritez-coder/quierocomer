@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { flowPost, safeFlowEmail } from "@/lib/billing/flow";
 import { calculateMonthlyTotal } from "@/lib/billing/subscription-helpers";
 import { inscripciones } from "@/lib/billing/autopago";
-import { type ItemSel, totalConItems, validarItems } from "@/lib/billing/grupo-items";
+import { type ItemSel, aplicarItems, prorrateoCambio, totalConItems, validarItems } from "@/lib/billing/grupo-items";
 import { nombreItem, TRAMOS_MULTI } from "@/lib/precios/catalogo";
 import { getPricing } from "@/lib/pricing";
 import { comunaDe } from "@/lib/communeUtils";
@@ -138,11 +138,24 @@ export async function POST(req: NextRequest) {
   }
   const lineas = (await Promise.all(owner.restaurants.map(async (r) => {
     const items = cambios.get(r.id);
-    return { r, items, tot: items ? await totalConItems(r.id, items) : await calculateMonthlyTotal(r.id) };
+    const tot = items ? await totalConItems(r.id, items) : await calculateMonthlyTotal(r.id);
+    // Cambio de plan con el período vigente (dueño, dic 2026): solo la diferencia por los días que quedan de su
+    // ciclo, como en Mi suscripción de una sucursal. Sin cambio, o vencida/en prueba: el mes completo como siempre.
+    const prorr = items ? await prorrateoCambio(r, tot.totalNet) : null;
+    return { r, items, tot, prorr };
   })))
-    .filter((x) => !x.r.billingExempt && x.tot.totalGross > 0)
-    .map((x) => ({ id: x.r.id, nombre: sucursal(x.r), neto: x.tot.totalNet, bruto: x.tot.totalGross, items: x.items, especial: x.r.billingCustomPrice != null }));
+    .filter((x) => !x.r.billingExempt && (x.prorr ? true : x.tot.totalGross > 0))
+    .map((x) => ({
+      id: x.r.id, nombre: sucursal(x.r), neto: x.prorr ? x.prorr.neto : x.tot.totalNet, bruto: x.prorr ? x.prorr.bruto : x.tot.totalGross, items: x.items,
+      // La diferencia proporcional no lleva descuento multisucursal (igual que el cambio de plan de una sucursal).
+      especial: x.r.billingCustomPrice != null || !!x.prorr, prorr: x.prorr,
+    }));
   if (!lineas.length) return NextResponse.json({ error: "Estas sucursales no tienen nada que pagar. Elige un plan primero." }, { status: 400 });
+  // Solo cambios con el período vigente y la diferencia es mínima (o baja): se aplican sin pago, como plan/pagar.
+  if (lineas.every((l) => l.prorr && l.items) && lineas.reduce((s, l) => s + l.bruto, 0) < 350) {
+    for (const l of lineas) await aplicarItems(l.id, l.items!);
+    return NextResponse.json({ ok: true, guardado: true });
+  }
   // Descuento multisucursal (dueño, dic 2026): las que van en ESTE pago + las otras del dueño que están al día
   // (se paguen juntas o no). Misma cuenta que muestra la pantalla.
   const { pct, n: nMulti } = await pctMultisucursal(lineas.map((l) => l.id), Object.fromEntries(lineas.map((l) => [l.id, l.neto])));
@@ -165,7 +178,7 @@ export async function POST(req: NextRequest) {
     await prisma.panelActivity.createMany({
       data: lineas.map((l) => ({
         restaurantId: l.id, action: "group_payment_pending",
-        details: { token: payment.token, commerceOrder, amountNet: l.neto, amountGross: l.bruto, total, sucursales: lineas.length, ownerId: owner.id, ...(pct > 0 ? { dctoMultisucursal: pct, sucursalesMulti: nMulti, totalSinDescuento: listaBruto } : {}), ...(l.items ? { items: l.items } : {}) },
+        details: { token: payment.token, commerceOrder, amountNet: l.neto, amountGross: l.bruto, total, sucursales: lineas.length, ownerId: owner.id, ...(pct > 0 ? { dctoMultisucursal: pct, sucursalesMulti: nMulti, totalSinDescuento: listaBruto } : {}), ...(l.items ? { items: l.items } : {}), ...(l.prorr ? { prorrateo: true, quedan: l.prorr.quedan, hasta: l.prorr.hasta } : {}) },
       })),
     });
     return NextResponse.json({ ok: true, url: `${payment.url}?token=${payment.token}`, total });

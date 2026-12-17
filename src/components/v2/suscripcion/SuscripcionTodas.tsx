@@ -17,7 +17,9 @@ import CargaQC from "@/components/v2/CargaQC";
 
 type Fila = { id: string; nombre: string; estado: string; vence: string | null; mensual: number; plan: string[]; itemIds: string[]; automatico: boolean; laPago: boolean; precioEspecial?: boolean; alDia?: boolean; posDe?: string | null; marca?: string; logo?: string | null };
 /** Cambio de plan de una sucursal que está en el carrito (aún no aplicado). */
-type Cambio = { itemIds: string[]; mensual: number; nombres: string[]; mas: string[]; menos: string[] };
+type Cambio = { itemIds: string[]; mensual: number; nombres: string[]; mas: string[]; menos: string[]; pr: Prorr };
+/** Con el período vigente se paga hoy solo la diferencia por los días que quedan (con IVA); null = el mes completo. */
+type Prorr = { hoy: number; quedan: number; hasta: string } | null;
 const fecha = (s: string | null) => (s ? new Date(s).toLocaleDateString("es-CL", { day: "numeric", month: "long" }) : "—");
 
 export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titulo: string }) {
@@ -52,7 +54,7 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
       let guardado: Record<string, Cambio> = {};
       try { guardado = JSON.parse(sessionStorage.getItem(CLAVE) || "{}"); } catch {}
       const fs = d.sucursales as Fila[];
-      guardado = Object.fromEntries(Object.entries(guardado).filter(([id]) => fs.some((f) => f.id === id)));
+      guardado = Object.fromEntries(Object.entries(guardado).filter(([id, c]) => fs.some((f) => f.id === id) && c && "pr" in c));
       setFilas(fs); setCambiosS(guardado); setFuera(typeof d.fuera === "number" ? d.fuera : 0);
       setSel(Object.fromEntries(fs.map((f) => [f.id, pagable(f, guardado[f.id]) && (!!guardado[f.id] || (f.laPago && !yaPagada(f)))])));
     }).catch(() => setErr(true));
@@ -100,8 +102,13 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
   // También cuentan las sucursales del dueño que ya están al día y no van en este pago (dueño, dic 2026).
   const alDiaFuera = (filas || []).filter((f) => !sel[f.id] && f.alDia).length + fuera;
   const pct = dctoMulti(pagan.length + alDiaFuera);
-  const conDcto = (f: Fila) => (pct && !f.precioEspecial ? Math.round(monto(f) * (1 - pct / 100)) : monto(f));
-  const subtotal = elegidas.reduce((s, f) => s + monto(f), 0);
+  // Lo que se paga hoy: el mes, o solo la diferencia por los días que quedan si cambia el plan con el período vigente
+  // (sin descuento multisucursal, igual que el cambio de plan de una sucursal). El servidor cobra lo mismo.
+  const pr = (f: Fila) => cambios[f.id]?.pr ?? null;
+  const cobro = (f: Fila) => pr(f)?.hoy ?? monto(f);
+  const conDcto = (f: Fila) => (pct && !f.precioEspecial && !pr(f) ? Math.round(monto(f) * (1 - pct / 100)) : cobro(f));
+  const soloDif = elegidas.length > 0 && elegidas.every((f) => pr(f));
+  const subtotal = elegidas.reduce((s, f) => s + cobro(f), 0);
   const total = elegidas.reduce((s, f) => s + conDcto(f), 0);
   const ahorro = subtotal - total;
   const sinMarcar = (filas || []).filter((f) => !sel[f.id] && !f.alDia && pagable(f, cambios[f.id]));
@@ -126,6 +133,8 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
     const res = await fetch("/api/billing/group-pay", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantIds: elegidas.map((f) => f.id), cambios: Object.fromEntries(elegidas.filter((f) => cambios[f.id]).map((f) => [f.id, cambios[f.id].itemIds])) }) });
     const d = await res.json().catch(() => ({}));
     if (res.ok && d.url) { window.location.href = d.url; return; }
+    // Diferencia mínima: el cambio se aplica sin pago (igual que en Mi suscripción de una sucursal).
+    if (res.ok && d.guardado) { setPagando(false); setConfirmar(false); setCambios({}); flash("Cambios guardados"); cargar(); return; }
     setPagando(false); setConfirmar(false); flash(d.error || "No pudimos crear el pago");
   };
 
@@ -152,7 +161,7 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
                 {elegidas.length > 0 && ahorro > 0 && <span className="st-hx-bd st-hx-bd2"><Gift />Descuento multisucursal <em>−{pct}%</em></span>}
                 <div className="st-hx-av">
                   <span className="st-hx-lg">{elegidas.slice(0, 5).map((f) => <Logo key={f.id} f={f} />)}{fuera.slice(0, 2).map((f) => <Logo key={f.id} f={f} tenue />)}</span>
-                  <small>{elegidas.length ? `Cada una queda al día 30 días más${fuera.length ? ` · ${fuera.map((f) => (f.marca || f.nombre).split(" · ")[0]).join(", ")} ya al día` : ""}` : "Marca abajo las sucursales que pagas tú."}{conAuto > 0 ? ` · ${conAuto} con pago automático` : ""}</small>
+                  <small>{elegidas.length ? `${soloDif ? "Pagas solo los días que quedan de su mes" : "Cada una queda al día 30 días más"}${fuera.length ? ` · ${fuera.map((f) => (f.marca || f.nombre).split(" · ")[0]).join(", ")} ya al día` : ""}` : "Marca abajo las sucursales que pagas tú."}{conAuto > 0 ? ` · ${conAuto} con pago automático` : ""}</small>
                 </div>
               </div>
               {elegidas.length > 0 && <div className="st-hx-r">
@@ -184,7 +193,7 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
                 <Logo f={f} />
                 <span className="st-nm"><b>{f.nombre}{estado(f)}</b><small>{resumenPlan(c ? c.nombres : f.plan)}</small>{f.posDe && <small className="st-pc">Usa el punto de venta de {f.posDe}</small>}</span>
                 <span className="st-mo">{/* Netos (+ IVA), igual que Mi suscripción de una sucursal; el IVA se suma en el modal de pago. */}
-                  {f.estado === "EXEMPT" ? "Sin costo" : on && pct > 0 && !f.precioEspecial && monto(f) > 0 ? <>{fmt(neto(conDcto(f)))}<s>{fmt(neto(monto(f)))}</s><small>/mes + IVA −{pct}%</small></> : c ? <>{fmt(neto(c.mensual))}{c.mensual !== f.mensual && f.mensual > 0 && <s>{fmt(neto(f.mensual))}</s>}<small>/mes + IVA</small></> : f.mensual > 0 ? <>{fmt(neto(f.mensual))}<small>/mes + IVA</small></> : "—"}</span>
+                  {f.estado === "EXEMPT" ? "Sin costo" : c?.pr ? <>{fmt(neto(c.pr.hoy))}<small>hoy + IVA · {c.pr.quedan === 1 ? "1 día" : `${c.pr.quedan} días`} de diferencia</small><small>Luego {fmt(neto(c.mensual))}/mes + IVA</small></> : on && pct > 0 && !f.precioEspecial && monto(f) > 0 ? <>{fmt(neto(conDcto(f)))}<s>{fmt(neto(monto(f)))}</s><small>/mes + IVA −{pct}%</small></> : c ? <>{fmt(neto(c.mensual))}{c.mensual !== f.mensual && f.mensual > 0 && <s>{fmt(neto(f.mensual))}</s>}<small>/mes + IVA</small></> : f.mensual > 0 ? <>{fmt(neto(f.mensual))}<small>/mes + IVA</small></> : "—"}</span>
                 {c && <span className="st-cb"><ShoppingCart />{[...c.mas.map((x) => `+ ${x}`), ...c.menos.map((x) => `− ${x}`)].join(" · ") || "Plan cambiado"}<button type="button" className="st-lnk" onClick={() => { const n = { ...cambios }; delete n[f.id]; setCambios(n); setSel({ ...sel, [f.id]: pagable(f) && f.laPago && !yaPagada(f) }); }}>Quitar del carrito</button></span>}
                 <span className="st-ft">
                   {f.automatico && !c ? "✓ Pago automático activado. " : !ok ? "" : !on ? (yaPagada(f) ? `Ya está pagada hasta el ${fecha(f.vence)}. Márcala solo si quieres adelantar el próximo mes. ` : "No la incluyes en tu pago (por ejemplo, si la paga un socio). ") : ""}
@@ -210,9 +219,9 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
         <div className="st-sh st-pm" role="dialog" aria-modal="true" aria-label="Confirmar pago">
           <div className="st-pm-hd"><h3>Pagar {elegidas.length === 1 ? "1 sucursal" : `${elegidas.length} sucursales`}</h3><span className="st-hx-lg">{elegidas.slice(0, 5).map((f) => <Logo key={f.id} f={f} />)}</span></div>
           <div className="st-pm-cd"><small>Total a pagar hoy · IVA incluido</small><b>{fmt(total)}</b>
-            {ahorro > 0 ? <span><Gift />−{pct}% multisucursal · antes {fmt(subtotal)}</span> : <span>Cada sucursal suma 30 días a su plan</span>}</div>
+            {ahorro > 0 ? <span><Gift />−{pct}% multisucursal · antes {fmt(subtotal)}</span> : <span>{soloDif ? "Solo la diferencia por los días que quedan de su mes" : "Cada sucursal suma 30 días a su plan"}</span>}</div>
           {!!conCambios && <p className="st-sub">Los cambios de plan se activan apenas se confirme el pago.</p>}
-          <div className="st-pm-ls">{elegidas.map((f) => <div key={f.id}><span><b>{f.nombre}</b>{cambios[f.id] ? <small>Plan nuevo: {resumenPlan(cambios[f.id].nombres)}</small> : <EstadoPago f={f} />}</span><em>{fmt(neto(conDcto(f)))}</em></div>)}</div>
+          <div className="st-pm-ls">{elegidas.map((f) => <div key={f.id}><span><b>{f.nombre}</b>{cambios[f.id] ? <small>Plan nuevo: {resumenPlan(cambios[f.id].nombres)}{cambios[f.id].pr ? ` · diferencia por ${cambios[f.id].pr!.quedan} días, hasta el ${fecha(cambios[f.id].pr!.hasta)}` : ""}</small> : <EstadoPago f={f} />}</span><em>{fmt(neto(conDcto(f)))}</em></div>)}</div>
           {/* En Mi suscripción los precios van netos (dueño, dic 2026): aquí el neto, el IVA y el total que se cobra. */}
           <div className="st-pm-iva"><div><span>Neto</span><b>{fmt(neto(total))}</b></div><div><span>IVA (19%)</span><b>{fmt(total - neto(total))}</b></div><div className="t"><span>Total con IVA</span><b>{fmt(total)}</b></div></div>
           <Btn kind="pri" disabled={pagando} onClick={pagar} className="st-btn st-full">{pagando ? "Procesando…" : `Pagar ${fmt(total)} →`}</Btn>
@@ -297,7 +306,7 @@ function EditarSucursal({ f, cambio, onClose, onListo, onGuardado }: { f: Fila; 
   const [ped, setPed] = useState<PedidosCiclo | null>(pedCache[f.id] ?? null);
   const [err, setErr] = useState(false);
   const [sel, setSel] = useState<string[]>(cambio?.itemIds ?? f.itemIds);
-  const [cotizado, setCotizado] = useState<{ key: string; valor: number } | null>(cambio ? { key: [...cambio.itemIds].sort().join(","), valor: cambio.mensual } : null);
+  const [cotizado, setCotizado] = useState<{ key: string; valor: number; pr: Prorr } | null>(cambio ? { key: [...cambio.itemIds].sort().join(","), valor: cambio.mensual, pr: cambio.pr ?? null } : null);
   const [errCot, setErrCot] = useState<string | null>(null); // selección cuyo precio no se pudo calcular
   const [guardando, setGuardando] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -327,7 +336,7 @@ function EditarSucursal({ f, cambio, onClose, onListo, onGuardado }: { f: Fila; 
     if (iguales) return;
     let vivo = true;
     fetch("/api/billing/group-pay/cotizar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: f.id, itemIds: selKey ? selKey.split(",") : [] }) })
-      .then((r) => r.json()).then((d) => { if (!vivo) return; if (typeof d.mensual === "number") setCotizado({ key: selKey, valor: d.mensual }); else setErrCot(selKey); }).catch(() => { if (vivo) setErrCot(selKey); });
+      .then((r) => r.json()).then((d) => { if (!vivo) return; if (typeof d.mensual === "number") setCotizado({ key: selKey, valor: d.mensual, pr: typeof d.hoy === "number" ? { hoy: d.hoy, quedan: d.quedan, hasta: d.hasta } : null }); else setErrCot(selKey); }).catch(() => { if (vivo) setErrCot(selKey); });
     return () => { vivo = false; };
   }, [selKey, iguales, f.id]);
 
@@ -356,7 +365,7 @@ function EditarSucursal({ f, cambio, onClose, onListo, onGuardado }: { f: Fila; 
     if (iguales) return onListo(null);
     if (mensual == null) return;
     const orden = [...pos, ...tienda, ...mods].filter((x) => sel.includes(x.id));
-    onListo({ itemIds: sel, mensual, nombres: orden.map((x) => x.name), mas: sel.filter((x) => !f.itemIds.includes(x)).map(nombre), menos: f.itemIds.filter((x) => !sel.includes(x)).map(nombre) });
+    onListo({ itemIds: sel, mensual, pr: cotizado?.key === selKey ? cotizado.pr : null, nombres: orden.map((x) => x.name), mas: sel.filter((x) => !f.itemIds.includes(x)).map(nombre), menos: f.itemIds.filter((x) => !sel.includes(x)).map(nombre) });
   };
   // Bajar el plan no necesita pago: se guarda igual que en Mi suscripción de la sucursal.
   const puedeGuardar = !iguales && mensual != null && f.mensual > 0 && mensual <= f.mensual && f.estado === "ACTIVE";
@@ -420,7 +429,7 @@ function EditarSucursal({ f, cambio, onClose, onListo, onGuardado }: { f: Fila; 
           </>}
         </div>
         <div className="se-f">
-          <span className="se-tot">{iguales ? <><small>Sin cambios</small><b>{fmt(neto(f.mensual))}<span> /mes + IVA</span></b></> : <><small>Nuevo mensual{f.mensual > 0 ? <> · antes <s>{fmt(neto(f.mensual))}</s></> : null}</small>{mensual == null && errCot === selKey ? <b className="se-noc">No pudimos calcular el precio. Cierra e intenta de nuevo.</b> : <b>{mensual == null ? "…" : fmt(neto(mensual))}<span> /mes + IVA</span></b>}</>}</span>
+          <span className="se-tot">{iguales ? <><small>Sin cambios</small><b>{fmt(neto(f.mensual))}<span> /mes + IVA</span></b></> : <><small>Nuevo mensual{f.mensual > 0 ? <> · antes <s>{fmt(neto(f.mensual))}</s></> : null}</small>{mensual == null && errCot === selKey ? <b className="se-noc">No pudimos calcular el precio. Cierra e intenta de nuevo.</b> : <><b>{mensual == null ? "…" : fmt(neto(mensual))}<span> /mes + IVA</span></b>{cotizado?.key === selKey && cotizado.pr ? <small className="se-hoy">Hoy pagas {fmt(neto(cotizado.pr.hoy))} + IVA · solo los {cotizado.pr.quedan === 1 ? "1 día" : `${cotizado.pr.quedan} días`} que quedan de su mes</small> : null}</>}</>}</span>
           {msg && <span className="se-err">{msg}</span>}
           {puedeGuardar && <Btn disabled={guardando} onClick={guardarSinPagar}>{guardando ? "Guardando…" : "Guardar sin pagar"}</Btn>}
           <Btn kind="pri" disabled={guardando || (!iguales && mensual == null)} onClick={listo}>{iguales ? (cambio ? "Quitar del carrito" : "Listo") : (cambio || !agrega) ? "Actualizar carrito" : "Agregar al carrito"}</Btn>
@@ -539,7 +548,7 @@ function Estilos() {
     .se-mn{flex:1;min-width:0}.se-mn b{display:block;font-size:13.5px}.se-mn small{color:var(--ink3);font-size:12px}
     .se-md .st-ck{flex:none;cursor:pointer}
     .se-f{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:14px 20px;border-top:1px solid #EDEBE6;background:#FAF9F7}
-    .se-tot{margin-right:auto}.se-tot small{display:block;color:var(--ink3);font-size:12px}.se-tot b{font-size:20px;font-variant-numeric:tabular-nums}.se-tot b span{font-size:12.5px;font-weight:500;color:var(--ink3)}
+    .se-tot{margin-right:auto}.se-tot small{display:block;color:var(--ink3);font-size:12px}.se-tot b{font-size:20px;font-variant-numeric:tabular-nums}.se-tot b span{font-size:12.5px;font-weight:500;color:var(--ink3)}.se-tot .se-hoy{margin-top:3px;color:var(--a-ink,#A86E00);font-weight:600}
     .se-err{width:100%;color:#B91C1C;font-size:12.5px;font-weight:600}
     .q.st-ov{position:fixed;inset:0;z-index:2000;overscroll-behavior:contain;background:rgba(41,37,36,.42);display:grid;place-items:center;padding:16px}
     .st-sh{width:min(460px,100%);max-height:92vh;overflow:auto;background:#fff;border-radius:20px;padding:22px;box-shadow:0 30px 80px rgba(41,37,36,.28)}
