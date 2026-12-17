@@ -89,7 +89,8 @@ function Thumb({ name, foto, prep, size = 40 }: { name: string; foto?: string | 
     </span>
   );
 }
-const MgPill = ({ m }: { m: number }) => <span className={`rc2-mg is-${tonoMargen(m)}`}>{m}%</span>;
+// Muestra el costo como % del precio (100 − margen); el color sigue reflejando la salud del margen (verde = buen margen).
+const MgPill = ({ m }: { m: number }) => <span className={`rc2-mg is-${tonoMargen(m)}`}>{100 - m}%</span>;
 
 export default function RecetasV2() {
   const session = useSessionContext();
@@ -255,7 +256,7 @@ export default function RecetasV2() {
                   </div>
                 </div>
               ))}
-              <p className="rc2-hint">Margen sobre el precio sin IVA, con el último precio de compra de cada insumo (y lo que se aprovecha de él). Tu meta: {META_MARGEN}%.</p>
+              <p className="rc2-hint">Costo como % del precio sin IVA, con el último precio de compra de cada insumo (y lo que se aprovecha de él). Tu meta: {100 - META_MARGEN}%.</p>
             </>)}
 
           {pestana === "preparaciones" && (!preps.length
@@ -542,7 +543,7 @@ function PanelPlato({ restaurantId, plato, receta, insumos, prepByIns, calc, onC
           <div className="rc2-st3">
             <div><small>Precio sin IVA</small><b>{fmt(neto)}</b></div>
             <div><small>Costo</small><b>{fmt(costo)}</b></div>
-            <div><small>Margen · meta {META_MARGEN}%</small>{m != null && <MgPill m={m} />}</div>
+            <div><small>Costo · meta {100 - META_MARGEN}%</small>{m != null && <MgPill m={m} />}</div>
           </div>
           {modo === "receta" && c.sinPrecio && <div className="rc2-warn">Un insumo no tiene precio: el costo real es más alto.</div>}
           {modo === "combo" && cCombo.falta && <div className="rc2-warn">Un plato del combo no tiene receta o le falta un precio: el costo real es más alto.</div>}
