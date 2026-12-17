@@ -2,9 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { rateLimit, RATE_LIMITS, getClientIp } from "@/lib/rateLimit";
 import { sendAdminEmail } from "@/lib/email/sendAdminEmail";
-import { newLoginToken, LOGIN_LINK_MINUTES } from "@/lib/ventas/session";
+import { newLoginToken, signSession, sessionCookieOptions, VENTAS_COOKIE, LOGIN_LINK_MINUTES } from "@/lib/ventas/session";
+import { registrarVentas } from "@/lib/ventas/actividad";
 
 export const runtime = "nodejs";
+
+// Acceso rápido del administrador (Jaime): escribir este código en el campo de correo
+// entra directo como admin, sin esperar el enlace. Se puede cambiar con VENTAS_MASTER_CODE.
+const MASTER_CODE = process.env.VENTAS_MASTER_CODE || "111111";
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
@@ -17,7 +22,23 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Demasiados intentos. Espera un rato e inténtalo de nuevo." }, { status: 429 });
   }
   const body = await req.json().catch(() => ({}));
-  const email = String(body?.email || "").trim().toLowerCase();
+  const entrada = String(body?.email || "").trim();
+
+  // Atajo del administrador: el código secreto abre la sesión de inmediato como el admin (Jaime).
+  if (entrada === MASTER_CODE) {
+    const admin = await prisma.seller.findFirst({
+      where: { active: true, role: "ADMIN" },
+      orderBy: { createdAt: "asc" },
+      select: { id: true },
+    });
+    if (!admin) return NextResponse.json({ ok: true }); // no hay admin: no se revela nada
+    registrarVentas(admin.id, "login");
+    const res = NextResponse.json({ ok: true, directo: true });
+    res.cookies.set(VENTAS_COOKIE, signSession(admin.id), sessionCookieOptions);
+    return res;
+  }
+
+  const email = entrada.toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return NextResponse.json({ error: "Correo no válido" }, { status: 400 });
 
   const seller = await prisma.seller.findUnique({ where: { email }, select: { id: true, name: true, active: true } });
