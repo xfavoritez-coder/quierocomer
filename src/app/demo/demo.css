@@ -1384,19 +1384,20 @@
 }
 
 /* Portada v6: sin pestañas; encabezado crema distinto a la página, buscador y botones blancos */
-.mk .top{background:#FFF6DF;border-bottom-color:#F3E6C4}
-.mk .top .sbox,.mk .top.hi .hsr .sbox{background:#fff;box-shadow:0 1px 3px rgba(168,110,0,.08),0 0 0 1px #F0DFB4}
-.mk .top .av,.mk .top.hi .hr1 .av,.mk .top.hi .hr1 .cico.av{background:#fff;box-shadow:0 0 0 1px #F0DFB4}
-@media (hover:hover){ .mk .top .av:hover,.mk .top.hi .hr1 .av:hover{background:#FFFCF4} }
-.mk .top.hi{border-bottom-color:#F3E6C4}
-.mk .top.hi.sc{border-bottom-color:#EBD9A8}
+/* Header gris claro (dueño, dic 2026): fondo #F5F4F1, buscador y botones blancos con borde gris suave. */
+.mk .top{background:#F5F4F1;border-bottom-color:#E7E5E4}
+.mk .top .sbox,.mk .top.hi .hsr .sbox{background:#fff;box-shadow:0 1px 3px rgba(68,64,60,.06),0 0 0 1px #E7E5E4}
+.mk .top .av,.mk .top.hi .hr1 .av,.mk .top.hi .hr1 .cico.av{background:#fff;box-shadow:0 0 0 1px #E7E5E4}
+@media (hover:hover){ .mk .top .av:hover,.mk .top.hi .hr1 .av:hover{background:#FAFAF9} }
+.mk .top.hi{border-bottom-color:#E7E5E4}
+.mk .top.hi.sc{border-bottom-color:#E7E5E4}
 .mk .top.hi .sfil{display:flex}
 .mk main>.w>.sec:first-child,.mk main>.w>div:first-child{margin-top:8px}
 
 /* Portada v7 (opción B sin frase, dic 2026): buscador grande bajo el logo, sobre crema plano.
    Al bajar queda pegado solo el buscador; en computador aparecen al lado el logo, el carro y el perfil. */
-.mk .top.hi{background:#FFF9EC;border-bottom-color:#F5EBD3}
-.mk .top.hi .hsr .sbox{box-shadow:0 6px 18px -10px rgba(120,90,30,.28),0 0 0 1px #EFE3C6}
+.mk .top.hi{background:#F5F4F1;border-bottom-color:#E7E5E4}
+.mk .top.hi .hsr .sbox{box-shadow:0 6px 18px -10px rgba(68,64,60,.22),0 0 0 1px #E7E5E4}
 .mk .top.hi .qcp,.mk .top.hi .hrp{display:none}
 @media (max-width:979px){
   .mk .top.hi{top:calc(env(safe-area-inset-top,0px) - 52px)}
@@ -1414,7 +1415,7 @@
   .mk .top.hi .qcp{left:0}
   .mk .top.hi .qcp img{width:30px;height:30px}
   .mk .top.hi .hrp{right:0;gap:8px;align-items:center}
-  .mk .top.hi .hrp .av,.mk .top.hi .hrp .cico.av{width:42px;height:42px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px #F0DFB4}
+  .mk .top.hi .hrp .av,.mk .top.hi .hrp .cico.av{width:42px;height:42px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px #E7E5E4}
   .mk .top.hi .hrp .av svg{width:21px;height:21px;stroke:#44403C}
   .mk .top.hi.pg .qcp,.mk .top.hi.pg .hrp{opacity:1;pointer-events:auto}
 }
