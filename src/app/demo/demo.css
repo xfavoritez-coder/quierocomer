@@ -1502,3 +1502,6 @@
 @media (min-width:980px){ .mk main > .w > .sec:first-child{padding-top:22px} }
 /* Todos los títulos de la portada del mismo tamaño que «Dónde cenar hoy» («Para ti» quedaba más grande) */
 .mk .ide-h h2{font-size:clamp(21px,2.8vw,30px);letter-spacing:-.03em}
+/* La flecha «Ver todo» va pegada al título, no al borde derecho */
+.mk .scs .sh:has(.sh-ar){justify-content:flex-start;gap:10px}
+.mk .scs .sh .sh-ar{margin-right:0}
