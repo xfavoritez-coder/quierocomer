@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState, useCallback, useRef } from "react";
 import { alSaltarConGid } from "@/lib/guestId";
-import { X, ChevronRight, ChevronDown, ArrowLeft, User, ClipboardList, Heart, MessageCircle, MapPin, LogOut, Camera, Globe, Mail, RotateCcw, QrCode, Download, Ticket, Cake, Trash2, Pencil, Check } from "lucide-react";
+import { X, ChevronRight, ChevronDown, ArrowLeft, User, ClipboardList, Heart, MessageCircle, MapPin, LogOut, Camera, Globe, Mail, RotateCcw, QrCode, Download, Ticket, Cake, Trash2, Pencil, Check, LayoutGrid } from "lucide-react";
 import { cuentaCompleta, reordenar, resumenItems, haceCuanto, olvidarCuenta, type Cuenta, type DireccionCliente, type ItemPedido } from "@/lib/ecommerce/cuentaCliente";
 import { guardarCuponPendiente } from "@/lib/ecommerce/pendingCoupon";
 import { registrarActividad } from "@/lib/ecommerce/actividadCliente";
@@ -29,6 +29,9 @@ export default function CustomerMenu({ tenant, primaryColor, onClose, side = "ri
   // Enlaces de descarga de la app: solo en la WEB (dentro de la app no tiene sentido).
   const [showAppLinks, setShowAppLinks] = useState(false);
   useEffect(() => { try { if (!(window as any).Capacitor?.isNativePlatform?.()) setShowAppLinks(true); } catch { /* noop */ } }, []);
+  // Dentro de la app nativa: ofrecer agregar el widget a la pantalla de inicio.
+  const [enApp, setEnApp] = useState(false);
+  useEffect(() => { try { if ((window as any).Capacitor?.isNativePlatform?.()) setEnApp(true); } catch { /* noop */ } }, []);
   const sheet = variant === "sheet" || variant === "modern";
   const { closing, requestClose } = useCloseAnimation(onClose);
   const panelAnim = sheet
@@ -226,6 +229,7 @@ export default function CustomerMenu({ tenant, primaryColor, onClose, side = "ri
                 {user && <MenuRow icon={<MapPin className="w-5 h-5" />} label="Mis direcciones" onClick={() => go("addresses")} color={primaryColor} />}
                 {tenant.favoritesEnabled && user && <MenuRow icon={<Heart className="w-5 h-5" />} label="Mis favoritos" onClick={() => go("favorites")} color={primaryColor} />}
                 <MenuRow icon={<User className="w-5 h-5" />} label={user ? "Mis datos" : "Mi perfil"} onClick={() => go("profile")} color={primaryColor} />
+                {enApp && <MenuRow icon={<LayoutGrid className="w-5 h-5" />} label="Agregar widget" onClick={() => { requestClose(); window.location.href = "/agregar-widget"; }} color={primaryColor} />}
                 {user && <MenuRow icon={<LogOut className="w-5 h-5" />} label="Cerrar sesión" onClick={logout} color="#9CA3AF" />}
               </div>
 
