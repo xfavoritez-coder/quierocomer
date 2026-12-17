@@ -2,7 +2,8 @@
 // Pestañas de precios con su propia URL: /precios?ver=punto-de-venta | tienda-online | carta-y-loyalty | modulos
 // y la forma de pago: &pago=anual muestra los precios con 20% de descuento (pagando el año).
 // Solo muestra los precios (no es carrito). Datos: src/lib/precios/catalogo.ts, el mismo catálogo de Mi suscripción.
-import { useRouter, useSearchParams } from "next/navigation";
+import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { clp } from "@/components/sitio/datos";
 import { usePrecios } from "@/lib/precios/usePrecios";
 import { detalleModulo, DCTO_ANUAL, MODULOS_CAT, pagosUnicos, PRODUCTOS_CAT, modulo, producto, type Producto } from "@/lib/precios/catalogo";
@@ -71,16 +72,22 @@ function Modulos({ anual }: { anual: boolean }) {
 export default function Tabla() {
   usePrecios();
   const sp = useSearchParams();
-  const router = useRouter();
-  const v = sp.get("ver");
-  const tab: Tab = TABS.some(([k]) => k === v) ? (v as Tab) : "punto-de-venta";
-  const anual = sp.get("pago") === "anual";
-  const ir = (t: Tab, a: boolean) => router.replace(`/precios?ver=${t}${a ? "&pago=anual" : ""}`, { scroll: false });
+  const v = sp.get("ver"), pagoUrl = sp.get("pago") === "anual";
+  const deUrl: Tab = TABS.some(([k]) => k === v) ? (v as Tab) : "punto-de-venta";
+  // Se lee de la URL al abrir /precios (los links del sitio llegan con ?ver=...). La pestaña vive en el estado (cambia al instante con el toque) y la URL solo se anota con history.replaceState.
+  // Antes dependía de router.replace, que en Safari de iPad a veces no cambiaba la pestaña (dic 2026).
+  const [tab, setTab] = useState<Tab>(deUrl);
+  const [anual, setAnual] = useState(pagoUrl);
+  const ir = (t: Tab, a: boolean) => {
+    setTab(t);
+    setAnual(a);
+    try { window.history.replaceState(window.history.state, "", `/precios?ver=${t}${a ? "&pago=anual" : ""}`); } catch {}
+  };
   return (
     <>
       <div className="ptabs" role="tablist" aria-label="Productos">
         {TABS.map(([k, n]) => (
-          <button key={k} role="tab" aria-selected={k === tab} className={k === tab ? "on" : ""} onClick={() => ir(k, anual)}>{n}</button>
+          <button key={k} type="button" role="tab" aria-selected={k === tab} className={k === tab ? "on" : ""} onClick={() => ir(k, anual)}>{n}</button>
         ))}
       </div>
       <div className="pr-per">

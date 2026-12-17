@@ -342,7 +342,7 @@
 .qs .pr-sec{padding-top:88px}
 .qs .ptabs{display:flex;justify-content:center;gap:4px;margin:40px auto 0;padding:4px;border-radius:999px;background:#F0EEEA;width:max-content;max-width:100%;overflow-x:auto;scrollbar-width:none}
 .qs .ptabs::-webkit-scrollbar{display:none}
-.qs .ptabs button{flex:none;border:0;background:none;padding:9px 18px;border-radius:999px;font-size:14px;font-weight:600;color:var(--ink2);cursor:pointer;white-space:nowrap}
+.qs .ptabs button{flex:none;border:0;background:none;padding:9px 18px;border-radius:999px;font-size:14px;font-weight:600;color:var(--ink2);cursor:pointer;white-space:nowrap;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .qs .ptabs button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.1)}
 .qs .prices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:44px}
 .qs .pc{padding:32px 28px 30px;border-radius:24px;background:#fff;box-shadow:inset 0 0 0 1px var(--line);position:relative}
