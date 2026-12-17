@@ -506,7 +506,7 @@ function HistorialCard({ order, isSelected, onSelect, showBranch, sector }: { or
 interface BranchInfo { id: string; name: string; branchName?: string | null }
 
 // ── Main component ────────────────────────────────────────────────────
-export default function PosHistorialPanel({ restaurantId, title, allBranches, onBack }: { restaurantId: string; title?: string; onDone?: () => void; onBack?: () => void; allBranches?: BranchInfo[] }) {
+export default function PosHistorialPanel({ restaurantId, title, allBranches, onBack, cajaOpen, cajaId, chargesEnabled, paymentFromToteat, onCorregirCobro }: { restaurantId: string; title?: string; onDone?: () => void; onBack?: () => void; allBranches?: BranchInfo[]; cajaOpen?: boolean; cajaId?: string | null; chargesEnabled?: boolean; paymentFromToteat?: boolean; onCorregirCobro?: (order: PastOrder) => void }) {
   const isDesktop = useIsDesktop()
   const today = todayYmd()
   const [from, setFrom] = useState(today)
@@ -830,7 +830,7 @@ export default function PosHistorialPanel({ restaurantId, title, allBranches, on
   )
 
   const detailSection = selected ? (
-    <PastOrderDetail key={(selected as any).id} order={selected as unknown as PastOrder} onClose={() => setSelected(null)} restaurantId={restaurantId} onRefresh={() => reload(true)} />
+    <PastOrderDetail key={(selected as any).id} order={selected as unknown as PastOrder} onClose={() => setSelected(null)} restaurantId={restaurantId} onRefresh={() => reload(true)} cajaOpen={cajaOpen} cajaId={cajaId} chargesEnabled={chargesEnabled} paymentFromToteat={paymentFromToteat} onCorregirCobro={onCorregirCobro} />
   ) : (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, color: 'var(--ink-3)', height: '100%', padding: 24, textAlign: 'center' }}>
       <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.3">
@@ -863,7 +863,7 @@ export default function PosHistorialPanel({ restaurantId, title, allBranches, on
             style={{ position: 'fixed', bottom: 0, left: 0, right: 0, background: 'var(--surface)', borderRadius: '18px 18px 0 0', maxHeight: '90dvh', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: '0 -4px 32px rgba(0,0,0,.18)' }}
           >
             <div style={{ width: 36, height: 4, borderRadius: 2, background: 'var(--line)', margin: '10px auto 0', flexShrink: 0 }} />
-            <PastOrderDetail order={selected as unknown as PastOrder} onClose={() => setSelected(null)} restaurantId={restaurantId} mobileClose onRefresh={() => reload(true)} />
+            <PastOrderDetail order={selected as unknown as PastOrder} onClose={() => setSelected(null)} restaurantId={restaurantId} mobileClose onRefresh={() => reload(true)} cajaOpen={cajaOpen} cajaId={cajaId} chargesEnabled={chargesEnabled} paymentFromToteat={paymentFromToteat} onCorregirCobro={onCorregirCobro} />
           </div>
         </div>
       )}

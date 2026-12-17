@@ -439,6 +439,8 @@ export default function PosHomePage() {
   // Cobro + avance de etapa para el panel de mesa (reusa OrderDetailPanel/CobroModal
   // del board → mismo detalle en Mesas y en Todos).
   const [mesaCobro, setMesaCobro] = useState<any>(null)
+  // «Corregir cobro» desde el Historial: pedido ya «despagado» listo para rehacer el cobro.
+  const [corregirCobro, setCorregirCobro] = useState<any>(null)
   const [mesaStageBusy, setMesaStageBusy] = useState<string | null>(null)
   const refrescarMesas = useCallback(() => {
     fetchMesaOrders()
@@ -1120,6 +1122,15 @@ export default function PosHomePage() {
                 initialChart: new URLSearchParams(window.location.search).get('chart') || undefined,
                 onStateChange: handleReportesStateChange,
               } : {}),
+              // «Corregir cobro» del Historial: deshace el cobro (en PastOrderDetail) y abre aquí
+              // la pantalla de cobro para rehacerlo. Solo con la caja abierta y si es la caja del cobro.
+              ...(innerPage === 'historial' ? {
+                cajaOpen: !posFeat.cash || !!cashSession,
+                cajaId: cashSession?.id ?? null,
+                chargesEnabled: posFeat.charges,
+                paymentFromToteat: posFeat.sendToToteat,
+                onCorregirCobro: (o: any) => { openInnerPage(null); setCorregirCobro(o) },
+              } : {}),
             })}
         </>
       )}
@@ -1490,6 +1501,22 @@ export default function PosHomePage() {
             delifastEnabled={false}
             onClose={() => setMesaCobro(null)}
             onPaid={onMesaPagada}
+          />
+        </div>
+      )}
+
+      {/* «Corregir cobro» desde el Historial: reabre la pantalla de cobro sobre el pedido
+          ya «despagado» (en escritorio y celular, con overlay propio). Al cobrar o cerrar,
+          se vuelve al tablero; el Historial se recarga al reabrirlo. */}
+      {corregirCobro && (
+        <div style={{ position: 'fixed', inset: 0, zIndex: 75 }}>
+          <CobroModal
+            order={corregirCobro}
+            restaurantId={corregirCobro._branchId || restaurantId}
+            type="todos"
+            delifastEnabled={false}
+            onClose={() => setCorregirCobro(null)}
+            onPaid={() => setCorregirCobro(null)}
           />
         </div>
       )}
