@@ -1554,7 +1554,7 @@
 .mk .gu h2{margin:0;padding:0 22px;font-size:23px;font-weight:800;letter-spacing:-.02em;color:#44403C;line-height:1.2}
 .mk .gu>p{margin:6px 0 16px;padding:0 22px;font-size:14.5px;line-height:1.45;color:#78716C}
 .mk .gu h3{margin:18px 22px 10px;font-size:15px;font-weight:700;color:#44403C}
-.mk .gu-gr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:2px 22px 18px;overflow-y:auto;min-height:0;flex:1}
+.mk .gu-gr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-content:start;grid-auto-rows:max-content;padding:2px 22px 18px;overflow-y:auto;min-height:0;flex:1}
 .mk .gu-op{position:relative;display:block;aspect-ratio:1;border:0;padding:0;border-radius:16px;overflow:hidden;background:var(--b2);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .12s}
 .mk .gu-op:active{transform:scale(.97)}
 .mk .gu-op img{width:100%;height:100%;object-fit:cover;display:block}

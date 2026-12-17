@@ -51,7 +51,7 @@ export default function GustosDemo({ opciones, inicial, onListo, onOmitir }: {
               const on = tipos.includes(o.k);
               return (
                 <button type="button" key={o.k} className={`gu-op${on ? " on" : ""}`} aria-pressed={on} onClick={() => tog(o.k)}>
-                  <img src={o.im} alt="" loading="lazy" />
+                  <img src={o.im} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} />
                   <span className="gu-n">{o.n}</span>
                   {on ? <span className="gu-ck"><Check /></span> : null}
                 </button>
