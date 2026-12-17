@@ -861,8 +861,22 @@ function OrderCard({
                 {uberBusy ? '…' : 'Aceptar'}
               </button>
             )}
-            {/* Listo / Enviado a reparto / Entregado ya no van en la tarjeta (dic 2026): se cambian dentro del
-                detalle del pedido (se usaban poco y llenaban la tarjeta). Las mesas mantienen su «Listo» opcional. */}
+            {/* Botón «Listo» en la tarjeta (avance preparación → "ready", señal a cocina/KDS):
+                visible mientras el pedido está en preparación y el local activa el toggle en
+                Config → Pedidos (mesaReadyButton). Antes solo en mesas (dic 2026); ahora abarca
+                todos los tipos de pedido. «Enviado a reparto» / «Entregado» siguen solo en el detalle. */}
+            {mesaReadyButton && order.opsStage === 'preparing' && !uberPendingAccept && !waPending && (
+              <button
+                onClick={(e) => { e.stopPropagation(); paid ? onStageChange(order, 'ready') : onBlock(order) }}
+                disabled={busy}
+                style={{
+                  fontSize: 12.5, fontWeight: 700, padding: '7px 14px', borderRadius: 8, border: 'none',
+                  background: STAGE_COLOR.ready ?? '#3b82f6', color: '#fff', cursor: busy ? 'default' : 'pointer',
+                  opacity: busy ? 0.6 : 1, fontFamily: 'var(--sans)', flexShrink: 0, whiteSpace: 'nowrap',
+                  display: 'inline-flex', alignItems: 'center', gap: 5, marginLeft: 'auto',
+                }}
+              >Listo →</button>
+            )}
             {/* Botón Cobrar — pedido entregado pero no pagado */}
             {!paid && order.opsStage === 'delivered' && (
               <button
