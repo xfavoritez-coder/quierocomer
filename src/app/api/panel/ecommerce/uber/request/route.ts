@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { bloquearDemoReq } from "@/lib/cuentaDemo";
 import { prisma } from "@/lib/prisma";
 import { teamMemberCanAccess } from "@/lib/ecommerce/panelAuth";
-import { uberSettingsFor, uberCreateDelivery, type CreateDeliveryParams } from "@/lib/ecommerce/uberDirect";
+import { uberSettingsFor, uberCreateDelivery, buildManifestItems, type CreateDeliveryParams } from "@/lib/ecommerce/uberDirect";
 
 export const runtime = "nodejs";
 
@@ -16,7 +16,7 @@ async function verifyAccess(req: NextRequest, restaurantId: string): Promise<boo
   return r?.ownerId === panelId;
 }
 
-interface StoredItem { name?: string; dishName?: string; quantity?: number }
+interface StoredItem { name?: string; dishName?: string; quantity?: number; price?: number; unitPrice?: number }
 
 /**
  * POST /api/panel/ecommerce/uber/request { orderId }
@@ -61,9 +61,14 @@ export async function POST(req: NextRequest) {
     dropoffLat: order.deliveryLat,
     dropoffLng: order.deliveryLng,
     dropoffNotes: order.notes,
-    manifestItems: items.map((it) => ({ name: it.dishName || it.name || "Producto", quantity: Math.max(1, Number(it.quantity) || 1) })),
+    manifestItems: buildManifestItems(
+      items.map((it) => ({ name: it.dishName || it.name || "Producto", quantity: Math.max(1, Number(it.quantity) || 1), unit: Number(it.unitPrice ?? it.price) || null })),
+      order.total,
+    ),
     manifestTotalValue: order.total,
     externalId: order.id,
+    manifestReference: order.orderNumber ? `#${order.orderNumber}` : order.id.slice(-6),
+    externalStoreId: order.restaurant.id,
   };
 
   const res = await uberCreateDelivery(creds, params);

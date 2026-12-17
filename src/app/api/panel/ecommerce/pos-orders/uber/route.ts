@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { bloquearDemoReq } from "@/lib/cuentaDemo";
 import { prisma } from "@/lib/prisma";
 import { teamMemberCanAccess, demoPuede } from "@/lib/ecommerce/panelAuth";
-import { uberSettingsFor, uberCreateDelivery, uberCancelDelivery, uberCreateQuote, uberQuoteErrorEs, type CreateDeliveryParams } from "@/lib/ecommerce/uberDirect";
+import { uberSettingsFor, uberCreateDelivery, uberCancelDelivery, uberCreateQuote, uberQuoteErrorEs, buildManifestItems, type CreateDeliveryParams } from "@/lib/ecommerce/uberDirect";
 import { chargeWallet, refundWallet } from "@/lib/ecommerce/deliveryWallet";
 import { getSurchargeTiers, computeSurcharge } from "@/lib/ecommerce/deliverySurcharge";
 import { parseEcommerceConfig } from "@/lib/ecommerce/config";
@@ -102,6 +102,9 @@ export async function POST(req: NextRequest) {
   }
 
   const items = Array.isArray(order.items) ? (order.items as any[]) : [];
+  const rawItems = items.length
+    ? items.map((it) => ({ name: (it?.productName || it?.name || "Producto").toString(), quantity: Math.max(1, Number(it?.quantity) || 1), unit: Number(it?.unitPriceAfterTax ?? it?.unitPrice ?? it?.unit_price ?? it?.price) || null })).slice(0, 30)
+    : [{ name: `Pedido ${order.orderReference || order.id.slice(-6)}`, quantity: 1, unit: null }];
   const params: CreateDeliveryParams = {
     pickupName: order.restaurant.name,
     pickupAddress: order.restaurant.address,
@@ -113,9 +116,11 @@ export async function POST(req: NextRequest) {
     dropoffPhone: order.customerPhone,
     dropoffLat: order.customerLat,
     dropoffLng: order.customerLng,
-    manifestItems: items.length ? items.map((it) => ({ name: (it?.productName || it?.name || "Producto").toString(), quantity: Math.max(1, Number(it?.quantity) || 1) })).slice(0, 30) : [{ name: `Pedido ${order.orderReference || order.id.slice(-6)}`, quantity: 1 }],
+    manifestItems: buildManifestItems(rawItems, order.totalAmount),
     manifestTotalValue: order.totalAmount,
     externalId: order.id,
+    manifestReference: order.orderReference || order.id.slice(-6),
+    externalStoreId: order.restaurant.id,
     quoteId,
   };
 

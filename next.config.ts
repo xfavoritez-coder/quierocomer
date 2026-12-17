@@ -6,7 +6,12 @@ import { fileURLToPath } from "node:url";
 const projectRoot = fileURLToPath(new URL(".", import.meta.url));
 
 const nextConfig: NextConfig = {
-  turbopack: { root: projectRoot },
+  // En Vercel NO fijamos turbopack.root: choca con el `outputFileTracingRoot` que
+  // inyecta Vercel (/vercel/build) y ese desajuste rompe la resolución del módulo
+  // interno de fuentes de Turbopack (@vercel/turbopack-next/internal/font/google/font),
+  // tirando el build de next/font/google. En local sí lo fijamos para que Next no
+  // infiera mal la raíz del workspace por un package-lock.json suelto en el Home.
+  ...(process.env.VERCEL ? {} : { turbopack: { root: projectRoot } }),
   serverExternalPackages: ["@napi-rs/canvas", "pdfjs-dist", "pdf-lib"],
   async rewrites() {
     return [
