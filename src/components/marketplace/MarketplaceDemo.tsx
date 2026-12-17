@@ -1736,12 +1736,12 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     if (puedeAgregar(d.l)) act = d.so ? <span className="scb">Agotado</span> : qty(d) && d.oq === 0 ? stepper(d, "qf") : <div className="add" role="button" aria-label={`Agregar ${d.n}`} onClick={(e) => { e.stopPropagation(); inc(d); }}><Ic n="plus" s={18} c="#fff" w={2.8} /></div>;
     return (
       <div key={d.id} className={`lz-r${d.so ? " so" : ""}`} role="button" tabIndex={0} onClick={() => verPlato(d)} onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) verPlato(d); }}>
+        {d.im ? <div className="lz-ph"><img src={img(d.im, 256)} alt="" loading="lazy" /></div> : null}
         <div className="lz-i">
           <h3>{d.n}{hoja(d)}</h3>
           {d.ds ? <p>{d.ds}</p> : null}
           <div className="lz-f">{precio(d)}{act}</div>
         </div>
-        {d.im ? <div className="lz-ph"><img src={img(d.im, 256)} alt="" loading="lazy" /></div> : null}
       </div>
     );
   };

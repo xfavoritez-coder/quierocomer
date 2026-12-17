@@ -1505,3 +1505,8 @@
 /* La flecha «Ver todo» va pegada al título, no al borde derecho */
 .mk .scs .sh:has(.sh-ar){justify-content:flex-start;gap:10px}
 .mk .scs .sh .sh-ar{margin-right:0}
+
+/* Carta del local: foto a la izquierda, texto a la derecha; precio y «+» abajo, el «+» pegado al borde derecho */
+.mk .lz-r{align-items:stretch}
+.mk .lz-i{align-self:stretch}
+.mk .lz-f{margin-top:auto;padding-top:8px}

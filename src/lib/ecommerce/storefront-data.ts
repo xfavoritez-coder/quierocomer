@@ -185,7 +185,12 @@ function promoPricing(
   precioCanal: number | null,
 ): { price: number; original_price: number | null; is_happy_hour: boolean } {
   if (promo?.promoPrice == null) return pricing;
-  if (precioCanal == null || !(precioCanal > 0)) return { price: promo.promoPrice, original_price: promo.originalPrice ?? precioBase, is_happy_hour: false };
+  if (precioCanal == null || !(precioCanal > 0)) {
+    // El tachado solo se muestra si de verdad es mayor que el precio de la oferta
+    // (ej. «Miércoles Mix» con el mismo precio que el normal: no se tacha nada).
+    const antes = promo.originalPrice ?? precioBase;
+    return { price: promo.promoPrice, original_price: antes > promo.promoPrice ? antes : null, is_happy_hour: false };
+  }
   return promo.promoPrice < pricing.price ? { price: promo.promoPrice, original_price: precioCanal, is_happy_hour: false } : pricing;
 }
 export function dishSoldOut(d: { soldOut: boolean | null; stockCountdown: number | null }): boolean {
