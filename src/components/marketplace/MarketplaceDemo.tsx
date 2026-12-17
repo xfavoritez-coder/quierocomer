@@ -1750,7 +1750,8 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     return cs;
   };
 
-  // Ficha del plato: foto grande, nombre, precio, descripción y quién lo prepara (con «Ver carta» discreto).
+  // Ficha del plato: foto grande, nombre del local en chico arriba (link a su carta), nombre, precio, descripción
+  // y abajo una tarjeta suave del local que también lleva a su carta (opción 5 aprobada, dic 2026).
   // desdeCarta: se abrió desde la carta del mismo local; ahí no se repite el local ni «Ver carta» (dueño, dic 2026).
   const fichaPlato = (d: MkPlato, act: React.ReactNode, desdeCarta = false) => {
     const l = loc(d.l), pc = pct(d);
@@ -1763,6 +1764,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
       <article className="fp">
         <div className="fp-ph">{d.im ? <img src={img(d.im, 828)} alt={d.n} /> : <span className="fp-noim"><Ic n="cub" s={44} w={1.6} /></span>}{pc >= 5 ? <span className="dsc">-{pc}%</span> : null}</div>
         <div className="fp-bd">
+          {desdeCarta ? null : <button type="button" className="fp-de ell" onClick={() => openLocal(l.id)}>{l.n}</button>}
           <h1 className="fp-n">{conHoja(d.n, hoja(d))}</h1>
           <div className="fp-pr">{precio(d)}</div>
           {ds ? <p className={`fp-ds${largo && !abierto ? " cl" : ""}`}>{ds}</p> : null}
@@ -1770,7 +1772,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
           {desdeCarta ? null : <div className="fp-lc" role="button" tabIndex={0} onClick={() => openLocal(l.id)} onKeyDown={(e) => { if (e.key === "Enter") openLocal(l.id); }}>
             {logo(l, 44)}
             <span className="fp-lt"><b className="ell">{l.n}</b>{sub ? <span className="ell">{sub}</span> : null}</span>
-            <span className="fp-vl">Ver carta</span>
+            <span className="fp-vl" aria-label="Ver carta"><Ic n="right" s={17} c="#57534E" w={2.4} /></span>
           </div>}
           {cerrado ? <div className="fp-nt"><Ic n="clock" s={15} c="#A8A29E" w={2.4} /><span>{estadoTxt(l) || "Cerrado ahora"}. {l.prog ? "Puedes agregarlo y elegir la hora al pagar." : "Puedes agregarlo; te guardamos el carrito para cuando abra."}</span></div> : null}
           {!l.cli && mode !== "local" ? (

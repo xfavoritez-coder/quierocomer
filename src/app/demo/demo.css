@@ -1007,13 +1007,15 @@
 .mk .fp-ds{margin-top:12px;font-size:15px;line-height:1.55;color:var(--t2);white-space:pre-line}
 .mk .fp-ds.cl{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 .mk .fp-mas{border:0;background:none;padding:4px 0;margin-top:2px;font-family:inherit;font-size:14px;font-weight:700;color:#44403C;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
-.mk .fp-lc{display:flex;align-items:center;gap:12px;margin-top:20px;padding:14px 0;border-top:1px solid var(--b2);border-bottom:1px solid var(--b2);cursor:pointer}
-.mk .fp-lc .logo,.mk .fp-lc .lgi{width:44px;height:44px;border-radius:50%;object-fit:cover;flex:none}
+.mk .fp-de{display:block;max-width:100%;border:0;background:none;padding:0;margin:0 0 6px;font-family:inherit;font-size:13.5px;font-weight:600;color:#A8A29E;text-align:left;cursor:pointer}
+@media (hover:hover){.mk .fp-de:hover{color:#57534E;text-decoration:underline;text-underline-offset:3px}}
+.mk .fp-lc{display:flex;align-items:center;gap:12px;margin-top:20px;padding:12px;border-radius:16px;background:#F7F6F4;cursor:pointer;transition:background .15s}
+.mk .fp-lc .logo,.mk .fp-lc .lgi{width:46px;height:46px;border-radius:50%;object-fit:cover;flex:none}
 .mk .fp-lt{display:flex;flex-direction:column;min-width:0;flex:1;line-height:1.35}
 .mk .fp-lt b{font-size:15.5px;font-weight:700;color:#44403C}
 .mk .fp-lt span{font-size:13px;color:var(--t3)}
-.mk .fp-vl{flex:none;height:36px;padding:0 15px;border-radius:999px;border:1px solid var(--b);background:#fff;display:inline-flex;align-items:center;font-size:13.5px;font-weight:700;color:#44403C;transition:background .15s}
-@media (hover:hover){.mk .fp-lc:hover .fp-vl{background:#F5F5F4}}
+.mk .fp-vl{flex:none;width:34px;height:34px;border-radius:50%;background:#fff;display:grid;place-items:center}
+@media (hover:hover){.mk .fp-lc:hover{background:#F1EFEC}}
 .mk .fp-nt{display:flex;gap:8px;align-items:flex-start;margin-top:14px;font-size:13.5px;line-height:1.45;color:var(--t2)}
 .mk .fp-nt svg{flex:none;margin-top:2px}
 .mk .fp-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
