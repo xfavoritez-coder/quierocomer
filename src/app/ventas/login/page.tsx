@@ -132,7 +132,7 @@ const CSS = `
 .vlfld input:hover{border-color:#DCD7CE}
 .vlfld input:focus{background:#fff;border-color:var(--amber);box-shadow:0 0 0 4px rgba(254,172,1,.14)}
 .vlerr{margin:12px 0 0;padding:10px 12px;border-radius:10px;background:#FEF2F2;border:1px solid #FDE2E2;color:#B91C1C;font-size:13px;font-weight:500}
-.vlmain{position:relative;overflow:hidden;display:flex;width:100%;align-items:center;justify-content:center;gap:8px;height:52px;margin-top:18px;border-radius:13px;background:linear-gradient(180deg,#FFBA22,#FEAC01 55%,#F6A300)!important;color:#fff!important;font-size:15px;font-weight:700;letter-spacing:-.01em;box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 0 0 1px rgba(214,140,0,.35),0 10px 22px -10px rgba(214,140,0,.7);transition:transform .12s,filter .15s}
+.vl .vlmain{position:relative;overflow:hidden;display:flex;width:100%;align-items:center;justify-content:center;gap:8px;height:52px;margin-top:18px;border-radius:13px;background:linear-gradient(180deg,#FFBA22,#FEAC01 55%,#F6A300)!important;color:#fff!important;font-size:15.5px;font-weight:700;letter-spacing:-.01em;box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 0 0 1px rgba(214,140,0,.35),0 10px 22px -10px rgba(214,140,0,.7);transition:transform .12s,filter .15s}
 .vlmain::after{content:'';position:absolute;top:0;bottom:0;left:-40%;width:30%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.35),transparent);transform:skewX(-20deg);transition:left .6s}
 .vlmain:hover{filter:brightness(1.03)}.vlmain:hover::after{left:120%}
 .vlmain:active{transform:translateY(1px) scale(.995)}
