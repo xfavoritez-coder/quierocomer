@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { tiendaDe } from "@/lib/campanas/envio";
-import { autoDef, filaAuto, type AutoCfg, type AutoKey } from "@/lib/campanas/auto";
+import { autoDef, canalCumple, filaAuto, type AutoCfg, type AutoKey } from "@/lib/campanas/auto";
 import { limpiarCupon, puede, texto } from "../comun";
 import { tieneCampanas } from "@/lib/campanas/acceso";
 
@@ -29,8 +29,9 @@ export async function PUT(req: NextRequest) {
     const c = b!.cfg as AutoCfg;
     if (def.key === "extranamos" && Number(c.dias) >= 7 && Number(c.dias) <= 180) cfg.dias = Math.round(Number(c.dias));
     if (def.key === "fiel" && Number(c.n) >= 2 && Number(c.n) <= 100) cfg.n = Math.round(Number(c.n));
+    if (def.key === "cumple" && (c.canal === "correo" || c.canal === "whatsapp" || c.canal === "ambos")) cfg.canal = c.canal;
   }
   await prisma.$executeRaw`UPDATE "Campana" SET "activa" = ${activa}, "asunto" = ${asunto}, "cuerpo" = ${cuerpo},
     "cupon" = ${cupon ? JSON.stringify(cupon) : null}::jsonb, "config" = ${JSON.stringify(cfg)}::jsonb, "updatedAt" = (now() AT TIME ZONE 'UTC') WHERE "id" = ${f.id}`;
-  return NextResponse.json({ ok: true, activa, asunto, cuerpo, cupon, cfg: { dias: cfg.dias, n: cfg.n }, cuando: def.cuando({ ...def.cfg, ...cfg }) });
+  return NextResponse.json({ ok: true, activa, asunto, cuerpo, cupon, cfg: { dias: cfg.dias, n: cfg.n, canal: canalCumple(cfg) }, cuando: def.cuando({ ...def.cfg, ...cfg }) });
 }

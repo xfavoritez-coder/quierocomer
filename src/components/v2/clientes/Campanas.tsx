@@ -28,7 +28,7 @@ type Camp = {
 };
 type Auto = {
   key: string; nombre: string; cuando: string; activa: boolean; asunto: string; cuerpo: string; cupon: Cupon;
-  cfg: { dias?: number; n?: number }; enviados30: number; pidieron30: number; ventas30: number;
+  cfg: { dias?: number; n?: number; canal?: "correo" | "whatsapp" | "ambos" }; enviados30: number; pidieron30: number; ventas30: number;
 };
 type Datos = {
   demo: boolean; email: string | null;
@@ -39,6 +39,7 @@ type Datos = {
   presets: { key: string; nombre: string; desc: string; filtros: Filtros; total: number }[];
   platos: string[]; autos: Auto[]; campanas: Camp[];
   regaloCumple?: string | null;
+  cumpleHoy?: { nombre: string; telefono: string }[];
 };
 type Seg = {
   total: number; base: number; reciben: number; sinCorreo: number; deBaja: number; recien: number; sobreTope: number;
@@ -276,6 +277,28 @@ function Automaticas({ d, rid, setSp, aviso, recargar }: { d: Datos; rid: string
   };
   const rec = d.recuperacion;
   const encendidas = autos.filter(esOn).length + (rec?.activa ? 1 : 0);
+  // Canal del saludo de cumpleaños (dueño, dic 2026): correo (sale solo), WhatsApp (lo envías con un toque) o los dos.
+  const [canal, setCanal] = useState<Record<string, string>>({});
+  const canalDe = (a: Auto) => canal[a.key] ?? a.cfg.canal ?? "correo";
+  const cambiarCanal = async (a: Auto, v: "correo" | "whatsapp" | "ambos") => {
+    const antes = canalDe(a);
+    if (antes === v) return;
+    setCanal((c) => ({ ...c, [a.key]: v }));
+    const r = await fetch("/api/panel/campanas/auto", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: rid, key: a.key, cfg: { canal: v } }) }).catch(() => null);
+    if (!r?.ok) { setCanal((c) => ({ ...c, [a.key]: antes })); aviso("No se pudo guardar"); return; }
+    aviso(v === "correo" ? "Cumpleaños: por correo" : v === "whatsapp" ? "Cumpleaños: por WhatsApp" : "Cumpleaños: por correo y WhatsApp");
+    recargar();
+  };
+  const textoWsp = (nombre: string) => {
+    const n = nombre.trim().split(/\s+/)[0] || "";
+    const regalo = d.regaloCumple && d.tienda.cupones ? ` Tenemos un regalo para ti: ${d.regaloCumple}.` : "";
+    return `¡Feliz cumpleaños${n ? `, ${n}` : ""}! 🎂 Te saluda todo el equipo de ${d.tienda.nombre}.${regalo} ¡Te esperamos para celebrar!`;
+  };
+  const waLink = (tel: string, nombre: string) => {
+    let t = tel.replace(/\D/g, "");
+    if (t.length === 9 && t.startsWith("9")) t = "56" + t;
+    return `https://wa.me/${t}?text=${encodeURIComponent(textoWsp(nombre))}`;
+  };
   return (
     <>
       <div className="q-hd">
@@ -306,6 +329,17 @@ function Automaticas({ d, rid, setSp, aviso, recargar }: { d: Datos; rid: string
               </div>
               <b>{a.nombre}</b>
               <small>{a.cuando}{a.key === "cumple" ? (d.regaloCumple && d.tienda.cupones ? `, con su regalo: ${d.regaloCumple}` : "") : a.cupon ? `, con ${a.cupon.pct}% de descuento` : ""}.</small>
+              {a.key === "cumple" && (
+                <div className="cp-canal">
+                  <span>Enviar por</span>
+                  <div role="radiogroup" aria-label="Canal del saludo de cumpleaños">
+                    {([["correo", "Correo"], ["whatsapp", "WhatsApp"], ["ambos", "Los dos"]] as const).map(([k, l]) => (
+                      <button key={k} type="button" role="radio" aria-checked={canalDe(a) === k} className={canalDe(a) === k ? "on" : ""} onClick={() => cambiarCanal(a, k)}>{l}</button>
+                    ))}
+                  </div>
+                  {canalDe(a) !== "correo" && <em>WhatsApp no deja enviar saludos automáticos: cada día te mostramos aquí quién cumple y lo saludas con un toque.</em>}
+                </div>
+              )}
               <div className="cp-ac-n">
                 {v || a.enviados30 ? <><span><b>{nf(a.enviados30)}</b> enviados</span><span><b>{nf(a.pidieron30)}</b> volvieron</span><span className={a.ventas30 ? "up" : ""}><b>{fmt(a.ventas30)}</b></span></> : <span>Apagada</span>}
               </div>
@@ -314,6 +348,20 @@ function Automaticas({ d, rid, setSp, aviso, recargar }: { d: Datos; rid: string
           );
         })}
       </div>
+      {(d.cumpleHoy?.length ?? 0) > 0 && (
+        <div className="cp-hoy">
+          <div className="cp-hoy-h"><b>🎂 Cumplen años hoy</b><span>{d.cumpleHoy!.length}</span></div>
+          <p>Salúdalos por WhatsApp: se abre el chat con el mensaje listo{d.regaloCumple && d.tienda.cupones ? " y su regalo" : ""}.</p>
+          <div className="cp-hoy-l">
+            {d.cumpleHoy!.map((c) => (
+              <div key={c.telefono} className="cp-hoy-f">
+                <span><b>{c.nombre || "Cliente"}</b><small>+{c.telefono.length === 9 ? "56" + c.telefono : c.telefono}</small></span>
+                <a href={waLink(c.telefono, c.nombre)} target="_blank" rel="noopener noreferrer">Saludar por WhatsApp</a>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
       <p className="q-note">Los números son de los últimos 30 días. Nunca se envía a quien se dio de baja ni dos correos al mismo cliente en 48 horas.</p>
     </>
   );
@@ -873,6 +921,20 @@ const CSS = `
 .cp-ac>b{font-size:15.5px;color:var(--ink)}
 .cp-ac>small{color:var(--ink3);font-size:13px;line-height:1.45;flex:1}
 .cp-ac-n{display:flex;flex-wrap:wrap;gap:4px 12px;padding:10px 0;border-top:1px solid #F3F1EC;margin-top:4px;font-size:12.5px;color:var(--ink3)}.cp-ac-n b{color:var(--ink);font-weight:700}.cp-ac-n .up b{color:#15803D}
+.cp-canal{display:flex;flex-direction:column;gap:6px;margin-top:4px}
+.cp-canal>span{font-size:12px;font-weight:700;color:var(--ink3)}
+.cp-canal>div{display:flex;gap:4px;padding:3px;background:#F5F4F1;border-radius:10px}
+.cp-canal button{flex:1;height:30px;border:1px solid transparent;border-radius:8px;background:none;font-family:inherit;font-size:12.5px;font-weight:600;line-height:1;color:var(--ink2);cursor:pointer;white-space:nowrap}
+.cp-canal button.on{background:#FFF4D6;color:#A86E00;border-color:#F7DD9A}
+.cp-canal em{font-style:normal;font-size:12px;line-height:1.4;color:var(--ink3)}
+.cp-hoy{margin-top:16px;border:1px solid #F7DD9A;background:#FFFCF3;border-radius:16px;padding:16px}
+.cp-hoy-h{display:flex;align-items:center;gap:8px}.cp-hoy-h b{font-size:15px;color:var(--ink)}
+.cp-hoy-h span{font-size:12px;font-weight:700;color:#A86E00;background:#FFF4D6;border:1px solid #F7DD9A;border-radius:999px;padding:1px 8px}
+.cp-hoy>p{margin:4px 0 10px;font-size:13px;color:var(--ink3)}
+.cp-hoy-l{display:flex;flex-direction:column}
+.cp-hoy-f{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid #F3EAD2}
+.cp-hoy-f>span{min-width:0}.cp-hoy-f b{display:block;font-size:14px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cp-hoy-f small{font-size:12px;color:var(--ink3)}
+.cp-hoy-f a{flex:none;height:34px;padding:0 14px;border-radius:10px;background:#16A34A;color:#fff;font-size:13px;font-weight:700;display:inline-flex;align-items:center;text-decoration:none;white-space:nowrap}
 .q .cp-ac-e{align-self:flex-start;display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:700;color:var(--amber-ink);padding:2px 0;white-space:nowrap}.cp-ac-e svg{width:14px;height:14px}
 @media(max-width:900px){.cp-ag{grid-template-columns:1fr}}
 @media(max-width:560px){.cp-rec{flex-wrap:wrap}.cp-rec-t{flex-basis:calc(100% - 60px)}.cp-est{margin-left:60px}.cp-rec-ch{display:none}}

@@ -17,7 +17,11 @@ export type AutoDef = {
   key: AutoKey; nombre: string; cuando: (cfg: AutoCfg) => string; asunto: string; cuerpo: string;
   cupon: { pct: number; dias: number } | null; cfg: AutoCfg;
 };
-export type AutoCfg = { dias?: number; n?: number; ultimaCorrida?: string };
+export type AutoCfg = { dias?: number; n?: number; ultimaCorrida?: string; canal?: CanalCumple };
+/** Por dónde se saluda el cumpleaños (dueño, dic 2026): el correo sale solo; el WhatsApp lo envía el local con un
+ *  toque desde Automáticas (WhatsApp no deja mandar mensajes de marketing automáticos sin plantilla aprobada). */
+export type CanalCumple = "correo" | "whatsapp" | "ambos";
+export const canalCumple = (cfg: AutoCfg | null | undefined): CanalCumple => (cfg?.canal === "whatsapp" || cfg?.canal === "ambos" ? cfg.canal : "correo");
 
 export const AUTOS: AutoDef[] = [
   {
@@ -71,6 +75,20 @@ export function candidatos(key: AutoKey, cfg: AutoCfg, todos: ClienteSeg[], now 
   return out;
 }
 
+/** Cumpleaños de hoy con su teléfono (para saludar por WhatsApp desde Automáticas). */
+export async function cumplenHoyConTelefono(restaurantId: string, todos: ClienteSeg[]): Promise<{ nombre: string; telefono: string }[]> {
+  const [, m, d] = hoyChile();
+  const out = new Map<string, { nombre: string; telefono: string }>();
+  for (const c of todos) {
+    const md = mesDia(c.cumple);
+    if (!md || md[0] !== m || md[1] !== d || !c.telefono) continue;
+    const t = c.telefono.replace(/\D/g, "");
+    if (t.length >= 8 && !out.has(t)) out.set(t, { nombre: c.nombre || "", telefono: t });
+  }
+  void restaurantId;
+  return [...out.values()].slice(0, 200);
+}
+
 /** Clientes de la tienda online que cumplen hoy y no están en la base de Clientes con su fecha (p. ej. dejaron su
  *  cumpleaños en Tienda › Mi cuenta pero nunca se registraron en la carta). Se suman a la automática «Cumpleaños». */
 async function cumplenHoyEnTienda(restaurantId: string, yaEstan: ClienteSeg[]): Promise<ClienteSeg[]> {
@@ -119,6 +137,8 @@ export async function correrAutomaticas(hasta: number): Promise<{ inscritos: num
     try {
       if (await esLocalDemo(c.restaurantId)) continue; // la demo no envía nada real
       const cfg = (c.config || {}) as AutoCfg;
+      // Cumpleaños solo por WhatsApp: no se manda correo (el local saluda desde Automáticas › Cumpleaños de hoy).
+      if (c.autoKey === "cumple" && canalCumple(cfg) === "whatsapp") continue;
       if (cfg.ultimaCorrida !== hoy && hora >= 10 && hora < 21) {
         const base = await cargarBase(c.restaurantId);
         const todos = filtrar(base.grupos, {});

@@ -5,7 +5,7 @@ import { cargarBase } from "../clientes-v2/datos";
 import { asegurarTablas, nuevoId, type CampanaRow } from "@/lib/campanas/db";
 import { filtrar, limpiarFiltros, platosTop, PRESETS } from "@/lib/campanas/segmento";
 import { atribuir, bajasDe, lanzar, leerCampana, okEmail, procesar, tiendaDe } from "@/lib/campanas/envio";
-import { AUTOS, type AutoCfg } from "@/lib/campanas/auto";
+import { AUTOS, canalCumple, cumplenHoyConTelefono, type AutoCfg } from "@/lib/campanas/auto";
 import { correoSesion, limpiarCupon, puede, texto } from "./comun";
 import { tieneCampanas } from "@/lib/campanas/acceso";
 import { describirRegalo, leerRegalo } from "@/lib/ecommerce/cumpleRegalo";
@@ -59,7 +59,7 @@ export async function GET(req: NextRequest) {
       const s = f ? st30.get(f.id) : undefined;
       return {
         key: a.key, nombre: a.nombre, cuando: a.cuando(cfg), activa: !!f?.activa,
-        asunto: f?.asunto ?? a.asunto, cuerpo: f?.cuerpo ?? a.cuerpo, cupon: a.key === "cumple" ? null : f ? f.cupon : a.cupon, cfg: { dias: cfg.dias, n: cfg.n },
+        asunto: f?.asunto ?? a.asunto, cuerpo: f?.cuerpo ?? a.cuerpo, cupon: a.key === "cumple" ? null : f ? f.cupon : a.cupon, cfg: { dias: cfg.dias, n: cfg.n, ...(a.key === "cumple" ? { canal: canalCumple(cfg) } : {}) },
         enviados30: s?.enviados || 0, pidieron30: s?.pidieron || 0, ventas30: s?.ventas || 0,
       };
     });
@@ -75,6 +75,8 @@ export async function GET(req: NextRequest) {
       autos,
       // Cumpleaños lleva el regalo de Mi restaurante (el mismo que ve en la tienda), no un cupón propio.
       regaloCumple: describirRegalo(regalo),
+      // Cumpleaños por WhatsApp: los de hoy con teléfono, para saludarlos con un toque.
+      cumpleHoy: autos.some((a) => a.key === "cumple" && a.activa && a.cfg.canal && a.cfg.canal !== "correo") ? await cumplenHoyConTelefono(rid, todos) : [],
       campanas: filas.filter((f) => f.tipo === "manual").map((f) => ({
         id: f.id, nombre: f.nombre, estado: f.estado, filtros: f.filtros, asunto: f.asunto, cuerpo: f.cuerpo, cupon: f.cupon,
         programadaPara: f.programadaPara, enviadaAt: f.enviadaAt, createdAt: f.createdAt, total: f.total,
