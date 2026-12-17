@@ -1,9 +1,9 @@
 "use client";
 // Landing de pedidos de Navidad (diseño aprobado por el dueño, dic 2026: rojo navidad,
-// nieve, esferas, luces, corona de pino alrededor del plato estrella).
+// nieve, esferas y luces).
 // El pedido se arma en el MISMO carrito de la tienda (useCartStore) y se paga en el
 // checkout de siempre en modo Navidad (?navidad=1): hora fija y solo pago online.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Fraunces, DM_Sans } from "next/font/google";
 import type { StoreProduct } from "@/lib/ecommerce/storefront-data";
 import type { NavidadFranjas } from "@/lib/ecommerce/navidad";
@@ -86,34 +86,59 @@ function Esferas({ lista, className }: { lista: typeof ESFERAS_MOVIL; className:
   );
 }
 
-/** Corona de pino alrededor del plato (pseudoaleatoria con semilla fija: igual en servidor y navegador). */
-function Corona() {
-  const nodos = useMemo(() => {
-    let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
-    const C = 150, R = 128; const out: React.ReactNode[] = [];
-    const greens = ["#0B3D2A", "#0F5132", "#146C43", "#1B7F52", "#0A4A31"];
-    for (let i = 0; i < 150; i++) {
-      const a = rnd() * Math.PI * 2, r = R + (rnd() - 0.5) * 24; const x = C + Math.cos(a) * r, y = C + Math.sin(a) * r; const rot = a * 180 / Math.PI + 90 + (rnd() - 0.5) * 70;
-      out.push(<ellipse key={`h${i}`} cx={x.toFixed(1)} cy={y.toFixed(1)} rx={(10 + rnd() * 7).toFixed(1)} ry={(2.6 + rnd() * 1.4).toFixed(1)} fill={greens[Math.floor(rnd() * greens.length)]} transform={`rotate(${rot.toFixed(0)} ${x.toFixed(1)} ${y.toFixed(1)})`} />);
-    }
-    for (let k = 0; k < 9; k++) {
-      const a = (k / 9) * Math.PI * 2 + 0.3;
-      for (let j = 0; j < 3; j++) {
-        const r = R + (rnd() - 0.5) * 14; const aa = a + (rnd() - 0.5) * 0.12; const x = C + Math.cos(aa) * r, y = C + Math.sin(aa) * r;
-        out.push(<g key={`b${k}-${j}`}><circle cx={x.toFixed(1)} cy={y.toFixed(1)} r="4.6" fill="#D62F36" /><circle cx={(x - 1.4).toFixed(1)} cy={(y - 1.4).toFixed(1)} r="1.3" fill="#fff" opacity=".6" /></g>);
-      }
-    }
-    for (let k = 0; k < 6; k++) {
-      const a = (k / 6) * Math.PI * 2 + 1; const x = C + Math.cos(a) * (R + 2), y = C + Math.sin(a) * (R + 2);
-      out.push(<g key={`e${k}`} transform={`translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(.55)`}><path d="M0 -10 L2.4 -2.4 L10 0 L2.4 2.4 L0 10 L-2.4 2.4 L-10 0 L-2.4 -2.4Z" fill="#F7D488" /></g>);
-    }
-    return out;
-  }, []);
+/** Logo del header. Muchos logos vienen como un cuadrado con fondo liso y el logo chico al centro
+ *  (Kojo): se mide en el navegador dónde está el dibujo y se recorta el fondo sobrante para que se lea grande.
+ *  Si la imagen no se puede medir o ya viene llena, se muestra tal cual. */
+function Logo({ src, alt }: { src: string; alt: string }) {
+  const [caja, setCaja] = useState<{ w: number; h: number; iw: number; ih: number; x: number; y: number } | null>(null);
+  const [listo, setListo] = useState(false);
+  useEffect(() => {
+    let vivo = true;
+    const t = setTimeout(() => { if (vivo) setListo(true); }, 800);
+    const im = new Image();
+    im.crossOrigin = "anonymous";
+    im.onload = () => {
+      if (!vivo) return;
+      try {
+        const nw = im.naturalWidth, nh = im.naturalHeight;
+        const k = Math.min(1, 160 / Math.max(nw, nh));
+        const w = Math.max(1, Math.round(nw * k)), h = Math.max(1, Math.round(nh * k));
+        const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+        const cx = cv.getContext("2d", { willReadFrequently: true });
+        if (!cx) throw new Error("sin canvas");
+        cx.drawImage(im, 0, 0, w, h);
+        const d = cx.getImageData(0, 0, w, h).data;
+        const at = (x: number, y: number) => (y * w + x) * 4;
+        const f = at(0, 0);
+        const igual = (i: number) => (d[i + 3] < 24 && d[f + 3] < 24) || (Math.abs(d[i] - d[f]) + Math.abs(d[i + 1] - d[f + 1]) + Math.abs(d[i + 2] - d[f + 2]) < 40 && Math.abs(d[i + 3] - d[f + 3]) < 40);
+        // Solo si las cuatro esquinas son del mismo fondo liso.
+        if (![at(w - 1, 0), at(0, h - 1), at(w - 1, h - 1)].every(igual)) throw new Error("fondo no liso");
+        let x0 = w, y0 = h, x1 = -1, y1 = -1;
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+          if (igual(at(x, y))) continue;
+          if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+        }
+        if (x1 < 0) throw new Error("vacío");
+        const m = 2;
+        const fx0 = Math.max(0, x0 - m) / w, fy0 = Math.max(0, y0 - m) / h, fx1 = Math.min(w, x1 + 1 + m) / w, fy1 = Math.min(h, y1 + 1 + m) / h;
+        if ((fx1 - fx0) * (fy1 - fy0) > 0.8) throw new Error("ya está lleno");
+        const a = ((fx1 - fx0) * nw) / ((fy1 - fy0) * nh);
+        let H = a >= 2 ? 34 : 44, W = H * a;
+        if (W > 150) { W = 150; H = W / a; }
+        const iw = W / (fx1 - fx0), ih = H / (fy1 - fy0);
+        setCaja({ w: W, h: H, iw, ih, x: -fx0 * iw, y: -fy0 * ih });
+      } catch { /* se queda el logo tal cual */ }
+      setListo(true);
+    };
+    im.onerror = () => { if (vivo) setListo(true); };
+    im.src = src;
+    return () => { vivo = false; clearTimeout(t); };
+  }, [src]);
+  if (!caja) return <img src={src} alt={alt} style={{ opacity: listo ? 1 : 0 }} />;
   return (
-    <svg className="corona" viewBox="0 0 300 300" aria-hidden="true">
-      {nodos}
-      <g transform="translate(150 272)"><path d="M0 0 C -30 -26, -54 -6, -38 12 C -28 22, -10 8, 0 0Z" fill="#C8262F" /><path d="M0 0 C 30 -26, 54 -6, 38 12 C 28 22, 10 8, 0 0Z" fill="#C8262F" /><path d="M-4 2 L -22 34 L -12 30 L -6 40 L 2 6Z" fill="#A51C25" /><path d="M4 2 L 22 34 L 12 30 L 6 40 L -2 6Z" fill="#A51C25" /><circle r="8" fill="#E0393F" /><path d="M-30 -10 C -22 -14, -12 -8, -6 -2" stroke="#E9575B" strokeWidth="3" fill="none" strokeLinecap="round" /></g>
-    </svg>
+    <span className="logo-rec" style={{ width: caja.w, height: caja.h }}>
+      <img src={src} alt={alt} style={{ width: caja.iw, height: caja.ih, left: caja.x, top: caja.y }} />
+    </span>
   );
 }
 
@@ -258,7 +283,7 @@ export default function NavidadLanding({ nombre, logoUrl, colorHeader, colorMarc
 
       <header className="hd" style={{ background: colorHeader, color: headerClaro ? "#44403C" : "#fff" }}>
         <div className="wrap">
-          <a className="logo" href={basePath || "/"} aria-label={nombre}>{logoUrl ? <img src={logoUrl} alt={nombre} /> : <b>{nombre}</b>}</a>
+          <a className="logo" href={basePath || "/"} aria-label={nombre}>{logoUrl ? <Logo src={logoUrl} alt={nombre} /> : <b>{nombre}</b>}</a>
           <button className="hd-cart" onClick={reservar} aria-label="Tu pedido"><ICart />{nItems > 0 && <b style={{ boxShadow: `0 0 0 2px ${colorHeader}` }}>{nItems}</b>}</button>
         </div>
         <div className="luces"><Luces /></div>
@@ -275,13 +300,6 @@ export default function NavidadLanding({ nombre, logoUrl, colorHeader, colorMarc
             <p>Pide ahora, paga y el 24 solo lo disfrutas.</p>
             <a className="cta" href="#cuando" onClick={(e) => { e.preventDefault(); irACuando(); }}>Hacer mi pedido <IArrow /></a>
           </div>
-          {estrella?.image_url && (
-            <div className="plato">
-              <Corona />
-              <div className="foto"><img src={estrella.image_url} alt={estrella.name} /></div>
-              <div className="etq"><small>La estrella</small><b>{estrella.name}</b></div>
-            </div>
-          )}
         </div>
         <svg className="ola" viewBox="0 0 400 46" preserveAspectRatio="none" aria-hidden="true"><path d="M0 26 C 30 6, 55 40, 85 22 S 140 4, 170 24 S 230 44, 260 22 S 320 2, 350 22 S 390 36, 400 20 L 400 46 L 0 46 Z" fill="#FBF6EE" /></svg>
       </section>
@@ -380,7 +398,9 @@ const CSS = `
 .nv .hd{position:relative;z-index:5}
 .nv .hd .wrap{display:flex;align-items:center;justify-content:space-between;height:60px}
 .nv .logo{display:flex;align-items:center;height:44px;max-width:150px}
-.nv .logo img{max-height:44px;width:auto;object-fit:contain}
+.nv .logo img{max-height:44px;width:auto;object-fit:contain;transition:opacity .2s}
+.nv .logo .logo-rec{position:relative;display:block;overflow:hidden;border-radius:4px}
+.nv .logo .logo-rec img{position:absolute;max-width:none;max-height:none}
 .nv .logo b{font-size:18px}
 .nv .hd-cart{position:relative;width:40px;height:40px;display:grid;place-items:center}
 .nv .hd-cart svg{width:22px;height:22px}
@@ -399,7 +419,7 @@ const CSS = `
 .nv .orn svg{display:block;margin:-2px auto 0}
 @keyframes nvMece{from{transform:rotate(-4deg)}to{transform:rotate(4deg)}}
 @media (prefers-reduced-motion:reduce){.nv .nieve,.nv .orn,.nv .bulb{animation:none}}
-.nv .hero .wrap{position:relative;display:grid;gap:8px;text-align:center;justify-items:center}
+.nv .hero .wrap{position:relative;display:grid;gap:8px;text-align:center;justify-items:center;padding-bottom:44px}
 .nv .tag{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--gold)}
 .nv .tag:before,.nv .tag:after{content:"";width:18px;height:1px;background:currentColor;opacity:.7}
 .nv .hero h1{font-family:var(--serif),Georgia,serif;font-weight:700;font-size:50px;line-height:.98;letter-spacing:-.02em;margin:12px 0 10px}
@@ -407,14 +427,6 @@ const CSS = `
 .nv .hero p{font-size:17px;color:#FBD9D6;max-width:340px;margin:0 auto}
 .nv .cta{display:inline-flex;align-items:center;gap:10px;height:54px;padding:0 26px;border-radius:99px;background:#fff;color:var(--r);font-weight:800;font-size:16px;margin-top:20px;box-shadow:0 14px 30px -14px rgba(0,0,0,.5)}
 .nv .cta svg{width:18px;height:18px}
-.nv .plato{position:relative;width:300px;height:300px;margin:14px auto 0}
-.nv .plato .foto{position:absolute;inset:34px;border-radius:50%;overflow:hidden;box-shadow:0 0 0 7px #F7EFE3,0 24px 40px -18px rgba(0,0,0,.6);background:#F7EFE3}
-.nv .plato .foto img{width:100%;height:100%;object-fit:cover}
-.nv .plato svg.corona{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.nv .etq{position:absolute;right:-6px;top:38px;transform:rotate(9deg);background:#FFF8EC;color:var(--ink);border-radius:10px;padding:8px 12px 8px 18px;text-align:left;box-shadow:0 10px 20px -10px rgba(0,0,0,.5);max-width:170px}
-.nv .etq:before{content:"";position:absolute;left:6px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:var(--r)}
-.nv .etq small{display:block;font-size:11px;color:var(--mute);font-weight:600}
-.nv .etq b{font-size:14px;font-weight:800;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.25}
 .nv .ola{display:block;width:100%;height:46px;margin-top:-6px;position:relative}
 .nv .pasos{display:flex;justify-content:center;gap:2px;margin:0 0 -6px;flex-wrap:nowrap}
 .nv .paso{display:flex;align-items:center;gap:7px;font-weight:700;font-size:14px;color:var(--g);padding:6px 4px;white-space:nowrap}
@@ -520,13 +532,9 @@ const CSS = `
 @media (min-width:980px){
   .nv .hero{padding-top:70px}
   .nv .orns.m{display:none}.nv .orns.d{display:block}
-  .nv .hero .wrap{grid-template-columns:1.05fr .95fr;text-align:left;justify-items:start;align-items:center;gap:20px;padding-bottom:10px}
+  .nv .hero .wrap{padding-bottom:64px}
   .nv .hero h1{font-size:84px}
-  .nv .hero p{font-size:19px;max-width:420px;margin:0}
-  .nv .plato{width:440px;height:440px;margin:0 auto}
-  .nv .plato .foto{inset:50px}
-  .nv .etq{right:10px;top:70px;max-width:200px}
-  .nv .etq b{font-size:15px}
+  .nv .hero p{font-size:19px;max-width:440px}
   .nv .pasos{justify-content:flex-start}
   .nv main .wrap{grid-template-columns:minmax(0,1fr) 350px;align-items:start;gap:36px}
   .nv .side{display:block;position:sticky;top:20px;grid-column:2;grid-row:1 / span 3}
