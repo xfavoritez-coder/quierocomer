@@ -65,8 +65,21 @@ async function cookiesMalas(req: NextRequest): Promise<string[]> {
   return malas;
 }
 
+// Herramientas internas (mapa de locales, feed de locales, prueba de clasificación) y sus APIs: solo superadmin
+// (dic 2026). Sus APIs gastan IA y Google y modifican locales, y antes no pedían sesión.
+const INTERNO = /^\/(?:api\/)?(?:mapalocales|localesfeed|pruebanuevo)(?:\/|$)/;
+
 export async function proxy(req: NextRequest, event?: NextFetchEvent) {
   const malas = await cookiesMalas(req);
+  if (INTERNO.test(req.nextUrl.pathname)) {
+    // Cookies ya verificadas arriba: si alguna es falsa, no cuenta.
+    const rol = (n: string) => (malas.includes(n) ? null : req.cookies.get(n)?.value);
+    if (rol("admin_role") !== "SUPERADMIN" && rol("panel_role") !== "SUPERADMIN") {
+      if (req.nextUrl.pathname.startsWith("/api/")) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+      const u = req.nextUrl.clone(); u.pathname = "/admin/login"; u.search = ""; u.searchParams.set("next", req.nextUrl.pathname + req.nextUrl.search);
+      return NextResponse.redirect(u);
+    }
+  }
   if (malas.length) {
     const esApi = req.nextUrl.pathname.startsWith("/api/");
     let res: NextResponse;

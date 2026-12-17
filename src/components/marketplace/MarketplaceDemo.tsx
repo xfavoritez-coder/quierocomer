@@ -1741,7 +1741,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   const nPila = pila.length, prevN = useRef(0);
   useLayoutEffect(() => {
     const el = fzRef.current;
-    if (el) el.scrollTop = nPila < prevN.current ? fzPos.current[nPila - 1] || 0 : 0;
+    if (el) { el.scrollTop = nPila < prevN.current ? fzPos.current[nPila - 1] || 0 : 0; fzScroll(el); }
     prevN.current = nPila;
   }, [nPila, topKey]);
   const enCols = (ds: MkPlato[]) => {
@@ -1839,6 +1839,10 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   };
   // Vista del local: la fila de categorías se corre bajo los botones al quedar pegada y marca la sección en la que vas.
   const fzScroll = (box: HTMLElement) => {
+    // Ficha del plato (opción A aprobada, dic 2026): la barra «precio · Agregar» es del plato de arriba. Cuando ese
+    // plato sale de la pantalla (vas mirando otros), la barra se va; si hay algo en el carrito, queda «Ver carrito».
+    const fp = box.querySelector<HTMLElement>(".fp");
+    if (fp) box.classList.toggle("fz-fuera", fp.getBoundingClientRect().bottom - box.getBoundingClientRect().top < 90);
     const c = box.querySelector<HTMLElement>(".lz-cats");
     if (!c) return;
     const top = box.getBoundingClientRect().top;
@@ -1872,7 +1876,9 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
         else if (!metodoOk(l)) act = <button className="btn" disabled style={{ opacity: 0.5 }}>{mode === "retiro" ? "Sin retiro hoy" : "Sin despacho hoy"}</button>;
         else if (q0 && d.oq === 0) { conPrecio = false; act = <>{stepper(d, "fz-st")}<button className="btn" onClick={() => setModal({ k: "cart" })}><Ic n="cart" s={16} c="#fff" w={2.4} /> Ver carrito</button></>; }
         else act = <button className="btn" onClick={() => inc(d)}><Ic n="plus" s={16} c="#fff" w={2.8} /> {d.oq === 0 ? "Agregar" : "Elegir y agregar"}</button>;
-        if (act) bar = <div className="fz-bar fz-bpl">{conPrecio ? <div className="fz-bp">{precio(d)}</div> : null}{act}</div>;
+        const nTodo = cartIds.reduce((a, k) => a + carts[k].reduce((b, it) => b + it.quantity, 0), 0);
+        const verCarro = nTodo && mode !== "local" ? <button className="btn fz-vc" onClick={() => setModal({ k: "cart" })}><Ic n="cart" s={16} c="#fff" w={2.4} /> Ver carrito · {nTodo} plato{nTodo > 1 ? "s" : ""} · {$$(total)}</button> : null;
+        if (act || verCarro) bar = <div className={`fz-bar fz-bpl${verCarro ? "" : " sinvc"}${act ? "" : " sinag"}`}>{act ? <div className="fz-ag">{conPrecio ? <div className="fz-bp">{precio(d)}</div> : null}{act}</div> : null}{verCarro}</div>;
         const mas = masDelLocal(d);
         cuerpo = (
           <>

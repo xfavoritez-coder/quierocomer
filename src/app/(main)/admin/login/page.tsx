@@ -163,7 +163,9 @@ export default function AdminLogin() {
         sessionStorage.setItem("qc_admin_session", "1");
       }
       // Full page navigation ensures cookies are available for middleware
-      window.location.href = "/admin";
+      // Vuelve a la herramienta interna que pidió el inicio de sesión (src/proxy.ts), si es una dirección propia.
+      const sig = new URLSearchParams(window.location.search).get("next");
+      window.location.href = sig && /^\/(?!\/)/.test(sig) ? sig : "/admin";
     } catch { setError("Error de conexion"); }
     setLoading(false);
   };
