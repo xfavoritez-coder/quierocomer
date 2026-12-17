@@ -1232,7 +1232,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     const dulces = unoPorLocal(byOrder(data.platos.filter((d) => cerca(d) && ANTOJOS[9][2].test(norm(d.n + " " + d.cat)))));
     const ofertas = unoPorLocal(byOrder(data.platos.filter((d) => d.op && loc(d.l).cli && cerca(d))));
     // Lo que ya está en las secciones de arriba no se repite en el muro.
-    const arriba = new Set([...volver.slice(0, 12), ...paraTi.slice(0, 12), ...masPedido, ...ofertas, ...dulces].map((d) => norm(d.n)));
+    const arriba = new Set([...volver.slice(0, 12), ...masPedido, ...ofertas, ...dulces].map((d) => norm(d.n)));
     return { volver: volver.slice(0, 12), masPedido, paraTi, personal, baratos, dulces, ofertas, arriba };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, L, mode, porId, antIdx, senal, pedidos, hist]);
@@ -2421,7 +2421,6 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
             ) : null}
             {secciones.volver.length ? seccion("mk-volver", "Volver a pedir", "Lo que ya pediste, a un toque", secciones.volver) : null}
             {mode === "local" || soloPedir ? null : lugaresSec()}
-            {secciones.personal && secciones.paraTi.length >= 2 ? seccion("mk-parati", "Según lo que te gusta", "Inspirado en lo que pediste y buscaste", secciones.paraTi) : null}
             {MOMENTO[momento].sec.map((k) => (
               k === "mas" ? secS("mk-mas", "Lo más pedido cerca de ti", secciones.masPedido, () => abrirVista("mas"))
               : k === "ofertas" ? secS("mk-ofertas", "Ofertas de hoy", ofertas, () => go("ofertas"), " sc4", 2)
