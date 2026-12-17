@@ -333,7 +333,6 @@ export default function NavidadLanding({ nombre, logoUrl, colorHeader, colorMarc
           </div>
 
           <section className="sec" id="cuando">
-            <h2><Estrella style={{ color: "#E2B45C" }} />¿Cuándo?</h2>
             {modos.length > 1 && (
               <div className="seg">
                 {modos.map((m) => <button key={m} className={modoOk === m ? "on" : ""} onClick={() => { setModo(m); setHora(null); }}>{m === "pickup" ? "Retiro en local" : "Despacho"}</button>)}
