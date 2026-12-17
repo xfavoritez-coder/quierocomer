@@ -4,11 +4,11 @@
 // (ver el informe de la tarea): lo que el producto no hace se quitó o se reformuló.
 import type { LucideIcon } from "lucide-react";
 import { aplicarPrecios, modulo as moduloCat } from "@/lib/precios/catalogo";
-import { Store, QrCode, MessageCircle, Smartphone, Gift, Bike, ShoppingBag, UtensilsCrossed, FileText, Receipt, Sparkles, Package, TrendingUp, Megaphone } from "lucide-react";
+import { Store, QrCode, MessageCircle, Smartphone, Gift, Bike, ShoppingBag, UtensilsCrossed, FileText, Receipt, Sparkles, Package, TrendingUp, Megaphone, CalendarDays } from "lucide-react";
 
 export type ModId =
   | "tienda-online" | "menu-digital" | "pedidos-whatsapp" | "app" | "loyalty" | "repartidores"
-  | "apps-de-delivery" | "mesas" | "recuperacion-de-clientes" | "boletas-electronicas" | "punto-de-venta" | "inventario" | "finanzas";
+  | "apps-de-delivery" | "mesas" | "recuperacion-de-clientes" | "boletas-electronicas" | "punto-de-venta" | "inventario" | "finanzas" | "reservas";
 
 /** Con qué ítem del catálogo de precios se cobra. `null` = no tiene precio publicado (se activa conversando). */
 export type Cobro = { tipo: "addon"; id: string } | { tipo: "plan"; cat: "tienda-online" | "__plans" } | null;
@@ -20,7 +20,7 @@ export type ModDef = {
   icon: LucideIcon;
   cobro: Cobro;
   /** Id del grupo en el menú v2: si el local no lo tiene, el grupo lleva a su vitrina. Solo los que tienen vitrina. */
-  grupo?: "online" | "menudig" | "whatsapp" | "app" | "loyalty" | "delivery" | "pos" | "inventario" | "finanzas" | "campanas";
+  grupo?: "online" | "menudig" | "whatsapp" | "app" | "loyalty" | "delivery" | "pos" | "inventario" | "finanzas" | "campanas" | "reservas";
   pitch: string;
   /** Dónde queda en el menú una vez activo. */
   donde?: string;
@@ -222,6 +222,31 @@ export const MODS: ModDef[] = [
     },
   },
   {
+    // Reservas (dueño, dic 2026): reservas de mesa con página propia, agenda del garzón, confirmación de asistencia,
+    // encuesta después de la visita y clientes. Acceso: src/lib/reservas/acceso.ts (reservasOn en /api/panel/me).
+    slug: "reservas", nombre: "Reservas", icon: CalendarDays, cobro: { tipo: "addon", id: "reservas" }, grupo: "reservas",
+    pitch: "Tus clientes reservan mesa en tu página, en 4 pasos, y el garzón ve las reservas del día en el celular.", donde: "Reservas", abrir: "/panel/reservas",
+    promesa: "Reservas simples, mesas llenas",
+    ben: [["📅", "Reservan en 4 pasos", "Personas, día, hora y sus datos. Sin llamadas ni mensajes."], ["🪑", "Mesas asignadas solas", "Según el tamaño del grupo y tus mesas preferidas del salón."], ["✉️", "Confirman antes de venir", "Dos días antes les llega un correo preguntando si vienen."]],
+    vitrina: {
+      h: "Reservas simples, mesas llenas.",
+      sub: "Tus clientes reservan desde tu página en 4 pasos: cuántos son, qué día, a qué hora y sus datos. La mesa se asigna sola con las mesas de tu salón, el garzón ve las reservas de hoy en el celular y después de la visita les preguntamos cómo les fue.",
+      t: "Reservas online, agenda del garzón, confirmación de asistencia y reseñas",
+      tabs: ["Reservar", "Hoy", "Encuesta"],
+      fc: [["Reserva nueva", "Martina · 4 personas · 20:30"], ["Confirmó que viene", "Diego · mañana 21:00"]],
+      feats: [
+        ["📅", "Tu página de reservas", "Con tu logo y tus colores. La persona elige cuántos son, el día, la hora y deja sus datos."],
+        ["🪑", "Mesas del salón asignadas solas", "Usa las mesas y salones de tu punto de venta: elige la mesa según el tamaño del grupo y tus mesas preferidas."],
+        ["📋", "Agenda del garzón", "Las reservas de hoy en el celular: marca llegó, sentado o no llegó con un toque. Calendario por día, semana o mes."],
+        ["✉️", "¿Vienes?", "Dos días antes (lo configuras tú) les llega un correo para confirmar o cancelar su reserva."],
+        ["⭐", "Encuesta después de la visita", "Con 5 estrellas los llevamos a dejar su reseña en Google; con menos, la opinión te llega a ti, en Reseñas."],
+        ["👥", "Tus clientes, con su historia", "Cuántas veces vino cada uno, sus no-shows y cancelaciones. Importa tus clientes desde resOS."],
+      ],
+      flow: ["Tu página", "Reservas", "Mesas del salón", "Clientes", "Reseñas"], hl: "Reservas",
+      steps: [["Actívalo", "Aparece al tiro en tu menú, en Reservas."], ["Configura tus horarios y mesas", "Turnos, cupos y las mesas preferidas para cada tamaño de grupo."], ["Comparte tu link", "Ponlo en tu Instagram, tu página o Google y recibe la primera reserva."]],
+    },
+  },
+  {
     slug: "boletas-electronicas", nombre: "Boletas electrónicas", icon: FileText, cobro: { tipo: "addon", id: "boletas" },
     pitch: "Boletas y facturas electrónicas válidas ante el SII, desde la caja.", donde: "Punto de venta",
     promesa: "Boletas y facturas desde la caja",
@@ -318,11 +343,13 @@ export type Local = {
   bodegaEnabled?: boolean; finanzasOn?: boolean;
   /** Campañas y recuperación: lo calcula /api/panel/me (src/lib/campanas/acceso.ts). */
   campanasOn?: boolean;
+  /** Reservas: lo calcula /api/panel/me (src/lib/reservas/acceso.ts). */
+  reservasOn?: boolean;
   /** Prueba gratis de 7 días por módulo (slug → inicio, fin, estado). Ver src/lib/pruebas.ts. */
   pruebas?: Record<string, { inicio: string; fin: string; estado: "activa" | "terminada" | "contratada" }>;
 };
 /** Módulos con prueba gratis de 7 días. */
-export const CON_PRUEBA = ["tienda-online", "punto-de-venta", "inventario", "finanzas", "pedidos-whatsapp", "recuperacion-de-clientes", "repartidores"];
+export const CON_PRUEBA = ["tienda-online", "punto-de-venta", "inventario", "finanzas", "pedidos-whatsapp", "recuperacion-de-clientes", "repartidores", "reservas"];
 /** Días que quedan de una prueba activa (redondeado hacia arriba), o null. */
 export function diasPrueba(p?: { fin: string; estado: string } | null): number | null {
   if (!p || p.estado !== "activa") return null;
@@ -349,6 +376,7 @@ export function usable(m: ModDef, r: Local | undefined, loy: LoyaltyInfo): boole
     case "inventario": return !!r.bodegaEnabled;
     case "finanzas": return !!r.finanzasOn; // lo calcula /api/panel/me: incluido (Horus Vegan) o add-on activo
     case "recuperacion-de-clientes": return r.campanasOn === undefined ? null : !!r.campanasOn; // Campañas y recuperación
+    case "reservas": return r.reservasOn === undefined ? null : !!r.reservasOn; // Reservas
     default: return false; // los demás solo se saben por la suscripción
   }
 }
@@ -357,7 +385,7 @@ export function usable(m: ModDef, r: Local | undefined, loy: LoyaltyInfo): boole
 // no con los ids de pricing.ts. Por eso cada módulo se busca por su id o, si no está, por su nombre.
 const NOMBRE_ADDON: Record<string, RegExp> = {
   "carta-qr": /carta\s*qr|men[uú]\s*digital/i, "pedidos-wa": /whats\s*app/i, loyalty: /loyalty/i, "apps-delivery": /apps?\s*(de\s*)?delivery/i,
-  repartidores: /repartidor/i, mesas: /mesas/i, recuperacion: /recuperaci[oó]n/i, boletas: /boleta/i,
+  repartidores: /repartidor/i, mesas: /mesas/i, recuperacion: /recuperaci[oó]n/i, reservas: /^\s*reservas?\b/i, boletas: /boleta/i,
   inventario: /inventario|bodega/i, finanzas: /finanzas/i,
 };
 /** El add-on del catálogo que cobra este módulo (por id o por nombre). */

@@ -40,7 +40,7 @@ const fmtDate = (iso: string | null) => iso ? new Date(iso).toLocaleDateString("
 
 const MODULE_ICONS: Record<string, string> = {
   "carta-qr": "📱", "pedidos-wa": "💬", "loyalty": "🎁", "apps-delivery": "🚗",
-  "repartidores": "🚴", "mesas": "🍽️", "recuperacion": "📧", "boletas": "🧾",
+  "repartidores": "🚴", "mesas": "🍽️", "recuperacion": "📧", "boletas": "🧾", "reservas": "📅",
 };
 
 function SuscripcionPage() {

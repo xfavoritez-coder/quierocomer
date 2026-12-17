@@ -69,6 +69,10 @@
       "schedule": "*/10 * * * *"
     },
     {
+      "path": "/api/cron/reservas",
+      "schedule": "*/10 * * * *"
+    },
+    {
       "path": "/api/cron/customer-recovery",
       "schedule": "50 10 * * *"
     },

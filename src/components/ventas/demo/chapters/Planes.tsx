@@ -157,6 +157,7 @@ function ModulesStep({ data, step, section, label, narrow }: { data: DemoData; s
 
 // Para qué sirve cada módulo (texto del detalle); si no hay coincidencia, se usan sus características.
 const MODULE_INFO: [RegExp, string][] = [
+  [/reserva/i, "Tus clientes reservan mesa en tu página en 4 pasos y la mesa del salón se asigna sola. El garzón ve las reservas del día, a cada cliente le llega un correo para confirmar y, después de la visita, una encuesta: con 5 estrellas lo llevamos a Google."],
   [/whats ?app/i, "Tus clientes arman su pedido en una página con tu carta y, con un toque, te llega listo al WhatsApp del local: productos, cantidades, total, dirección y forma de pago. Sin apps ni comisiones; tú lo confirmas por el chat."],
   [/loyal|fideliz/i, "Tarjeta de sellos en Apple y Google Wallet. Tus clientes juntan sellos, reciben avisos al pasar cerca y un regalo en su cumpleaños."],
   [/carta|qr/i, "Tu carta digital que traduce, recomienda platos, filtra por dieta y llama al garzón. Y la exportas en PDF con diseño."],

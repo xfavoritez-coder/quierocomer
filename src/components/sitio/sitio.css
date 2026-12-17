@@ -620,6 +620,13 @@
 .qs .ckl{margin:0 16px;border-top:1px solid var(--line)}.qs .ckl div{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #F1EFEB;font-size:13px}
 .qs .ckpay{margin:14px 16px;display:flex;flex-direction:column;gap:8px}.qs .ckpay span{border:1px solid var(--line);border-radius:12px;padding:11px 12px;font-size:13px;font-weight:600;display:flex;justify-content:space-between}.qs .ckpay span.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}.qs .ckpay small{font-weight:500;color:var(--ink3)}
 .qs .ckb{position:absolute;left:14px;right:14px;bottom:22px;background:var(--amber);color:#fff;border-radius:14px;padding:14px;text-align:center;font-weight:600;font-size:14px}
+/* reservas: página de reservas (personas, día, hora) y correo «¿vienes?» */
+.qs .rsv{padding:4px 16px 0;display:flex;flex-direction:column;gap:8px}.qs .rsv small{font-size:12px;color:var(--ink3);margin-top:4px}
+.qs .rsv-g{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.qs .rsv-g.h{grid-template-columns:repeat(3,minmax(0,1fr))}
+.qs .rsv-d{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.qs .rsv-g span,.qs .rsv-d span{border:1px solid var(--line);border-radius:10px;padding:9px 0;text-align:center;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+.qs .rsv-g span.on,.qs .rsv-d span.on{background:#FFF4D6;border-color:#F7DD9A;color:#A86E00}
+.qs .mail-btn.rsv-gh{background:#fff;color:var(--ink2);box-shadow:inset 0 0 0 1px var(--line);margin-top:8px}
 .qs .seg-map{height:300px;margin:0 0 0;position:relative;background:#EEF0EA;background-image:linear-gradient(#E3E6DE 1px,transparent 1px),linear-gradient(90deg,#E3E6DE 1px,transparent 1px);background-size:34px 34px}
 .qs .seg-map svg{position:absolute;inset:0;width:100%;height:100%}.qs .seg-map path{fill:none;stroke:var(--amber);stroke-width:4;stroke-linecap:round;stroke-dasharray:2 7}
 .qs .seg-pin{position:absolute;width:18px;height:18px;border-radius:50%;border:4px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.25)}.qs .seg-pin.a{left:12%;bottom:18%;background:#2F5D3A}.qs .seg-pin.b{right:8%;top:12%;background:var(--amber)}

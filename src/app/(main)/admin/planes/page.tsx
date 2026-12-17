@@ -73,7 +73,7 @@ const moduleIcon: React.CSSProperties = {
 /* ── Default module icons ─────────────────────────────────── */
 const MODULE_ICONS: Record<string, string> = {
   loyalty: "🎁", "carta-qr": "📱", "qr-loyalty": "📱", "apps-delivery": "🚗",
-  repartidores: "🚴", mesas: "🍽️", recuperacion: "📧", boletas: "🧾",
+  repartidores: "🚴", mesas: "🍽️", recuperacion: "📧", reservas: "📅", boletas: "🧾",
   "pedidos-wa": "💬", "whatsapp": "💬",
 };
 

@@ -282,4 +282,91 @@ export function AppStats() {
   );
 }
 
+/* ---------------- reservas ---------------- */
+/** La página de reservas del local: personas, día y hora (después vienen los datos). */
+export function TelReservar() {
+  return (
+    <Tel>
+      <div className="ckh"><b>Reservar en Alleria</b></div>
+      <div className="rsv">
+        <small>¿Cuántos son?</small>
+        <div className="rsv-g">{["1", "2", "3", "4", "5", "6", "7", "8+"].map((n) => <span key={n} className={n === "4" ? "on" : ""}>{n}</span>)}</div>
+        <small>Día</small>
+        <div className="rsv-d"><span>Jue 17</span><span className="on">Vie 18</span><span>Sáb 19</span></div>
+        <small>Hora</small>
+        <div className="rsv-g h">{["20:00", "20:30", "21:00", "21:30", "22:00", "22:30"].map((h) => <span key={h} className={h === "20:30" ? "on" : ""}>{h}</span>)}</div>
+      </div>
+      <div className="ckb">Continuar</div>
+    </Tel>
+  );
+}
+/** Agenda del día del garzón. */
+export function AgendaHoy() {
+  return (
+    <Ventana titulo="Reservas · Hoy">
+      <div className="mk-h"><b>Viernes 18 de diciembre</b><small>Turno noche</small></div>
+      <Dato k={<><b>20:00</b> · Martina F. · 4 pers.</>} v="Mesa 6" n={<Pill tono="ok">Sentado</Pill>} />
+      <Dato k={<><b>20:30</b> · Diego S. · 2 pers.</>} v="Mesa 2" n={<Pill>Confirmó</Pill>} />
+      <Dato k={<><b>21:00</b> · Camila R. · 7 pers.</>} v="Mesas 8 y 9" n={<Pill tono="gr">Por llegar</Pill>} />
+      <Dato k={<><b>21:30</b> · Joaquín P. · 3 pers.</>} v="Mesa 4" n={<Pill tono="mal">Canceló</Pill>} />
+      <div className="mk-pie"><span>Día, semana o mes</span><span className="btn sm gh">Ver calendario</span></div>
+    </Ventana>
+  );
+}
+/** Correo «¿vienes?» de los días antes. */
+export function CorreoVienes() {
+  return (
+    <div className="mail mk">
+      <div className="mail-h"><span className="mail-av">A</span><span><b>Alleria</b><small>para Camila</small></span></div>
+      <div className="mail-b">
+        <b className="mail-t" style={{ marginTop: 0 }}>¿Vienes el viernes?</b>
+        <span>Tienes una reserva para 7 personas el viernes 18 de diciembre a las 21:00. Confírmanos para guardarte la mesa.</span>
+        <div className="mail-btn">Sí, voy</div>
+        <div className="mail-btn rsv-gh">No puedo ir</div>
+      </div>
+    </div>
+  );
+}
+/** Encuesta después de la visita: 5 estrellas a Google, el resto a reseña interna. */
+export function EncuestaVisita() {
+  const P: [string, string, string][] = [["★", "Después de su visita", "le llega una encuesta corta"], ["G", "Si pone 5 estrellas", "lo llevamos a dejar su reseña en Google"], ["✉", "Si pone 4 o menos", "su opinión te llega a ti, en Reseñas"]];
+  return (
+    <Ventana titulo="Reservas · Encuesta">
+      <div className="auto">{P.map(([ic, a, b], i) => <div className="auto-p" key={i}><span className="auto-ic">{ic}</span><span><small>{a}</small><b>{b}</b></span></div>)}</div>
+    </Ventana>
+  );
+}
+/** Mesas del salón del punto de venta, preferidas por tamaño del grupo. */
+export function MesasPreferidas() {
+  return (
+    <Ventana titulo="Reservas · Mesas">
+      <div className="mk-h"><b>Mesas preferidas</b><small>Del salón de tu punto de venta</small></div>
+      <Dato k="Grupos de 2" v="Mesa 2, luego Mesa 3" n={<Pill>Preferida</Pill>} />
+      <Dato k="Grupos de 3 a 4" v="Mesa 6, luego Mesa 4" n={<Pill>Preferida</Pill>} />
+      <Dato k="Grupos de 6 a 8" v="Mesas 8 y 9 juntas" n={<Pill tono="gr">Combinación</Pill>} />
+      <div className="mk-pie"><span>La mesa se asigna sola al reservar</span></div>
+    </Ventana>
+  );
+}
+/** Clientes de Reservas con sus visitas y no-shows. */
+export function ClientesReservas() {
+  return (
+    <Ventana titulo="Reservas · Clientes">
+      <Dato k="Martina Fuentes" v="7 visitas" n={<Pill tono="ok">Frecuente</Pill>} />
+      <Dato k="Diego Soto" v="3 visitas" n={<Pill tono="mal">1 no-show</Pill>} />
+      <Dato k="Camila Rojas" v="2 visitas" n={<Pill tono="gr">Desde resOS</Pill>} />
+      <div className="mk-pie"><span>Trae tus clientes desde resOS</span><span className="btn sm gh">Importar</span></div>
+    </Ventana>
+  );
+}
+export function EscenaReservas() {
+  return (
+    <div className="esc plano" style={{ gap: 28 }}>
+      <TelReservar />
+      <div style={{ marginTop: 60 }}><AgendaHoy /></div>
+      <div className="flot" style={{ right: "4%", top: 36 }}><Aviso app="Reservas" t="Reserva nueva" d="Joaquín · 3 personas · mañana 21:30" ic="R" /></div>
+    </div>
+  );
+}
+
 export { TelReal, TelTienda, TiendaVitrina, VolverVitrina, SucursalesVitrina, Ajuste, Captura };

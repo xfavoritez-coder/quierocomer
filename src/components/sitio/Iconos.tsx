@@ -10,6 +10,7 @@ const P: Record<IconoId, React.ReactNode> = {
   bodega: <><path d="M21 8l-9-5-9 5v8l9 5 9-5z" /><path d="M3 8l9 5 9-5M12 13v8" /></>,
   finanzas: <><path d="M3 10h18M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 21h18M12 3l9 5H3z" /></>,
   app: <><rect x="7" y="2.5" width="10" height="19" rx="2.5" /><path d="M11 18.5h2" /><path d="M10 9l2-2 2 2M12 7v6" /></>,
+  reservas: <><rect x="3" y="4.5" width="18" height="16.5" rx="2.5" /><path d="M3 9.5h18M8 2.5v4M16 2.5v4" /><path d="M9 15l2 2 4-4" /></>,
 };
 
 export default function Icono({ id }: { id: IconoId }) {

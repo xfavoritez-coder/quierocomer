@@ -9,4 +9,5 @@ export const PRODUCTOS_PAGINA: { slug: string; nombre: string; frase: string; fo
   { slug: "inventario", nombre: "Inventario y bodega", frase: "Sabes qué te queda sin contar.", foto: "chef" },
   { slug: "finanzas", nombre: "Finanzas", frase: "La caja y el banco, cuadrados.", foto: "caja" },
   { slug: "app-propia", nombre: "App propia", frase: "Tu marca en el celular de tus clientes.", foto: "comen" },
+  { slug: "reservas", nombre: "Reservas", frase: "Reservas simples, mesas llenas.", foto: "salon" },
 ];

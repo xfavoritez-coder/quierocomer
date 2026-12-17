@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { unstable_cache } from "next/cache";
+import { localesConReservas } from "@/lib/reservas/acceso";
 
 // CRM de /ventas (dic 2026).
 //
@@ -52,6 +53,7 @@ export const PRODUCTOS_QC = [
   { id: "repartidores", label: "Repartidores" },
   { id: "wsp", label: "Pedidos Wsp" },
   { id: "recuperacion", label: "Recuperación" },
+  { id: "reservas", label: "Reservas" },
   { id: "loyalty", label: "Loyalty" },
   { id: "app", label: "App propia" },
 ] as const;
@@ -60,11 +62,11 @@ type LocalFlags = {
   plan: string; ecommerceEnabled: boolean; posEnabled: boolean; bodegaEnabled: boolean; financialEnabled: boolean; centroPedidosEnabled: boolean;
   orderingEnabled: boolean; orderingNavHidden: boolean; loyaltyStatus: string; appEnabled: boolean; ecommerceStoreConfig: unknown;
 };
-function productosDe(r: LocalFlags): ProductoQC[] {
+function productosDe(r: LocalFlags, reservas = false): ProductoQC[] {
   const rec = (r.ecommerceStoreConfig as { recovery?: { enabled?: boolean } } | null)?.recovery?.enabled;
   const on: Record<ProductoQC, boolean> = {
     carta: r.plan !== "FREE", tienda: r.ecommerceEnabled, pos: r.posEnabled, inventario: r.bodegaEnabled, finanzas: r.financialEnabled,
-    repartidores: r.centroPedidosEnabled, wsp: r.orderingEnabled && !r.orderingNavHidden, recuperacion: !!rec,
+    repartidores: r.centroPedidosEnabled, wsp: r.orderingEnabled && !r.orderingNavHidden, recuperacion: !!rec, reservas,
     loyalty: ["ACTIVE", "TRIALING", "PAST_DUE"].includes(r.loyaltyStatus), app: r.appEnabled,
   };
   return PRODUCTOS_QC.map((p) => p.id).filter((id) => on[id]);
@@ -133,7 +135,7 @@ async function buscarQC(leads: LeadMin[]): Promise<Map<string, ClienteQC>> {
       where: { ownerId: { in: todos }, isDemo: false, NOT: { id: { startsWith: "qcdemo" } } },
       orderBy: { createdAt: "asc" },
       select: {
-        name: true, slug: true, ownerId: true, subscriptionStatus: true, trialEndsAt: true,
+        id: true, name: true, slug: true, ownerId: true, subscriptionStatus: true, trialEndsAt: true,
         plan: true, ecommerceEnabled: true, posEnabled: true, bodegaEnabled: true, financialEnabled: true, centroPedidosEnabled: true,
         orderingEnabled: true, orderingNavHidden: true, loyaltyStatus: true, appEnabled: true, ecommerceStoreConfig: true,
       },
@@ -141,6 +143,8 @@ async function buscarQC(leads: LeadMin[]): Promise<Map<string, ClienteQC>> {
     prisma.restaurantOwner.findMany({ where: { id: { in: todos } }, select: { id: true, email: true } }),
   ]);
   const esDemo = new Set(demos.filter((d) => demo(d.email)).map((d) => d.id));
+  // Reservas no tiene columna en Restaurant: su marca vive en ReservaConfig (src/lib/reservas/acceso.ts).
+  const conReservas = await localesConReservas(locales.map((r) => ({ id: r.id }))).catch(() => new Set<string>());
   for (const [leadId, s] of deLead) {
     const ok = [...s].filter((o) => !esDemo.has(o));
     if (!ok.length) continue;
@@ -155,7 +159,7 @@ async function buscarQC(leads: LeadMin[]): Promise<Map<string, ClienteQC>> {
         prueba = { dia, de: DIAS_PRUEBA, fin: new Date(fin).toISOString() };
       }
     }
-    const locs = ls.map((r) => ({ name: r.name, slug: r.slug, plan: r.subscriptionStatus, productos: productosDe(r) }));
+    const locs = ls.map((r) => ({ name: r.name, slug: r.slug, plan: r.subscriptionStatus, productos: productosDe(r, conReservas.has(r.id)) }));
     const productos = PRODUCTOS_QC.map((p) => p.id).filter((id) => locs.some((x) => x.productos.includes(id)));
     out.set(leadId, { nivel, locales: locs, productos, prueba });
   }

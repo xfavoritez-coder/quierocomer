@@ -7,8 +7,8 @@ export type RolId = "duena" | "admin" | "cajero" | "garzon" | "cocina" | "visor"
 export const ROL: Record<RolId, { nombre: string; plural: string; color: string; desc: string }> = {
   duena: { nombre: "Dueña", plural: "Dueña", color: "#57534E", desc: "Ve y hace todo, incluida Mi suscripción." },
   admin: { nombre: "Administrador", plural: "Administradores", color: "#7C3AED", desc: "Todo, menos Mi suscripción." },
-  cajero: { nombre: "Cajero", plural: "Cajeros", color: "#0F9D6E", desc: "Punto de venta, caja, clientes, loyalty y pedidos online." },
-  garzon: { nombre: "Garzón", plural: "Garzones", color: "#B45309", desc: "Solo las mesas del punto de venta." },
+  cajero: { nombre: "Cajero", plural: "Cajeros", color: "#0F9D6E", desc: "Punto de venta, caja, reservas, clientes, loyalty y pedidos online." },
+  garzon: { nombre: "Garzón", plural: "Garzones", color: "#B45309", desc: "Las mesas del punto de venta y las reservas del día." },
   cocina: { nombre: "Cocina", plural: "Cocina", color: "#3B82F6", desc: "Solo la pantalla de cocina (KDS)." },
   visor: { nombre: "Visor", plural: "Visores", color: "#78716C", desc: "Puede mirar todo, pero no cambiar nada." },
 };
@@ -37,11 +37,13 @@ export const PRESET: Record<Exclude<RolId, "duena">, Permisos> = {
 };
 
 // Lo que se muestra como resumen «Qué puede ver».
+// Reservas (dic 2026) no tiene sección propia en menuSections: la ven el Garzón (Hoy y Calendario) y el Cajero, y el
+// Administrador con todo (ver `ver.reservas` en components/admin/layouts/AdminLayoutV2.tsx).
 export const RESUMEN: Record<RolId, string[]> = {
   duena: ["Todo"],
-  admin: ["Inicio", "Mi carta", "Reportes", "Punto de venta", "Clientes", "Canales de venta", "Bodega", "Finanzas", "Configuración"],
-  cajero: ["Inicio", "Punto de venta", "Caja y turnos", "Clientes", "Loyalty", "Pedidos online"],
-  garzon: ["Punto de venta › Mesas"],
+  admin: ["Inicio", "Mi carta", "Reportes", "Punto de venta", "Reservas", "Clientes", "Canales de venta", "Bodega", "Finanzas", "Configuración"],
+  cajero: ["Inicio", "Punto de venta", "Caja y turnos", "Reservas", "Clientes", "Loyalty", "Pedidos online"],
+  garzon: ["Punto de venta › Mesas", "Reservas › Hoy y Calendario"],
   cocina: ["Cocina (KDS)"],
   visor: ["Todo, solo para mirar"],
 };

@@ -1,7 +1,7 @@
 // Catálogo de precios QuieroComer (planes por producto + módulos adicionales). Fuente única para el sitio
 // (quierocomer.com/precios) y para la vitrina de Mi suscripción. Precios netos mensuales (+ IVA).
 
-export type ModuloId = "boletas" | "mesas" | "kds" | "inventario" | "finanzas" | "apps" | "repartidores" | "recuperacion" | "app" | "whatsapp" | "dominio";
+export type ModuloId = "boletas" | "mesas" | "kds" | "inventario" | "finanzas" | "apps" | "repartidores" | "recuperacion" | "reservas" | "app" | "whatsapp" | "dominio";
 /** `anual`: `p` se cobra una vez al año (no suma al mes). `unico`: pago único al contratarlo, además de `p`. */
 export type Modulo = { id: ModuloId; n: string; p: number; w: string; anual?: boolean; unico?: number };
 export type ProductoId = "pos" | "tienda" | "carta" | "loyalty";
@@ -20,6 +20,7 @@ export const MODULOS_CAT: Modulo[] = [
   { id: "apps", n: "Integración apps de delivery", p: 9900, w: "Uber Eats y PedidosYa en tu POS" },
   { id: "repartidores", n: "App repartidores propios", p: 14900, w: "Seguimiento en vivo y propinas" },
   { id: "recuperacion", n: "Campañas y recuperación", p: 14900, w: "Recuperación automática, campañas por correo y automáticas" },
+  { id: "reservas", n: "Reservas", p: 14900, w: "Reservas online, agenda del garzón, confirmación de asistencia y reseñas" },
   { id: "app", n: "App propia con tu marca (iPhone y Android)", p: 14900, unico: 29900, w: "En App Store y Google Play" },
   { id: "whatsapp", n: "Pedidos por WhatsApp", p: 9900, w: "Pedidos desde tu carta digital" },
   { id: "dominio", n: "Dominio .cl propio", p: 10900, anual: true, w: "Tu tienda en turestaurante.cl, con registro y renovación incluidos" },
@@ -185,6 +186,7 @@ export const CONFIG_ID: Record<string, string> = {
   apps: "99922c88-9a57-4a3e-9787-0a965cf91213",
   repartidores: "049ffb16-5b73-4515-8131-63fd4d39c98b",
   recuperacion: "87bd789c-a022-431b-a6ff-6c663e113b0c",
+  reservas: "reservas",
   app: "app-propia",
   whatsapp: "d812571e-4a3e-416c-8162-2e9c1c66a16a",
   dominio: "dominio",

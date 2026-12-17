@@ -17,7 +17,7 @@ const $ = (n: number) => "$" + Math.round(n).toLocaleString("es-CL");
 const FICHA: Record<string, ModId> = {
   pos: "punto-de-venta", tienda: "tienda-online", carta: "menu-digital", loyalty: "loyalty",
   whatsapp: "pedidos-whatsapp", app: "app", repartidores: "repartidores", inventario: "inventario", finanzas: "finanzas",
-  boletas: "boletas-electronicas", mesas: "mesas", apps: "apps-de-delivery", recuperacion: "recuperacion-de-clientes",
+  boletas: "boletas-electronicas", mesas: "mesas", apps: "apps-de-delivery", recuperacion: "recuperacion-de-clientes", reservas: "reservas",
 };
 /** Los que no tienen ficha en «Más módulos». */
 const EXTRA: Record<string, { icon: typeof ChefHat; promesa: string; pitch: string; ben: [string, string, string][]; donde?: string }> = {

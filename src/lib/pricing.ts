@@ -68,6 +68,8 @@ const KEY = "pricing_config";
 
 /** Lo que incluye Campañas y recuperación (ver renombrarCampanas). */
 const CAMPANAS_FEATURES = ["Recuperación automática de clientes", "Campañas por correo a tus clientes", "Automáticas: bienvenida, cumpleaños y cliente fiel"];
+/** Módulo Reservas (dic 2026, ver agregarReservas). */
+const RESERVAS_ADDON = { id: "reservas", name: "Reservas", price: 14900, features: ["Página de reservas con tu marca", "Agenda del día para el garzón", "Mesas del salón asignadas solas", "Confirmación de asistencia por correo", "Encuesta: 5 estrellas a Google, el resto a reseña interna", "Clientes con visitas y no-shows"] };
 export const DEFAULT_PRICING: PricingConfig = {
   plans: [
     // ── Planes POS ──
@@ -130,6 +132,7 @@ export const DEFAULT_PRICING: PricingConfig = {
     { id: "repartidores", name: "App Repartidores propios", price: 9900, features: ["App para tu flota", "Tracking en vivo"] },
     { id: "mesas", name: "Venta en mesas", price: 3900, features: ["Gestión de mesas", "Cuentas por mesa", "Comanda a cocina"] },
     { id: "recuperacion", name: "Campañas y recuperación", price: 14900, features: CAMPANAS_FEATURES },
+    { ...RESERVAS_ADDON, features: [...RESERVAS_ADDON.features] },
     { id: "boletas", name: "Emisión de boletas electrónica", price: 5990, features: ["Boletas válidas ante SII", "Facturas electrónicas", "Integrado con el POS"] },
     { id: "inventario", name: "Inventario", price: 6900, features: ["Stock de cada insumo", "Recetas con su costo", "Compras y proveedores", "Conteo físico y mermas"] },
     { id: "finanzas", name: "Finanzas", price: 4900, features: ["Flujo de caja", "Conciliación bancaria", "Gastos por categoría"] },
@@ -277,6 +280,7 @@ export async function getPricing(): Promise<PricingConfig> {
       }
     }
     renombrarCampanas(cfg);
+    agregarReservas(cfg);
     aplicarPrecios(cfg); // los precios de /admin/planes mandan también en el catálogo de Mi suscripción
     _pricingCache = { data: cfg, ts: Date.now() };
     return cfg;
@@ -296,6 +300,15 @@ function renombrarCampanas(cfg: PricingConfig) {
       a.features = CAMPANAS_FEATURES;
     }
   }
+}
+
+/** Reservas (dueño, dic 2026): módulo nuevo. La config guardada en producción (pricing_config) no lo trae, y sin él no
+ *  se puede contratar (validarItems exige que el ítem exista). Si falta, se agrega solo en memoria con su precio
+ *  base; no se guarda nada. Cuando el superadmin lo edite en /admin/planes, manda lo que quede guardado. */
+function agregarReservas(cfg: PricingConfig) {
+  if (!Array.isArray(cfg.addons)) cfg.addons = [];
+  if (cfg.addons.some((a) => a.id === RESERVAS_ADDON.id)) return;
+  cfg.addons.push({ ...RESERVAS_ADDON, features: [...RESERVAS_ADDON.features] });
 }
 
 export async function setPricing(cfg: PricingConfig): Promise<void> {

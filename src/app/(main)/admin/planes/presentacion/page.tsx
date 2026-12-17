@@ -37,6 +37,7 @@ const taglineFor = (name: string) => {
   if (l.includes("loyalty")) return "Tarjeta de sellos y fidelización de clientes.";
   if (l.includes("delivery")) return "Integración con Uber Eats, PedidosYa y Rappi.";
   if (l.includes("repartidores")) return "App propia para tu flota de delivery.";
+  if (l.includes("reserva")) return "Reservas online, agenda del garzón, confirmación de asistencia y reseñas.";
   if (l.includes("mesas")) return "Gestión de mesas, cuentas y comandas.";
   if (l.includes("recuperación") || l.includes("recuperacion")) return "Emails automáticos y cupones de regreso.";
   if (l.includes("boletas")) return "Boletas electrónicas SII integradas al POS.";

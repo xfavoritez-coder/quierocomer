@@ -115,6 +115,30 @@ export async function avisosDe(restaurantId: string): Promise<Aviso[]> {
       }
     }),
 
+    // ── Reservas (dic 2026, src/lib/reservas): solicitudes por aprobar y opiniones bajas («¿Qué te pareció?»).
+    // Tabla propia: si todavía no existe (local sin Reservas), safe() devuelve vacío.
+    safe(prisma.$queryRaw<{ id: string; nombre: string; personas: number; fecha: string; hora: string; createdAt: Date }[]>`
+      SELECT "id","nombre","personas","fecha","hora","createdAt" FROM "Reserva" WHERE "restaurantId" = ${restaurantId} AND "estado" = 'solicitada' AND "inicio" > ${ahora}
+      ORDER BY "createdAt" DESC LIMIT 20`, []).then((rs) => {
+      for (const r of rs) {
+        add({ id: `resv-sol-${r.id}`, nivel: "aviso", icono: "📅", at: r.createdAt,
+          titulo: `Reserva por aprobar: ${r.nombre.split(" ").slice(0, 2).join(" ")}`,
+          cuerpo: `${uno(r.personas, "persona", "personas")} · ${diaSemana(r.fecha)} ${Number(r.fecha.slice(8))} a las ${r.hora}.`,
+          href: `/panel/reservas?fecha=${r.fecha}`, cta: "Revisar" });
+      }
+    }),
+    safe(prisma.$queryRaw<{ id: string; nombre: string; nota: number; opinion: string | null; opinionAt: Date }[]>`
+      SELECT "id","nombre","nota","opinion","opinionAt" FROM "Reserva" WHERE "restaurantId" = ${restaurantId} AND "nota" IS NOT NULL AND "fueGoogle" = false
+        AND "opinionAt" >= ${desde} ORDER BY "opinionAt" DESC LIMIT 30`, []).then((rs) => {
+      for (const r of rs) {
+        const nombre = r.nombre.split(" ").slice(0, 2).join(" ");
+        add({ id: `resv-op-${r.id}-${r.nota}`, nivel: r.nota <= 2 ? "urgente" : "info", icono: r.nota <= 2 ? "⭐" : "💬", at: r.opinionAt,
+          titulo: nombre ? `Opinión de ${nombre} sobre su visita` : "Nueva opinión de una reserva", estrellas: r.nota,
+          cuerpo: r.opinion ? `«${r.opinion.slice(0, 140)}»` : "Sin comentario (todavía).",
+          href: "/panel/reservas/resenas", cta: "Ver reseñas" });
+      }
+    }),
+
     // ── Pedidos que siguen abiertos hace más de 10 horas (probablemente quedaron sin cerrar).
     safe(prisma.posOrder.findMany({ where: { restaurantId, ...ABIERTO, createdAt: { gte: new Date(ahora.getTime() - 7 * D), lte: new Date(ahora.getTime() - 10 * H) } }, select: { id: true, tableLabel: true, saleType: true, totalAmount: true, createdAt: true }, orderBy: { createdAt: "asc" }, take: 50 }), []).then((ps) => {
       if (!ps.length) return;
@@ -144,7 +168,7 @@ export async function avisosDe(restaurantId: string): Promise<Aviso[]> {
     // a activarlo antes de que se apague (con el descuento del primer mes).
     safe((async () => {
       const ps = (await pruebasDe([restaurantId]))[restaurantId] || {};
-      const NOM: Record<string, string> = { "tienda-online": "la tienda online", "punto-de-venta": "el punto de venta", inventario: "Inventario", finanzas: "Finanzas", "pedidos-whatsapp": "Pedidos Wsp", "recuperacion-de-clientes": "Campañas y recuperación", repartidores: "Repartidores" };
+      const NOM: Record<string, string> = { "tienda-online": "la tienda online", "punto-de-venta": "el punto de venta", inventario: "Inventario", finanzas: "Finanzas", "pedidos-whatsapp": "Pedidos Wsp", "recuperacion-de-clientes": "Campañas y recuperación", repartidores: "Repartidores", reservas: "Reservas" };
       // Prueba completa (todos los módulos a la vez, dic 2026): un solo aviso en vez de uno por módulo.
       const porFin = new Map<string, number>();
       for (const pr of Object.values(ps)) if (pr?.estado === "activa") porFin.set(pr.fin, (porFin.get(pr.fin) || 0) + 1);
@@ -165,6 +189,11 @@ export async function avisosDe(restaurantId: string): Promise<Aviso[]> {
         } else if (m === "recuperacion-de-clientes") {
           const n = await safe(prisma.recoveryEnrollment.count({ where: { restaurantId, convertedAt: { gte: ini } } }), 0);
           if (n) logro = `Ya volvieron ${uno(n, "cliente", "clientes")} con el cupón de recuperación.`;
+        } else if (m === "reservas") {
+          // Reservas: tabla propia (src/lib/reservas/db.ts); si aún no existe, no hay logro.
+          const r = await safe(prisma.$queryRaw<{ n: number }[]>`SELECT COUNT(*)::int AS n FROM "Reserva" WHERE "restaurantId" = ${restaurantId} AND "createdAt" >= ${ini} AND "origen" <> 'import'`, []);
+          const n = Number(r[0]?.n) || 0;
+          if (n) logro = `Ya recibiste ${uno(n, "reserva", "reservas")} con tu página de reservas.`;
         }
         if (juntos.has(pr.fin)) { if (logro) logros.push(logro); continue; }
         add({ id: `prueba5-${m}-${pr.inicio.slice(0, 10)}`, nivel: "aviso", icono: "🎁", at: dia5,

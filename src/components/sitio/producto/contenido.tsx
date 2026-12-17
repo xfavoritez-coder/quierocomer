@@ -8,7 +8,7 @@ import {
   AppStats, AvisoSellos, Automatizacion, Compra, Conciliacion, CorreoRegreso, EscenaApp, EscenaCarta, EscenaFidelizacion,
   EscenaGestion, EscenaMarketing, EscenaPos, EscenaTienda, Equipo, Escanear, EstadisticasCarta, Flujo, Gastos, MiembrosMini,
   Pase, PedidosEntrantes, Receta, Stock, SucursalesVitrina, TelApp, TelCheckout, TelReal, TelSeguimiento, TelWallet,
-  Turno,
+  Turno, TelReservar, AgendaHoy, CorreoVienes, EncuestaVisita, MesasPreferidas, ClientesReservas, EscenaReservas,
 } from "./escenas";
 
 const NOTA_SIN_PERMANENCIA = "Sin costo de instalación y sin permanencia. Pruébalo 7 días con tu local antes de pagar.";
@@ -328,6 +328,89 @@ export const MARKETING: Producto = {
     ["¿Sirve si vendo solo en el local?", "Funciona con los pedidos que tienen correo del cliente, como los de la tienda online."],
   ],
   junto: ["fidelizacion", "tienda-online", "app-propia"],
+};
+
+export const RESERVAS: Producto = {
+  slug: "reservas",
+  icono: "reservas",
+  nombre: "Reservas",
+  titulo: "Reservas simples, mesas llenas.",
+  bajada: "Tus clientes reservan desde tu página en 4 pasos: cuántos son, qué día, a qué hora y sus datos. La mesa del salón se asigna sola y el garzón ve las reservas de hoy en el celular.",
+  precio: "$14.900 al mes + IVA · 7 días gratis",
+  escena: <EscenaReservas />,
+  destacadosTitulo: "De la reserva a la reseña, sin llamadas.",
+  destacados: [
+    { t: "Reservan en 4 pasos.", d: "Personas, día, hora y sus datos.", media: <TelReservar />, tipo: "mock" },
+    { t: "El garzón lo ve todo.", d: "Llegó, sentado o no llegó, con un toque.", media: <AgendaHoy />, tipo: "mock" },
+    { t: "¿Vienes?", d: "Dos días antes les preguntamos si vienen.", media: <CorreoVienes /> },
+    { t: "Tu salón, de verdad.", d: "Usa las mesas y salones de tu punto de venta.", media: <Captura src="s-mesas" alt="Mesas del salón en el punto de venta" />, tipo: "captura" },
+  ],
+  filas: [
+    {
+      k: "Reservar", t: "Una página de reservas con tu marca.",
+      d: "La persona elige cuántos son, el día y la hora, y deja su nombre, correo y teléfono. Recibe al tiro el correo con su reserva y un link para cambiarla o cancelarla.",
+      items: ["Personas, día, hora y datos", "Tus turnos, cupos y días cerrados", "Link para tu Instagram, tu página o Google"],
+      media: <TelReservar />,
+    },
+    {
+      k: "Mesas", t: "La mesa se asigna sola.",
+      d: "Usa las mesas y salones que ya tienes en el punto de venta. Defines cuáles son tus mesas preferidas para cada tamaño de grupo y qué mesas se pueden juntar, y el sistema elige la mejor mesa libre.",
+      items: ["Mesas y salones del punto de venta", "Mesas preferidas por tamaño del grupo", "Mesas que se juntan para grupos grandes"],
+      media: <MesasPreferidas />,
+    },
+    {
+      k: "Agenda", t: "Las reservas de hoy, en el celular del garzón.",
+      d: "Ve quién viene, a qué hora y en qué mesa. Marca si llegó, si ya está sentado o si no llegó, y cambia a calendario por día, semana o mes.",
+      items: ["Llegó, sentado, no llegó o canceló", "Calendario por día, semana o mes", "Reservas por teléfono, anotadas en un minuto"],
+      media: <AgendaHoy />,
+    },
+    {
+      k: "Confirmación", t: "Les preguntamos si vienen.",
+      d: "Unos días antes (tú eliges cuántos) a cada cliente le llega un correo para confirmar o cancelar su reserva. Si cancela, la mesa vuelve a quedar libre.",
+      items: ["Correo «¿vienes?» configurable", "Confirma o cancela con un clic", "La mesa se libera sola si cancela"],
+      media: <CorreoVienes />,
+    },
+    {
+      k: "Reseñas", t: "Los contentos, a Google. Lo demás, a ti.",
+      d: "Después de la visita le llega una encuesta corta. Si pone 5 estrellas, lo llevamos directo a dejar su reseña en Google; si pone menos, su opinión te llega a ti, en Reseñas.",
+      items: ["Encuesta después de la visita", "5 estrellas: reseña en Google", "4 o menos: reseña interna en tu panel"],
+      media: <EncuestaVisita />,
+    },
+    {
+      k: "Clientes", t: "Cada cliente, con su historia.",
+      d: "Cuántas veces vino, sus no-shows y cancelaciones, y tus notas. Si vienes de resOS, importas tus clientes con sus visitas.",
+      items: ["Visitas, no-shows y cancelaciones", "Notas de cada cliente", "Importa tus clientes desde resOS"],
+      media: <ClientesReservas />,
+    },
+  ],
+  grillaTitulo: "Todo lo que trae.",
+  grilla: [
+    ["Página de reservas", "Con tu logo y tus colores."],
+    ["Mesas asignadas solas", "Según el grupo y tus preferidas."],
+    ["Agenda del garzón", "Llegó, sentado o no llegó."],
+    ["Calendario", "Por día, semana o mes."],
+    ["Correo «¿vienes?»", "Días antes, configurable."],
+    ["Encuesta", "5 estrellas a Google, el resto a ti."],
+    ["Reseñas internas", "Todas en tu panel."],
+    ["Clientes", "Con visitas y no-shows."],
+    ["Importar desde resOS", "Tus clientes y sus visitas."],
+  ],
+  usos: [
+    ["Restaurantes", "Mesas llenas sin contestar el teléfono."],
+    ["Bares", "Reservas para grupos y fines de semana."],
+    ["Cafeterías", "Para quienes quieren asegurar su mesa."],
+    ["Cadenas", "Cada sucursal con su página y su agenda."],
+  ],
+  modulo: { nombre: "Reservas", precio: 14900, incluye: ["Página de reservas con tu marca", "Agenda del día para el garzón", "Mesas del salón asignadas solas", "Confirmación de asistencia por correo", "Encuesta: 5 estrellas a Google, el resto a reseña interna", "Clientes con visitas y no-shows"], nota: NOTA_SIN_PERMANENCIA },
+  faq: [
+    ["¿Cómo reserva un cliente?", "Entra a tu página de reservas y elige cuántos son, el día y la hora. Después deja su nombre, correo y teléfono, y le llega la confirmación por correo."],
+    ["¿Necesito el punto de venta?", "No es obligatorio. Si lo tienes, Reservas usa las mesas y salones que ya configuraste ahí para asignar la mesa sola."],
+    ["¿Cómo sabe qué mesa darle?", "Según cuántas personas son, las mesas libres a esa hora y las mesas preferidas que defines para cada tamaño de grupo, incluidas las que se pueden juntar."],
+    ["¿Qué pasa si no llega?", "El garzón lo marca como «no llegó» y queda en la ficha del cliente."],
+    ["¿Puedo traer mis clientes de resOS?", "Sí. Exportas tus clientes desde resOS y los importas en Reservas, con sus visitas."],
+    ["¿Puedo anotar reservas por teléfono?", "Sí, desde tu panel, en el mismo calendario."],
+  ],
+  junto: ["punto-de-venta", "marketing", "fidelizacion"],
 };
 
 export const GESTION: Producto = {

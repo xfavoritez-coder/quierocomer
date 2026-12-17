@@ -7,7 +7,7 @@ export const WHATSAPP = "56999946208";
 export const WHATSAPP_URL = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent("Hola, quiero saber más de QuieroComer para mi local.")}`;
 export const WHATSAPP_VISIBLE = "+56 9 9994 6208";
 
-export type IconoId = "carta" | "tienda" | "pos" | "loyalty" | "marketing" | "gestion" | "bodega" | "finanzas" | "app";
+export type IconoId = "carta" | "tienda" | "pos" | "loyalty" | "marketing" | "gestion" | "bodega" | "finanzas" | "app" | "reservas";
 
 export const PRODUCTOS: { id: IconoId; nombre: string; desc: string; href: string }[] = [
   { id: "carta", nombre: "Carta digital QR", desc: "Carta QR con fotos, idiomas y llamado al garzón", href: "/carta-digital-qr" },
@@ -19,6 +19,7 @@ export const PRODUCTOS: { id: IconoId; nombre: string; desc: string; href: strin
   { id: "bodega", nombre: "Inventario y bodega", desc: "Stock, recetas con costo, compras y mermas", href: "/inventario" },
   { id: "finanzas", nombre: "Finanzas", desc: "Flujo de caja y conciliación bancaria", href: "/finanzas" },
   { id: "app", nombre: "App propia", desc: "Tu app con tu marca en App Store y Google Play", href: "/app-propia" },
+  { id: "reservas", nombre: "Reservas", desc: "Reservas online, agenda del garzón y reseñas", href: "/reservas" },
 ];
 
 export type Plan = { n: string; p: number; d: string; f: string[]; r?: boolean };

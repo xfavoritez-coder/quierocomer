@@ -9,7 +9,7 @@ import Link from "next/link";
 import {
   Home, UtensilsCrossed, BarChart3, Receipt, Bike, MessageCircle, Store, QrCode, Smartphone,
   Users, Gift, Package, TrendingUp, Settings, CreditCard, HelpCircle, ChevronRight, ChevronDown,
-  Search, X, LogOut, User, ExternalLink, Check, Shield, Undo2, Plus, PanelLeft, Play, ChevronsUpDown, GripVertical, Link2, Megaphone,
+  Search, X, LogOut, User, ExternalLink, Check, Shield, Undo2, Plus, PanelLeft, Play, ChevronsUpDown, GripVertical, Link2, Megaphone, CalendarDays,
 } from "lucide-react";
 import { MODS, usable, type LoyaltyInfo } from "@/components/v2/modulos/catalogo";
 import { buildNav, type NavSection } from "./AdminLayoutOwner";
@@ -52,7 +52,7 @@ type V2Group = { id: string; label: string; icon: any; items: V2Item[]; badge?: 
 /** Módulos sin activar (004 · Vitrina): id del grupo del menú → dirección de su vitrina. */
 type Locked = Record<string, string>;
 // Grupo del menú de cada módulo con vitrina (en el catálogo se usan los ids del prototipo).
-const GRUPO_MENU: Record<string, string> = { online: "tienda", menudig: "menudig", whatsapp: "whatsapp", app: "app", loyalty: "loyalty", delivery: "repartidores", pos: "pos", inventario: "inventario", finanzas: "finanzas", campanas: "campanas" };
+const GRUPO_MENU: Record<string, string> = { online: "tienda", menudig: "menudig", whatsapp: "whatsapp", app: "app", loyalty: "loyalty", delivery: "repartidores", pos: "pos", inventario: "inventario", finanzas: "finanzas", campanas: "campanas", reservas: "reservas" };
 // Permiso de rol (menuSections) que corresponde a cada grupo con vitrina: si el rol lo esconde, no se muestra ni la vitrina.
 const SECCION_GRUPO: Record<string, string> = { tienda: "ecommerce", menudig: "carta", whatsapp: "ordering", app: "app", loyalty: "loyalty", repartidores: "motoristas", pos: "pos", inventario: "bodega", finanzas: "administracion" };
 type V2Block = { sec?: string; groups: V2Group[] };
@@ -75,6 +75,11 @@ const LABELS: Record<string, string> = {
   "/campanas/recuperacion": "Recuperación",
   "/campanas/lista": "Campañas",
   "/campanas/automaticas": "Automáticas",
+  "/reservas": "Hoy",
+  "/reservas/calendario": "Calendario",
+  "/reservas/resenas": "Reseñas",
+  "/reservas/clientes": "Clientes",
+  "/reservas/configuracion": "Configuración",
   "/clientes/satisfaccion-y-resenas": "Satisfacción y reseñas",
   "/ecommerce/encuesta": "Encuestas",
   "/menu-digital/resenas": "Reseñas",
@@ -156,7 +161,8 @@ const LABELS: Record<string, string> = {
 };
 
 /** Reagrupa las secciones ya filtradas (plan, módulos, permisos) en el menú del 004. */
-function regroup(sections: NavSection[], base: string, locked: Locked = {}, masModulos = false, posSecs: string[] | null = null, ver: { reportes: boolean; clientes: boolean } = { reportes: true, clientes: true }): { blocks: V2Block[]; bottom: V2Group[] } {
+type Ver = { reportes: boolean; clientes: boolean; reservas: boolean; reservasConfig: boolean };
+function regroup(sections: NavSection[], base: string, locked: Locked = {}, masModulos = false, posSecs: string[] | null = null, ver: Ver = { reportes: true, clientes: true, reservas: true, reservasConfig: true }): { blocks: V2Block[]; bottom: V2Group[] } {
   const by: Record<string, NavSection | undefined> = {};
   sections.forEach((s) => { by[s.key] = s; });
   const rel = (h: string) => (h.startsWith(base) ? h.slice(base.length) : h);
@@ -211,6 +217,15 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
     ]) },
     { sec: "Operación", groups: clean([
       g("pos", "Punto de venta", Receipt, posItems),
+      // Reservas (dueño, dic 2026): módulo propio. Va en Operación, junto al Punto de venta, porque el garzón lo usa
+      // en pleno servicio (Hoy y Calendario). Reseñas y Clientes, con el permiso de Clientes; Configuración, solo
+      // quien configura el local. Sin el módulo, lleva a su vitrina.
+      ver.reservas ? g("reservas", "Reservas", CalendarDays, [
+        { label: "Hoy", href: `${base}/reservas` },
+        { label: "Calendario", href: `${base}/reservas/calendario` },
+        ...(ver.clientes ? [{ label: "Reseñas", href: `${base}/reservas/resenas` }, { label: "Clientes", href: `${base}/reservas/clientes` }] : []),
+        ...(ver.reservasConfig ? [{ label: "Configuración", href: `${base}/reservas/configuracion` }] : []),
+      ]) : null,
       g("repartidores", "Repartidores", Bike, items(by["motoristas"])),
     ]) },
     { sec: "Canales de venta", groups: clean([
@@ -342,6 +357,10 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
   const ver = {
     reportes: !ms || role === "ADMIN" || ms.includes("carta") || (ms.includes("pos") && (!posSecsSel || posSecsSel.includes("reportes"))),
     clientes: !ms || role === "ADMIN" || ["carta", "ecommerce", "ordering", "loyalty", "valoraciones", "centro-pedidos"].some((k) => ms.includes(k)),
+    // Reservas: no tiene permiso propio. La ve quien atiende el salón: Garzón (isGarzon) y Cajero (caja del POS), además
+    // del dueño, el administrador y el visor. Cocina (solo KDS) no. Su Configuración, quien puede ver Configuración.
+    reservas: !ms || role === "ADMIN" || (ms.includes("pos") && (!!selected?.isGarzon || !posSecsSel || posSecsSel.includes("caja"))),
+    reservasConfig: !ms || role === "ADMIN" || ms.includes("config"),
   };
   // «Más módulos» (la lista): solo dueño y administrador (004).
   const verModulos = role === "OWNER" || role === "ADMIN" || role === "SUPERADMIN";
@@ -364,8 +383,9 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
     MODS.forEach((m) => {
       if (!m.grupo || !locales.every((r) => usable(m, r, loy) === false)) return;
       const id = GRUPO_MENU[m.grupo];
-      // Campañas y recuperación no tiene permiso propio: se ve con el de Clientes (ver `ver.clientes`).
-      if (ms && id !== "campanas" && !ms.includes(SECCION_GRUPO[id])) return;
+      // Campañas y recuperación no tiene permiso propio: se ve con el de Clientes (ver `ver.clientes`). Reservas
+      // tampoco: se ve según `ver.reservas` (el grupo solo se arma si lo puede ver).
+      if (ms && id !== "campanas" && id !== "reservas" && !ms.includes(SECCION_GRUPO[id])) return;
       out[id] = `${basePath}/mas-modulos/${m.slug}`;
     });
     return out;
@@ -374,7 +394,7 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
   // Permisos del POS de la persona (los mismos que usa el POS): el dueño y superadmin ven todo.
   const posSecs = role === "OWNER" || role === "SUPERADMIN" || !Array.isArray(selected?.posSections) ? null : (selected.posSections as string[]);
   const posSecsKey = JSON.stringify(posSecs);
-  const { blocks: blocksBase, bottom } = useMemo(() => regroup(sections, basePath, locked, verModulos, posSecs, ver), [sections, basePath, lockedKey, verModulos, posSecsKey, ver.reportes, ver.clientes]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { blocks: blocksBase, bottom } = useMemo(() => regroup(sections, basePath, locked, verModulos, posSecs, ver), [sections, basePath, lockedKey, verModulos, posSecsKey, ver.reportes, ver.clientes, ver.reservas, ver.reservasConfig]); // eslint-disable-line react-hooks/exhaustive-deps
   // Orden propio del menú (dueño, dic 2026: «que se puedan arrastrar, tipo Notion»): cada persona ordena las
   // secciones (Operación, Canales de venta…) y los grupos dentro de cada una. Se guarda en su cuenta
   // (/api/panel/menu-orden), así se mantiene en cualquier local y dispositivo. Lo que no está en su orden

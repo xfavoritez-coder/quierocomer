@@ -7,6 +7,7 @@ import { ponerDemoAlDiaSiFalta } from "@/lib/demoAlDia";
 import { comunaDe } from "@/lib/communeUtils";
 import { localesConCarta, planDelPanel } from "@/lib/billing/cartaPagada";
 import { localesConCampanas } from "@/lib/campanas/acceso";
+import { localesConReservas } from "@/lib/reservas/acceso";
 
 // La primera carga del día de la cuenta demo puede correr sus fechas (unos segundos).
 export const maxDuration = 60;
@@ -51,11 +52,11 @@ export async function GET(req: NextRequest) {
       const { toteatApiToken, isDemo, controlEnabled: _ce, financialEnabled: _fe, ecommerceStoreConfig, ...rest } = restaurant;
       const branchName = (ecommerceStoreConfig as { branchName?: string | null } | null)?.branchName ?? null;
       void _fe;
-      const [finDemo, camDemo] = await Promise.all([localesConFinanzas([restaurant]), localesConCampanas([restaurant])]);
+      const [finDemo, camDemo, resDemo] = await Promise.all([localesConFinanzas([restaurant]), localesConCampanas([restaurant]), localesConReservas([restaurant])]);
       return NextResponse.json({
         role: "OWNER",
         name: restaurant.name,
-        restaurants: [{ ...rest, commune: comunaDe(rest.commune, rest.address), branchName, hasToteat: !!toteatApiToken, isDemo: true, hasControl: !!_ce, hasFinancial: true, finanzasOn: finDemo.has(restaurant.id), campanasOn: camDemo.has(restaurant.id) }],
+        restaurants: [{ ...rest, commune: comunaDe(rest.commune, rest.address), branchName, hasToteat: !!toteatApiToken, isDemo: true, hasControl: !!_ce, hasFinancial: true, finanzasOn: finDemo.has(restaurant.id), campanasOn: camDemo.has(restaurant.id), reservasOn: resDemo.has(restaurant.id) }],
         selectedRestaurantId: restaurant.id,
         mustChangePassword: false,
       });
@@ -91,6 +92,7 @@ export async function GET(req: NextRequest) {
       const pruMiembro = await pruebasDe(siblings.flatMap((s) => (s.restaurant ? [s.restaurant.id] : [])));
       const cartaMiembro = await localesConCarta(siblings.flatMap((s) => (s.restaurant ? [s.restaurant.id] : [])));
       const camMiembro = await localesConCampanas(siblings.flatMap((s) => (s.restaurant ? [s.restaurant] : [])));
+      const resMiembro = await localesConReservas(siblings.flatMap((s) => (s.restaurant ? [s.restaurant] : [])));
       const restaurants = siblings
         .filter((s) => {
           if (!s.restaurant || seen.has(s.restaurant.id)) return false;
@@ -109,7 +111,7 @@ export async function GET(req: NextRequest) {
             : null;
           // Secciones del POS visibles para este usuario (null = todas).
           const memberPos = Array.isArray(s.posSections) ? (s.posSections as string[]) : null;
-          return { ...rest, plan: planDelPanel(rest.plan, cartaMiembro.has(rest.id)), commune: comunaDe(rest.commune, rest.address), menuSections: memberSections, posSections: memberPos, isGarzon: !!s.isGarzon, branchName: (ecommerceStoreConfig as { branchName?: string | null } | null)?.branchName ?? null, fulfillmentRestaurantId: (ecommerceStoreConfig as { fulfillmentRestaurantId?: string | null } | null)?.fulfillmentRestaurantId ?? null, faviconUrl: (ecommerceStoreConfig as { faviconUrl?: string | null } | null)?.faviconUrl ?? null, hasToteat: !!toteatApiToken, isDemo: !!isDemo, hasControl: !!controlEnabled, hasFinancial: true, finanzasOn: finMiembro.has(rest.id), campanasOn: camMiembro.has(rest.id), pruebas: pruMiembro[rest.id] || {} };
+          return { ...rest, plan: planDelPanel(rest.plan, cartaMiembro.has(rest.id)), commune: comunaDe(rest.commune, rest.address), menuSections: memberSections, posSections: memberPos, isGarzon: !!s.isGarzon, branchName: (ecommerceStoreConfig as { branchName?: string | null } | null)?.branchName ?? null, fulfillmentRestaurantId: (ecommerceStoreConfig as { fulfillmentRestaurantId?: string | null } | null)?.fulfillmentRestaurantId ?? null, faviconUrl: (ecommerceStoreConfig as { faviconUrl?: string | null } | null)?.faviconUrl ?? null, hasToteat: !!toteatApiToken, isDemo: !!isDemo, hasControl: !!controlEnabled, hasFinancial: true, finanzasOn: finMiembro.has(rest.id), campanasOn: camMiembro.has(rest.id), reservasOn: resMiembro.has(rest.id), pruebas: pruMiembro[rest.id] || {} };
         });
 
       return NextResponse.json({
@@ -142,7 +144,7 @@ export async function GET(req: NextRequest) {
     }
 
     // Don't leak the API token to the client; just expose a boolean
-    const [finDueno, pruDueno, cartaDueno, camDueno] = await Promise.all([localesConFinanzas(owner.restaurants), pruebasDe(owner.restaurants.map((x) => x.id)), localesConCarta(owner.restaurants.map((x) => x.id)), localesConCampanas(owner.restaurants)]);
+    const [finDueno, pruDueno, cartaDueno, camDueno, resDueno] = await Promise.all([localesConFinanzas(owner.restaurants), pruebasDe(owner.restaurants.map((x) => x.id)), localesConCarta(owner.restaurants.map((x) => x.id)), localesConCampanas(owner.restaurants), localesConReservas(owner.restaurants)]);
     const restaurants = owner.restaurants.map(({ toteatApiToken, isDemo, controlEnabled, financialEnabled: _fin, ecommerceStoreConfig, ...rest }) => ({
       ...rest,
       // Carta inteligente contratada en Mi suscripción → cuenta como PREMIUM aunque Restaurant.plan diga otra cosa.
@@ -158,6 +160,8 @@ export async function GET(req: NextRequest) {
       finanzasOn: finDueno.has(rest.id),
       // Campañas y recuperación (src/lib/campanas/acceso.ts).
       campanasOn: camDueno.has(rest.id),
+      // Reservas (src/lib/reservas/acceso.ts).
+      reservasOn: resDueno.has(rest.id),
       // Prueba gratis de 7 días por módulo (src/lib/pruebas.ts).
       pruebas: pruDueno[rest.id] || {},
     }));

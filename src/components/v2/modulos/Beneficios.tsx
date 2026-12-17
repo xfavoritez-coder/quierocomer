@@ -7,7 +7,7 @@ import {
   BarChart3, CreditCard, Users, Receipt, Bell, Bike, Link2, Map as MapIcon, Gift, Timer, Coins, Store, Ticket, QrCode, Zap, Hourglass,
   Megaphone, MessageCircle, Hand, Tag, Sparkles, Star, ShoppingBag, Smartphone, Camera, Cake, Flame, Search, Mail, Handshake,
   ChefHat, Banknote, Package, CookingPot, ShoppingCart, Truck, ClipboardList, Trash2, TrendingUp, Landmark, Calculator, Settings,
-  Monitor, CheckCircle2, Globe, Lock, Repeat, type LucideIcon,
+  Monitor, CheckCircle2, Globe, Lock, Repeat, CalendarDays, Armchair, type LucideIcon,
 } from "lucide-react";
 
 const ICONOS: Record<string, LucideIcon> = {
@@ -18,6 +18,7 @@ const ICONOS: Record<string, LucideIcon> = {
   "✉️": Mail, "✉": Mail, "🤝": Handshake, "👩‍🍳": ChefHat, "💵": Banknote, "📦": Package, "🥘": CookingPot, "🛒": ShoppingCart,
   "🚚": Truck, "📋": ClipboardList, "🗑️": Trash2, "🗑": Trash2, "📈": TrendingUp, "🏦": Landmark, "🧮": Calculator,
   "⚙️": Settings, "⚙": Settings, "🖥️": Monitor, "🖥": Monitor, "✅": CheckCircle2, "🌐": Globe, "🔒": Lock, "🔁": Repeat,
+  "📅": CalendarDays, "📆": CalendarDays, "🪑": Armchair,
 };
 
 export function IconoBeneficio({ e }: { e: string }) {
