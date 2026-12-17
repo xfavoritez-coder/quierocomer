@@ -66,6 +66,10 @@ export interface MkPlato {
   tc: string | null; // toteat_code (lo necesita el carrito de la tienda)
   pr: string | null; // promo_id
   hh: boolean; // precio de happy hour
+  // Etiquetas para «Mis gustos» (dic 2026): tipo de plato, cocina, «picante», «dulce» y la dieta que vio la IA
+  // («vegano», «vegetariano»), separadas por «|». Salen de DishTaxonomia (src/lib/taxonomia/barrido.ts) y de
+  // Dish.isSpicy. Solo viene si hay alguna.
+  tg?: string;
 }
 
 export interface MkData {
@@ -305,7 +309,32 @@ async function construir(): Promise<MkData> {
   }
   const notas = await notasLocales();
   for (const l of locales) if (notas[l.id]) l.qv = notas[l.id];
+  await etiquetar(platos);
   return { locales, platos, generado: new Date().toISOString(), mapsKey, pop, jun, fotos, st, co };
+}
+
+// «Mis gustos» (dic 2026): etiquetas de la IA de cada plato. Si la tabla todavía no existe (el barrido no ha
+// partido) o falla, los platos quedan sin etiquetas y /demo sigue igual que antes.
+async function etiquetar(platos: MkPlato[]): Promise<void> {
+  const ids = platos.map((d) => d.id);
+  if (!ids.length) return;
+  const [filas, picantes] = await Promise.all([
+    prisma.$queryRaw<{ dishId: string; datos: unknown }[]>`SELECT "dishId", "datos" FROM "DishTaxonomia" WHERE "estado" = 'ok' AND "dishId" = ANY(${ids}::text[])`.catch(() => []),
+    prisma.dish.findMany({ where: { id: { in: ids }, isSpicy: true }, select: { id: true } }).catch(() => [] as { id: string }[]),
+  ]);
+  const lista = (x: unknown) => (Array.isArray(x) ? x.filter((y): y is string => typeof y === "string") : []);
+  const tg = new Map<string, Set<string>>();
+  const sumar = (id: string, w: string) => { const v = w.trim().toLowerCase(); if (!v || v.length > 30) return; const c = tg.get(id) || new Set<string>(); c.add(v); tg.set(id, c); };
+  for (const f of filas) {
+    const d = (f.datos && typeof f.datos === "object" ? f.datos : {}) as Record<string, unknown>;
+    lista(d.tipo).slice(0, 3).forEach((w) => sumar(f.dishId, w));
+    lista(d.cocina).slice(0, 2).forEach((w) => sumar(f.dishId, w));
+    lista(d.sabor).filter((w) => w === "picante" || w === "dulce").forEach((w) => sumar(f.dishId, w));
+    if (d.dieta === "VEGAN") sumar(f.dishId, "vegano");
+    else if (d.dieta === "VEGETARIAN") sumar(f.dishId, "vegetariano");
+  }
+  for (const x of picantes) sumar(x.id, "picante");
+  for (const d of platos) { const c = tg.get(d.id); if (c?.size) d.tg = [...c].join("|"); }
 }
 
 /** Datos del marketplace, cacheados 60 s (abierto/cerrado se refresca cada minuto). */

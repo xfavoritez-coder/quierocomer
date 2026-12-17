@@ -15,6 +15,8 @@ import type { CartItem, CartItemOption } from "@/lib/ecommerce/cart-store";
 import { computeDistanceFee, type DeliveryConfig } from "@/lib/ecommerce/delivery";
 import { loadGoogleMaps } from "@/lib/ecommerce/useGoogleMaps";
 import GMapa, { type GPin } from "./GMapa";
+import GustosDemo, { type OpcionGusto } from "./GustosDemo";
+import { COCINAS, limpiarGustos, type Gustos } from "@/lib/marketplace/gustos";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type GAny = any;
@@ -32,6 +34,7 @@ type Modal =
   | { k: "fil" }
   | { k: "login"; d?: MkPlato }
   | { k: "cuenta" }
+  | { k: "gustos"; primera?: boolean }
   | null;
 // ── Cuenta del cliente (dic 2026) ─────────────────────────
 // Es la misma cuenta de las tiendas y la carta QR (QRUser): el cliente entra con su correo y un código de 6 números,
@@ -41,7 +44,7 @@ const Corazon = ({ s = 18, on = true }: { s?: number; on?: boolean }) => (
   <svg viewBox="0 0 24 24" width={s} height={s} aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" fill={on ? "#FEAC01" : "none"} stroke={on ? "#FEAC01" : "#57534E"} strokeWidth="2" strokeLinejoin="round" /></svg>
 );
 type Cuenta = { name: string | null; email: string };
-function LoginCliente({ foto, onOk }: { foto?: string; onOk: (u: Cuenta) => void }) {
+function LoginCliente({ foto, onOk, onGustos }: { foto?: string; onOk: (u: Cuenta) => void; onGustos?: () => void }) {
   const [paso, setPaso] = useState<"mail" | "cod">("mail");
   const [mail, setMail] = useState("");
   const [cod, setCod] = useState("");
@@ -102,6 +105,7 @@ function LoginCliente({ foto, onOk }: { foto?: string; onOk: (u: Cuenta) => void
         <button type="submit" className="btn lg-bt" disabled={!okMail || busy}>{busy ? "Enviando…" : "Recibir código"}</button>
       </form>
       <p className="lg-ft">Te mandamos un código de 6 números. Sin contraseñas.</p>
+      {onGustos && !foto ? <button type="button" className="lg-gu" onClick={onGustos}>O cuéntanos qué te gusta, sin cuenta</button> : null}
     </div>
   );
 }
@@ -116,7 +120,7 @@ const P: Record<string, string> = {
   sort: '<path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/>',
   bag: '<path d="M5 8h14l-1 13H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>', cart: '<circle cx="9.5" cy="19.5" r="1.5"/><circle cx="17.5" cy="19.5" r="1.5"/><path d="M2.5 3.5h2.3l2.4 11.1a1.6 1.6 0 0 0 1.6 1.3h8.6a1.6 1.6 0 0 0 1.6-1.2L21 7.5H5.7"/>', bike: '<circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="M6 17h4l3-7h3l2 7M10 10h3"/>',
   walk: '<circle cx="13" cy="4.5" r="2"/><path d="m9 21 2-6 3 3v3M8 11l3-3 3 2 2 3M11 8l-1 6"/>', heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
-  nav: '<path d="m3 11 18-8-8 18-2-8z"/>', ne: '<path d="M7 17 17 7M8 7h9v9"/>',
+  nav: '<path d="m3 11 18-8-8 18-2-8z"/>', gus: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>', ne: '<path d="M7 17 17 7M8 7h9v9"/>',
   tel: '<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/>', menu: '<path d="M4 7h16M4 12h16M4 17h16"/>', check: '<path d="m5 12 5 5 9-10"/>',
   map: '<path d="m9 4-6 3v13l6-3 6 3 6-3V4l-6 3z"/><path d="M9 4v13M15 7v13"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   book: '<path d="M12 6.5C10.5 5 8 4.5 4 4.5v14c4 0 6.5.5 8 2 1.5-1.5 4-2 8-2v-14c-4 0-6.5.5-8 2z"/><path d="M12 6.5v14"/>',
@@ -188,6 +192,8 @@ const MODES: [Mode, string, string, string][] = [
   ["retiro", "Retiro", "bag", "Lo pides aquí y lo retiras listo"],
   ["local", "Ir al local", "walk", "Para ir a comer allá: todos los locales"],
 ];
+// «Mis gustos»: platos picantes cuando la IA todavía no los etiquetó (texto sin tildes).
+const PICANTE_RE = /picante|spicy|picoso|jalapen|sriracha|diabla|chipotle|buffalo|\baji\b|habanero|wasabi|rocoto/;
 // Antojos: palabra → patrón (para los tiles y para el buscador).
 const ANTOJOS: [string, string, RegExp][] = [
   ["Sushi", "sushi", /sushi|\broll|nigiri|sashimi|maki|gyoza|nikkei|hand ?roll|gohan|temaki/],
@@ -424,6 +430,10 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   // Solo ids de platos, no sale del navegador.
   const [pedidos, setPedidos] = useState<{ l: string; t: number; it: { id: string; q: number }[] }[]>([]);
   const [gusto, setGusto] = useState<string[]>([]);
+  // «Mis gustos» (cuestionario de GustosDemo): en este navegador («qc-demo-perfil») y, con sesión, en su cuenta.
+  const [perfil, setPerfil] = useState<Gustos | null>(null);
+  const perfilRef = useRef<Gustos | null>(null);
+  useEffect(() => { perfilRef.current = perfil; }, [perfil]);
   const [abiertos, setAbiertos] = useState<{ id: string; t: number }[]>([]); // platos que abrió (lo más reciente primero)
   const [impVis, setImpVis] = useState<Record<string, [number, number]>>({}); // tarjetas del muro que vio en visitas anteriores: [veces, cuándo]
   const cartsRef = useRef<Record<string, CartItem[]>>({});
@@ -490,6 +500,18 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     setAbiertos(Array.isArray(ab) ? ab.filter((x) => x && typeof x.id === "string" && typeof x.t === "number").slice(0, 40) : []);
     if (im && typeof im === "object" && !Array.isArray(im)) { impMap.current = im as Record<string, [number, number]>; setImpVis({ ...impMap.current }); }
     listo.current = true;
+    // «Mis gustos»: la primera visita le pregunta una sola vez (a los 4,5 s, si no está mirando un plato o un modal).
+    // Si dice «Ahora no» o lo cierra, no vuelve a salir solo: queda en el menú y en «Para ti».
+    const pf = limpiarGustos(leer<unknown>("qc-demo-perfil", null));
+    if (pf) setPerfil(pf);
+    else if (!leer<number>("qc-demo-perfil-omit", 0)) {
+      const t = setTimeout(() => {
+        if (perfilRef.current || document.querySelector(".mk .mod, .mk .fz, .mk .drw")) return;
+        guardar("qc-demo-perfil-omit", Date.now());
+        setModal({ k: "gustos", primera: true });
+      }, 4500);
+      return () => clearTimeout(t);
+    }
   }, [data.locales]);
   useEffect(() => { if (listo.current) guardar("qc-demo-pref", { mode, place }); }, [mode, place]);
   useEffect(() => { if (listo.current) guardar("qc-demo-carts", { carts, sent }); }, [carts, sent]);
@@ -1102,6 +1124,31 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     return m;
   }, [data.platos]);
   const esAnt = (w: string) => ANTOJOS.findIndex(([, k]) => norm(k).replace(/s$/, "") === w.replace(/s$/, ""));
+  // ── «Mis gustos» en el orden (dueño, dic 2026) ──
+  // Cada plato suma o resta según lo que la persona contó en el cuestionario: las comidas que eligió (por tipo de
+  // antojo o por las etiquetas de la IA, p. ej. cocina peruana o india), lo dulce, lo picante y si es vegetariana o
+  // vegana (lo que no come baja harto, pero no desaparece: para eso están los filtros). Se usa en «Para ti», en el muro,
+  // en «¿Qué se te antoja?» y en las secciones personales.
+  const tgs = useMemo(() => { const m = new Map<string, string[]>(); for (const d of data.platos) if (d.tg) m.set(d.id, norm(d.tg).split("|")); return m; }, [data.platos]);
+  const ajusteG = useMemo(() => {
+    const g = perfil;
+    if (!g) return null;
+    const ants = new Set(g.tipos.map((k) => ANTOJOS.findIndex(([, kk]) => kk === k)).filter((i) => i >= 0));
+    const palabras = g.tipos.map((k) => norm(k.startsWith("c:") ? k.slice(2) : k));
+    return (d: MkPlato) => {
+      const tg = tgs.get(d.id) || [];
+      const a = antIdx.get(d.id) ?? -1;
+      let x = ants.has(a) || palabras.some((w) => tg.includes(w)) ? 2.4 : 0;
+      const pic = tg.includes("picante") || PICANTE_RE.test(norm(d.n + " " + d.ds));
+      const dul = tg.includes("dulce") || a === 9;
+      const vegan = d.dt === "VEGAN" || tg.includes("vegano"), vege = vegan || d.dt === "VEGETARIAN" || tg.includes("vegetariano");
+      if (g.dieta === "vegano") x += vegan ? 1.4 : -3;
+      else if (g.dieta === "vegetariano") x += vege ? 1 : -2.2;
+      if (pic) x += g.picante === 0 ? -2.2 : g.picante === 2 ? 1.3 : 0;
+      if (dul) x += g.dulce === 0 ? -1.2 : g.dulce === 2 ? 1 : 0;
+      return x;
+    };
+  }, [perfil, tgs, antIdx]);
   // Señales de esta persona: lo que pidió (pesa más, y lo más reciente más) y lo que agregó al carrito.
   const senal = useMemo(() => {
     const m = new Map<string, number>();
@@ -1135,6 +1182,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     for (const [id, w] of senal) { const i = antIdx.get(id) ?? -1; if (i >= 0) ga.set(ANTOJOS[i][1], (ga.get(ANTOJOS[i][1]) || 0) + w); }
     hist.slice(0, 4).forEach((w, i) => { const x = esAnt(w); if (x >= 0) ga.set(ANTOJOS[x][1], (ga.get(ANTOJOS[x][1]) || 0) + 2.5 - i * 0.4); });
     for (const [k, n] of Object.entries(antToques)) ga.set(k, (ga.get(k) || 0) + Math.min(n, 5) * 0.8);
+    for (const k of perfil?.tipos || []) ga.set(k, (ga.get(k) || 0) + 3);
     const usadas = new Set<string>(); // cada antojo con su propia foto (un mismo combo puede calzar en dos)
     const lista = ANTOJOS.map(([n, k, re], i) => {
       const ds = data.platos.filter((d) => re.test(norm(d.n + " " + d.cat)));
@@ -1159,7 +1207,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     return semilla ? lista.sort((x, y) => y.punt - x.punt) : lista;
   },
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  [data.platos, data.pop, data.fotos, semilla, senal, hist, antToques]);
+  [data.platos, data.pop, data.fotos, semilla, senal, hist, antToques, perfil]);
   // Vistas (una por foto cuando se ve en pantalla, máx. una cada 30 min) y clics, en lotes.
   const antCola = useRef<{ a: string; p: string; t: "v" | "c" }[]>([]);
   const antTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -1217,10 +1265,11 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     const afin = (d: MkPlato) => {
       let x = (ga.get(antIdx.get(d.id) ?? -1) || 0) * 2 + (gc.get(norm(d.cat)) || 0);
       if (palabras.length) { const t = norm(d.n + " " + d.cat); for (const w of palabras) if (t.includes(w)) x += 3; }
+      if (ajusteG) x += ajusteG(d) * 1.2;
       return x;
     };
     const cand = data.platos.filter((d) => !senal.has(d.id) && !usados.has(d.id) && !d.so && cerca(d));
-    let personal = ga.size > 0 || gc.size > 0 || palabras.length > 0;
+    let personal = ga.size > 0 || gc.size > 0 || palabras.length > 0 || !!ajusteG;
     let paraTi: MkPlato[] = [];
     if (personal) paraTi = unoPorLocal(cand.map((d) => [d, afin(d)] as const).filter(([, a]) => a > 0).sort((a, b) => b[1] + puntos(b[0]) * 0.3 - (a[1] + puntos(a[0]) * 0.3)).map(([d]) => d));
     if (paraTi.length < 4) {
@@ -1235,7 +1284,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     const arriba = new Set([...volver.slice(0, 12), ...masPedido, ...ofertas, ...dulces].map((d) => norm(d.n)));
     return { volver: volver.slice(0, 12), masPedido, paraTi, personal, baratos, dulces, ofertas, arriba };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, L, mode, porId, antIdx, senal, pedidos, hist]);
+  }, [data, L, mode, porId, antIdx, senal, pedidos, hist, ajusteG]);
   const ofertas = secciones.ofertas;
 
   // ── Portada centrada en el antojo (dic 2026) ──
@@ -1312,6 +1361,39 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
       </button>
     );
   };
+  // «Mis gustos»: con sesión se guardan también en su cuenta. Al entrar, gana lo más nuevo (lo del navegador sube a la
+  // cuenta, o lo de la cuenta baja a este navegador).
+  const subirGustos = (g: Gustos) => fetch("/api/qr/user/gustos", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(g) }).catch(() => null);
+  const ctaMail = cta?.email || "";
+  useEffect(() => {
+    if (!ctaMail) return;
+    fetch("/api/qr/user/gustos").then((r) => (r.ok ? r.json() : null)).then((j: { gustos?: unknown } | null) => {
+      const srv = j?.gustos ? limpiarGustos(j.gustos) : null, aqui = perfilRef.current;
+      if (srv && (!aqui || srv.t > aqui.t)) { setPerfil(srv); guardar("qc-demo-perfil", srv); }
+      else if (aqui && (!srv || aqui.t > srv.t)) subirGustos(aqui);
+    }).catch(() => {});
+  }, [ctaMail]);
+  const guardarGustos = (g: Gustos) => {
+    setPerfil(g); guardar("qc-demo-perfil", g); setModal(null);
+    if (cta) subirGustos(g);
+    setToast("Listo. Tu inicio ahora parte por lo que te gusta.");
+  };
+  // Opciones del cuestionario: las comidas de «¿Qué se te antoja?» (con su foto real) y las cocinas que la IA encontró
+  // en al menos 3 platos con foto (peruana, venezolana, india…).
+  const opcionesGusto = (): OpcionGusto[] => {
+    const out: OpcionGusto[] = [...antojos].filter((a) => a.im).sort((a, b) => ANTOJOS.findIndex(([, k]) => k === a.k) - ANTOJOS.findIndex(([, k]) => k === b.k)).map((a) => ({ k: a.k, n: a.n, im: img(a.im, 384) }));
+    const usadas = new Set(out.map((o) => o.im)), pop = data.pop || {};
+    for (const [w, n] of COCINAS) {
+      const ds = data.platos.filter((d) => d.im && (tgs.get(d.id) || []).includes(norm(w)));
+      if (ds.length < 3) continue;
+      const d = ds.sort((a, b) => (pop[b.id] || 0) - (pop[a.id] || 0)).find((x) => !usadas.has(img(x.im, 384)));
+      if (!d) continue;
+      const im = img(d.im, 384);
+      usadas.add(im); out.push({ k: "c:" + w, n, im });
+    }
+    return out.slice(0, 18);
+  };
+  const abrirGustos = () => { setMenu(false); setModal({ k: "gustos" }); };
   // Botón de cuenta del encabezado: sin sesión abre «Entra a QuieroComer»; con sesión muestra la inicial y abre «Tu cuenta».
   const usrBtn = (cls: string, tab?: number) => (
     <button type="button" className={`av ${cls}${cta ? " avc" : ""}`} onClick={() => setModal({ k: cta ? "cuenta" : "login" })} aria-label={cta ? "Tu cuenta" : "Entrar"} tabIndex={tab}>
@@ -1353,7 +1435,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     const titulo = calzan ? M.t : "Ideas para hoy";
     const minimo = calzan && M.estricto ? 2 : 1;
     const puntos = (d: MkPlato, c: number) => c * 1.6 + Math.min(pop[d.id] || 0, 20) * 0.05 + (d.hero ? 0.6 : 0) + (canOrder(d.l) ? 0.8 : 0) + (d.op ? 0.3 : 0)
-      - Math.min(loc(d.l).km ?? 8, 8) * 0.18 - (AFICHE.test(norm(d.n)) ? 1.2 : 0) + Math.min(2, (ga.get(antIdx.get(d.id) ?? -1) || 0) * 0.5) + R.rnd() * 1.6;
+      - Math.min(loc(d.l).km ?? 8, 8) * 0.18 - (AFICHE.test(norm(d.n)) ? 1.2 : 0) + Math.min(2, (ga.get(antIdx.get(d.id) ?? -1) || 0) * 0.5) + (ajusteG ? ajusteG(d) * 0.9 : 0) + R.rnd() * 1.6;
     let resto = conCalce.filter(([, c]) => c >= minimo).map(([d, c]) => [d, puntos(d, c)] as const).sort((a, b) => b[1] - a[1]).map(([d]) => d);
     const rondas: MkPlato[][] = [], nombres = new Set<string>();
     // Locales que reciben pedidos hay pocos: con Despacho o Retiro se permiten 2 platos del mismo local por ronda.
@@ -1374,7 +1456,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     }
     return { titulo, rondas, reserva: resto.filter((d) => !nombres.has(norm(d.n))) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data.platos, data.pop, data.generado, L, mode, momento, senal, antIdx, hf, soloPedir]);
+  }, [data.platos, data.pop, data.generado, L, mode, momento, senal, antIdx, hf, soloPedir, ajusteG]);
   // Las rondas que se ven: si alguna foto no cargó, su lugar lo toma otro plato de la reserva (sin repetir tipo ni marca
   // en la ronda, y sin usar el mismo reemplazo en dos rondas).
   const rondasVis = useMemo(() => {
@@ -1470,6 +1552,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
       if (palabras.length) { const t = norm(d.n + " " + d.cat); let m = 0; for (const w of palabras) if (t.includes(w)) m++; x += Math.min(m * 2, 3); }
       if (pMed && d.p > 0) { const z = Math.log(d.p / pMed); x += 0.8 * Math.exp(-(z * z) / 0.18); }
       if (veg && esVeg(d)) x += 1.2;
+      if (ajusteG) x += ajusteG(d);
       // 2) Lo que hace la gente (clics por vista con muestreo de Thompson; sin datos, ni sube ni baja)
       const [v = 0, c = 0, o = 0, ag = 0] = st[d.id] || [];
       const al = 1 + c + ag * 0.5, be = 14 + Math.max(0, v - c);
@@ -1510,7 +1593,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     for (const d of resto) { const k = norm(d.n); if (!nombres.has(k)) { nombres.add(k); out.push(d); } }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, L, mode, place, porId, antIdx, senal, abiertos, impVis, hist, antToques, semilla, secciones.arriba, cols]);
+  }, [data, L, mode, place, porId, antIdx, senal, abiertos, impVis, hist, antToques, semilla, secciones.arriba, cols, ajusteG]);
   useEffect(() => { feedPrev.current = feed; feedPos.current = new Map(feed.map((d, i) => [d.id, i])); }, [feed]);
   // Ranking de lo más pedido (pedidos reales de la tienda online), de más a menos, por zona.
   // Las sucursales de una marca con la misma carta no repiten el mismo plato.
@@ -2115,6 +2198,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
       <div className="sec ide" id="mk-ideas">
         <div className="ide-h">
           <h2>Para ti</h2>
+          <button type="button" className="ide-gu" onClick={abrirGustos}><Ic n="gus" s={16} w={2.2} />{perfil ? "Tus gustos" : "Personalizar"}</button>
           {rs.length > 1 ? <button type="button" className="ide-sh" key={ronda} onClick={() => setRonda((x) => x + 1)} aria-label="Ver otras ideas" title="Ver otras ideas"><Ic n="shuf" s={22} w={2.1} /></button> : null}
         </div>
         {r.length ? <div className="ide-g" key={ronda}>{r.map(ideaCard)}</div> : (
@@ -2172,6 +2256,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
         <span className="cta-av">{((cta.name || cta.email).trim()[0] || "?").toUpperCase()}</span>
         <div><b>{cta.name || "Tu cuenta"}</b><small>{cta.email}</small></div>
       </div>
+      <button type="button" className="cta-r" onClick={abrirGustos}>Mis gustos<span className="cta-c"><small>{perfil ? "Cambiar" : "Cuéntanos"}</small><Ic n="right" s={17} c="#A8A29E" /></span></button>
       <button type="button" className="cta-r" onClick={verFavs}>Tus favoritos<span className="cta-c">{favs.length ? <span className="cta-n">{favs.length}</span> : null}<Ic n="right" s={17} c="#A8A29E" /></span></button>
       {nomEd === null ? (
         <button type="button" className="cta-r" onClick={() => setNomEd(cta.name || "")}>Tus datos<span className="cta-c"><small>Nombre y correo</small><Ic n="right" s={17} c="#A8A29E" /></span></button>
@@ -2277,6 +2362,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
           <h6>Descubre</h6>
           <button onClick={home}><Ic n="home" />Inicio</button>
           <button onClick={() => { setMenu(false); setModal({ k: cta ? "cuenta" : "login" }); }}><Ic n="user" />{cta ? "Tu cuenta" : "Entrar con tu correo"}</button>
+          <button onClick={abrirGustos}><Ic n="gus" />Mis gustos</button>
           {favs.length ? <button onClick={() => irA("mk-favs")}><Ic n="heart" />Tus favoritos <span className="dn">{favs.length}</span></button> : null}
           <button onClick={() => { setMenu(false); go("", "mapa"); }}><Ic n="map" />Mapa de locales</button>
           {rank.por.chile.length ? <button onClick={() => { setMenu(false); abrirVista("mas"); }}><Fire s={18} />Lo más pedido</button> : null}
@@ -2527,10 +2613,11 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
       {pila.length ? fichas() : null}
 
       {modal ? (
-        <div className={`mod${modal.k === "cart" ? " mcart" : modal.k === "login" ? " mlg" : modal.k === "cuenta" ? " mcta" : ""}`} onClick={() => { setModal(null); setNomEd(null); }}>
+        <div className={`mod${modal.k === "cart" ? " mcart" : modal.k === "login" ? " mlg" : modal.k === "cuenta" ? " mcta" : modal.k === "gustos" ? " mgu" : ""}`} onClick={() => { setModal(null); setNomEd(null); }}>
           <div className="mbox" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
             <button className="mx" onClick={() => setModal(null)} aria-label="Cerrar"><Ic n="x" s={18} /></button>
-            {modal.k === "where" ? whereModal() : modal.k === "fil" ? filModal() : modal.k === "login" ? <LoginCliente foto={modal.d ? img(modal.d.im, 384) : undefined} onOk={(u) => entro(u, modal.d)} /> : modal.k === "cuenta" ? cuentaModal() : modal.k === "opts" ? <OptsModal key={modal.prod.id} prod={modal.prod} localName={loc(modal.plato.l).n} onAdd={(it) => { addLine(modal.plato.l, it); setModal(null); }} /> : cartInner()}
+            {modal.k === "where" ? whereModal() : modal.k === "fil" ? filModal() : modal.k === "login" ? <LoginCliente foto={modal.d ? img(modal.d.im, 384) : undefined} onOk={(u) => entro(u, modal.d)} onGustos={abrirGustos} /> : modal.k === "cuenta" ? cuentaModal()
+              : modal.k === "gustos" ? <GustosDemo opciones={opcionesGusto()} inicial={perfil} onListo={guardarGustos} onOmitir={modal.primera && !perfil ? () => setModal(null) : undefined} /> : modal.k === "opts" ? <OptsModal key={modal.prod.id} prod={modal.prod} localName={loc(modal.plato.l).n} onAdd={(it) => { addLine(modal.plato.l, it); setModal(null); }} /> : cartInner()}
           </div>
         </div>
       ) : null}
