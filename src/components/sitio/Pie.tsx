@@ -28,7 +28,7 @@ export default function Pie() {
         </div>
         <div><b>Productos</b>{PRODUCTOS.slice(0, 6).map((p) => <Link key={p.id} href={p.href}>{p.nombre}</Link>)}</div>
         <div><b>Más módulos</b>{PRODUCTOS.slice(6).map((p) => <Link key={p.id} href={p.href}>{p.nombre}</Link>)}<Link href="/cadenas">Multisucursal</Link></div>
-        <div><b>QuieroComer</b><Link href="/precios">Precios</Link><Link href="/precios#preguntas">Preguntas frecuentes</Link><Link href="/entrar">Entrar a mi panel</Link><a href="#prueba-gratis" data-trial>Prueba 7 días gratis</a><Link href="/contacto">Contacto</Link></div>
+        <div><b>QuieroComer</b><Link href="/precios">Precios</Link><Link href="/precios#preguntas">Preguntas frecuentes</Link><Link href="/entrar">Entrar a mi panel</Link><a href="#prueba-gratis" data-trial>Prueba 7 días gratis</a><Link href="/contacto">Contacto</Link><Link href="/terminos">Términos y condiciones</Link><Link href="/privacidad">Privacidad</Link></div>
       </div>
       <div className="w copy">© {new Date().getFullYear()} QuieroComer · Software para restaurantes, hecho en Chile. Precios en pesos chilenos, mensuales y más IVA.</div>
     </footer>

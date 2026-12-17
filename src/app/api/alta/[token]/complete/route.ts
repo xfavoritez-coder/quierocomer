@@ -3,6 +3,7 @@ import { rateLimit, getClientIp } from "@/lib/rateLimit";
 import { createPanelMagicToken } from "@/lib/magicLink";
 import { addLeadEvent } from "@/lib/ventas/leads";
 import { getDemoPlans } from "@/lib/ventas/plans";
+import { huellaDe, registrarAceptacion } from "@/lib/legal/aceptacion";
 import { cleanForm, findRegistration, promoteRegistration, sendRegistrationFollowups, validateForm } from "@/lib/ventas/registration";
 
 export const runtime = "nodejs";
@@ -31,6 +32,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
     console.error("[alta] promote", e);
     return NextResponse.json({ error: (e as Error).message.includes("ya está completo") ? "Este registro ya está completo" : "No pudimos completar el registro. Intenta de nuevo." }, { status: 500 });
   }
+
+  // Términos aceptados con la casilla del formulario (obligatoria): queda el respaldo con versión, fecha, IP y navegador.
+  await registrarAceptacion({ restaurantId: res.restaurantId, ownerId: res.ownerId, email: f.email, origen: "alta-vendedor", ...huellaDe(req) });
 
   const origin = req.nextUrl.origin;
   await sendRegistrationFollowups({

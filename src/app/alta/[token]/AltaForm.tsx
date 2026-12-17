@@ -230,7 +230,7 @@ export default function AltaForm({ token, initial, color, logoUrl, cartaUrl, dis
                 </div>
                 <label style={{ display: "flex", gap: 12, alignItems: "flex-start", cursor: "pointer", fontSize: 15, lineHeight: 1.45 }}>
                   <input type="checkbox" checked={!!f.acceptTerms} onChange={(e) => set("acceptTerms", e.target.checked)} style={{ width: 22, height: 22, accentColor: color, flexShrink: 0, marginTop: 1 }} />
-                  <span>Acepto los términos y condiciones del servicio de QuieroComer.</span>
+                  <span>Acepto los <a href="/terminos" target="_blank" rel="noopener" onClick={(e) => e.stopPropagation()} style={{ color, fontWeight: 600 }}>términos y condiciones</a> y la <a href="/privacidad" target="_blank" rel="noopener" onClick={(e) => e.stopPropagation()} style={{ color, fontWeight: 600 }}>política de privacidad</a> del servicio de QuieroComer.</span>
                 </label>
               </Fields>
             )}
