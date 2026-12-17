@@ -1,11 +1,12 @@
 "use client";
 // Pestañas de precios con su propia URL: /precios?ver=punto-de-venta | tienda-online | carta-y-loyalty | modulos
 // y la forma de pago: &pago=anual muestra los precios con 20% de descuento (pagando el año).
-// Pestañas y Mensual/Anual son links de verdad (<a href>) y el servidor dibuja la pestaña de la URL: si en algún
-// navegador (iPad) el JavaScript no responde al toque, el link igual abre la pestaña. Con JavaScript, el toque
-// cambia la pestaña al instante sin recargar (dic 2026).
+// Pestañas y Mensual/Anual son links de verdad (<a href>): si en algún navegador (iPad) el toque no llega al
+// código, el link igual abre /precios?ver=… y la pestaña se lee de la URL. Normalmente el toque cambia la pestaña
+// al instante sin recargar y solo anota la URL (dic 2026). La página sigue siendo estática (rápida).
 // Solo muestra los precios (no es carrito). Datos: src/lib/precios/catalogo.ts, el mismo catálogo de Mi suscripción.
 import { useState, type MouseEvent } from "react";
+import { useSearchParams } from "next/navigation";
 import { clp } from "@/components/sitio/datos";
 import { usePrecios } from "@/lib/precios/usePrecios";
 import { detalleModulo, DCTO_ANUAL, MODULOS_CAT, pagosUnicos, PRODUCTOS_CAT, modulo, producto, type Producto } from "@/lib/precios/catalogo";
@@ -16,7 +17,7 @@ const TABS = [
   ["carta-y-loyalty", "Carta y Loyalty"],
   ["modulos", "Módulos adicionales"],
 ] as const;
-export type Tab = (typeof TABS)[number][0];
+type Tab = (typeof TABS)[number][0];
 const urlDe = (t: Tab, a: boolean) => `/precios?ver=${t}${a ? "&pago=anual" : ""}`;
 
 const anualDe = (n: number) => Math.round(n * (1 - DCTO_ANUAL));
@@ -72,8 +73,12 @@ function Modulos({ anual }: { anual: boolean }) {
   );
 }
 
-export default function Tabla({ ver, pago }: { ver: Tab; pago: boolean }) {
+export default function Tabla() {
   usePrecios();
+  const sp = useSearchParams();
+  const v = sp.get("ver");
+  const ver: Tab = TABS.some(([k]) => k === v) ? (v as Tab) : "punto-de-venta";
+  const pago = sp.get("pago") === "anual";
   const [tab, setTab] = useState<Tab>(ver);
   const [anual, setAnual] = useState(pago);
   // Toque normal: cambia en el acto y anota la URL. Con Ctrl/Cmd o clic del medio se deja abrir en otra pestaña.
