@@ -5,7 +5,6 @@ import { ArrowLeft, Plus, Trash2, Truck, Save, Bike } from "lucide-react";
 import { toast } from "sonner";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { defaultDeliveryConfig, type DeliveryZone, type DeliveryConfig } from "@/lib/ecommerce/delivery";
-import DeliveryPolygonEditor from "@/components/ecommerce/DeliveryPolygonEditor";
 import DeliveryPolygonEditorMulti, { type BranchDelivery } from "@/components/ecommerce/DeliveryPolygonEditorMulti";
 import CargaQC from "@/components/v2/CargaQC";
 
@@ -193,18 +192,15 @@ export default function EcommerceDeliveryPage() {
 
           {mode === "distance" ? (
             <div style={{ marginTop: 14 }}>
-              {isMulti ? (
-                <DeliveryPolygonEditorMulti
-                  branches={buildBranches()}
-                  activeBranchId={restaurantId!}
-                  gmapsKey={gmapsKey}
-                  onChangeConfig={patchConfig}
-                  onSave={saveActiveFromMulti}
-                  saving={saving}
-                />
-              ) : (
-                <DeliveryPolygonEditor config={config} gmapsKey={gmapsKey} restaurantAddress={restaurantAddress} onChange={patchConfig} />
-              )}
+              {/* Un solo editor para todos: con varias sucursales muestra las otras de referencia. */}
+              <DeliveryPolygonEditorMulti
+                branches={isMulti ? buildBranches() : [{ id: restaurantId!, name: restaurants[0]?.name ?? "Tu local", branchName: null, config, address: restaurantAddress }]}
+                activeBranchId={restaurantId!}
+                gmapsKey={gmapsKey}
+                onChangeConfig={patchConfig}
+                onSave={isMulti ? saveActiveFromMulti : save}
+                saving={saving}
+              />
             </div>
           ) : mode === "uber" ? (
             <div style={{ marginTop: 14 }}>
@@ -266,8 +262,8 @@ export default function EcommerceDeliveryPage() {
           </div>
           )}
 
-          {/* Botones de acción — ocultos en modo distancia + multi (lo maneja DeliveryPolygonEditorMulti) */}
-          {!(mode === "distance" && isMulti) && (
+          {/* Botones de acción — ocultos en modo distancia (el editor del mapa trae su botón Guardar) */}
+          {mode !== "distance" && (
             <div style={{ display: "flex", gap: 10, marginTop: 16, flexWrap: "wrap" }}>
               {mode === "zones" && (
                 <button onClick={add} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "10px 16px", background: "var(--adm-hover)", border: "1px solid var(--adm-card-border)", borderRadius: 10, color: "var(--adm-text)", fontFamily: F, fontSize: "0.82rem", fontWeight: 700, cursor: "pointer" }}>
