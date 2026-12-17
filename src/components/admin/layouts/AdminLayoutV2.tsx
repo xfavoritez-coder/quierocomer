@@ -98,6 +98,7 @@ const LABELS: Record<string, string> = {
   "/ecommerce/pedidos": "Pedidos",
   "/ecommerce/cupones": "Cupones",
   "/ecommerce/anuncios": "Anuncios",
+  "/ecommerce/navidad": "Navidad",
   "/ecommerce/encuestas": "Encuestas",
   "/ecommerce/clientes": "Clientes",
   "/ecommerce/reportes": "Reportes",
@@ -159,7 +160,7 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
   const by: Record<string, NavSection | undefined> = {};
   sections.forEach((s) => { by[s.key] = s; });
   const rel = (h: string) => (h.startsWith(base) ? h.slice(base.length) : h);
-  const ORDEN_TIENDA = ["/ecommerce/pedidos", "/ecommerce/clientes", "/ecommerce/cupones", "/ecommerce/anuncios", "/ecommerce/encuesta", "/ecommerce/paginas", "/ecommerce/reportes", "/ecommerce/tu-qr", "/ecommerce/configuracion"];
+  const ORDEN_TIENDA = ["/ecommerce/pedidos", "/ecommerce/clientes", "/ecommerce/cupones", "/ecommerce/anuncios", "/ecommerce/navidad", "/ecommerce/encuesta", "/ecommerce/paginas", "/ecommerce/reportes", "/ecommerce/tu-qr", "/ecommerce/configuracion"];
   const ordenTienda = (its: V2Item[]) => its.map((it, k) => ({ it, k, o: ORDEN_TIENDA.indexOf(rel(it.href)) })).sort((a, b) => (a.o < 0 ? 99 : a.o) - (b.o < 0 ? 99 : b.o) || a.k - b.k).map((x) => x.it);
   const items = (s: NavSection | undefined, filter?: (r: string) => boolean): V2Item[] =>
     (s?.items || [])
@@ -218,7 +219,7 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
       // Recuperación y Encuesta (dic 2026) se movieron desde Clientes: van justo después de Reportes.
       // Orden (dueño, dic 2026): Pedidos, Clientes, Cupones, Recuperación, Encuestas, Páginas, Reportes, Configuración.
       // «Tu QR» (dueño, dic 2026): cada módulo que se comparte tiene su QR, cartel e informe de escaneos (TuQrModulo).
-      g("tienda", "Tienda online", Store, ordenTienda(items(by["ecommerce"], (r) => r !== "/ecommerce/encuestas").flatMap((i) => i.href === `${base}/ecommerce/cupones` ? [i, { label: "Anuncios", href: `${base}/ecommerce/anuncios` }] : i.href === `${base}/ecommerce/reportes` && ver.clientes ? [i, { label: "Encuestas", href: `${base}/ecommerce/encuesta` }] : i.href === `${base}/ecommerce/configuracion` ? [{ label: "Tu QR", href: `${base}/ecommerce/tu-qr` }, i] : [i]))),
+      g("tienda", "Tienda online", Store, ordenTienda(items(by["ecommerce"], (r) => r !== "/ecommerce/encuestas").flatMap((i) => i.href === `${base}/ecommerce/cupones` ? [i, { label: "Anuncios", href: `${base}/ecommerce/anuncios` }, { label: "Navidad", href: `${base}/ecommerce/navidad` }] : i.href === `${base}/ecommerce/reportes` && ver.clientes ? [i, { label: "Encuestas", href: `${base}/ecommerce/encuesta` }] : i.href === `${base}/ecommerce/configuracion` ? [{ label: "Tu QR", href: `${base}/ecommerce/tu-qr` }, i] : [i]))),
       // Multi-carta va aquí (dueño, dic 2026: «esa función es para el menú digital»). Valoraciones es «Reseñas» (dic 2026,
       // antes en Clientes › Satisfacción y reseñas): va antes de Reportes.
       g("menudig", "Menú digital", QrCode, items(carta, (r) => !["/analytics", "/clientes", "/valoraciones", "/control"].includes(r)).map((i) => i.href.endsWith("/menus?tab=multimenu") ? { ...i, label: "Multi-carta" } : i)

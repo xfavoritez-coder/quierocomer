@@ -26,6 +26,7 @@ import { nextOrderNumber } from "@/lib/ecommerce/orderNumber";
 import { parseHours, resolveAvailability } from "@/lib/ecommerce/hours";
 import { activeHappyHours, bestHappyHourPrice, appliesToChannel } from "@/lib/happyHour";
 import { validateScheduledFor, parseWaitMinutes } from "@/lib/ecommerce/scheduling";
+import { leerNavidad, validarHoraNavidad } from "@/lib/ecommerce/navidad";
 import { preciosEnCanal, precioRegular } from "@/lib/carta/canales";
 
 export const runtime = "nodejs";
@@ -81,9 +82,9 @@ function limpiarNotaItem(v: unknown): string | undefined {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { restaurantSlug, restaurantId, customerName, customerPhone, customerEmail, orderType, deliveryAddress, deliveryAddressParts, deliveryZone, deliveryLat, deliveryLng, items, notes, customerNote, paymentMethod, couponCode, scheduledFor, fromApp, guestId, confirmDuplicate } = body as {
+    const { restaurantSlug, restaurantId, customerName, customerPhone, customerEmail, orderType, deliveryAddress, deliveryAddressParts, deliveryZone, deliveryLat, deliveryLng, items, notes, customerNote, paymentMethod, couponCode, scheduledFor, fromApp, guestId, confirmDuplicate, navidad } = body as {
       restaurantSlug?: string; restaurantId?: string; customerName?: string; customerPhone?: string; customerEmail?: string;
-      orderType?: string; deliveryAddress?: string; deliveryAddressParts?: Record<string, string> | null; deliveryZone?: string; deliveryLat?: number; deliveryLng?: number; items?: CartItemIn[]; notes?: string; customerNote?: string; paymentMethod?: string; couponCode?: string; scheduledFor?: string; fromApp?: boolean; guestId?: string; confirmDuplicate?: boolean;
+      orderType?: string; deliveryAddress?: string; deliveryAddressParts?: Record<string, string> | null; deliveryZone?: string; deliveryLat?: number; deliveryLng?: number; items?: CartItemIn[]; notes?: string; customerNote?: string; paymentMethod?: string; couponCode?: string; scheduledFor?: string; fromApp?: boolean; guestId?: string; confirmDuplicate?: boolean; navidad?: boolean;
     };
 
     if (!restaurantId && !restaurantSlug) return NextResponse.json({ error: "restaurante requerido" }, { status: 400 });
@@ -92,7 +93,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Resolver restaurante + validar que el pilar esté activo y el método permitido.
-    const sel = { id: true, name: true, isDemo: true, address: true, ecommerceEnabled: true, ecommerceConfig: true, orderingPaymentMethods: true, orderingMinAmount: true, ecommerceDeliveryZones: true, ecommerceDeliveryConfig: true, ecommerceStoreConfig: true, centroPedidosConfig: true, cartaAccentColor: true, ecommerceCoupons: true, ecommerceHours: true, happyHours: { where: { isActive: true }, select: { id: true, days: true, startTime: true, endTime: true, discountType: true, discountValue: true, categoryIds: true, dishIds: true, channels: true, isActive: true } } } as const;
+    const sel = { id: true, name: true, slug: true, isDemo: true, address: true, ecommerceEnabled: true, ecommerceConfig: true, orderingPaymentMethods: true, orderingMinAmount: true, ecommerceDeliveryZones: true, ecommerceDeliveryConfig: true, ecommerceStoreConfig: true, centroPedidosConfig: true, cartaAccentColor: true, ecommerceCoupons: true, ecommerceHours: true, happyHours: { where: { isActive: true }, select: { id: true, days: true, startTime: true, endTime: true, discountType: true, discountValue: true, categoryIds: true, dishIds: true, channels: true, isActive: true } } } as const;
     const restaurant = await (restaurantId
       ? prisma.restaurant.findUnique({ where: { id: restaurantId }, select: sel })
       : prisma.restaurant.findUnique({ where: { slug: restaurantSlug! }, select: sel }));
@@ -124,7 +125,20 @@ export async function POST(req: NextRequest) {
     // ventana permitida, en vez del estado abierto/cerrado actual.
     const wantsSchedule = typeof scheduledFor === "string" && scheduledFor.trim().length > 0;
     let scheduledDate: Date | null = null;
-    if (wantsSchedule) {
+    // Pedido de Navidad (página /navidad): programado para uno de los días que eligió el
+    // local, con pago online obligatorio, aunque el local no tenga activados los pedidos
+    // programados. Se valida igual contra su horario (src/lib/ecommerce/navidad.ts).
+    const esNavidad = navidad === true && wantsSchedule;
+    if (esNavidad) {
+      if (!ONLINE_METHODS.includes(paymentMethod)) return NextResponse.json({ error: "Los pedidos de Navidad se pagan online al reservar." }, { status: 400 });
+      const metodoConfig = orderType === "DELIVERY" ? store.deliveryEnabled : store.pickupEnabled;
+      if (!metodoConfig) return NextResponse.json({ error: `El ${orderType === "DELIVERY" ? "delivery" : "retiro"} no está disponible` }, { status: 400 });
+      const cfgNav = await leerNavidad({ id: restaurant.id, slug: restaurant.slug, brandSlug: store.brandSlug });
+      if (!cfgNav.activa) return NextResponse.json({ error: "Los pedidos de Navidad ya no están disponibles." }, { status: 400 });
+      const v = validarHoraNavidad({ iso: scheduledFor!, dias: cfgNav.dias, hours: ecHours, estimatedMinutes });
+      if (!v.ok) return NextResponse.json({ error: v.error || "Hora de Navidad inválida" }, { status: 400 });
+      scheduledDate = v.date!;
+    } else if (wantsSchedule) {
       if (!store.scheduledOrdersEnabled) return NextResponse.json({ error: "El local no acepta pedidos programados" }, { status: 400 });
       const metodoConfig = orderType === "DELIVERY" ? store.deliveryEnabled : store.pickupEnabled;
       if (!metodoConfig) return NextResponse.json({ error: `El ${orderType === "DELIVERY" ? "delivery" : "retiro"} no está disponible` }, { status: 400 });
@@ -311,7 +325,7 @@ export async function POST(req: NextRequest) {
     }
 
     const total = Math.max(0, subtotal + deliveryFee - discount);
-    const finalNotes = [notes?.trim(), couponNote].filter(Boolean).join(" · ") || null;
+    const finalNotes = [esNavidad ? "Pedido de Navidad" : null, notes?.trim(), couponNote].filter(Boolean).join(" · ") || null;
 
     if (previa) return NextResponse.json({ ok: true, previa: true, orderId: null, total });
 

@@ -35,6 +35,7 @@ import ImpactSkin from "./ImpactSkin";
 import AccompanimentsSection from "./AccompanimentsSection";
 import { useFavicon } from "@/lib/ecommerce/useFavicon";
 import { juntarOpciones } from "@/lib/modificadores/texto";
+import { NAVIDAD_KEY, infoDia, type NavidadSeleccion } from "@/lib/ecommerce/navidad-shared";
 
 const PAY_META: Record<string, { label: string; hint: string; Icon: any; online?: boolean }> = {
   webpay: { label: "Webpay", hint: "Paga online con tarjeta", Icon: CreditCard, online: true },
@@ -105,7 +106,20 @@ export default function CheckoutForm({ tenant, basePath, previa = false }: { ten
   // opción de programar (evita pedir en la ventana del happy hour para mucho
   // más tarde). El cobro igual se recalcula en el servidor.
   const cartHasHappyHour = items.some((i) => i.is_happy_hour === true);
-  const canSchedule = tenant.scheduledOrdersEnabled === true && !cartHasHappyHour;
+  // Pedido de Navidad (landing /navidad, src/components/ecommerce/navidad): la hora ya viene
+  // elegida y el pago es obligatoriamente online. Se activa con ?navidad=1 (o al volver de
+  // la pasarela con ?pago=…) si lo guardado es de esta misma tienda y la hora aún no pasa.
+  const [navidad, setNavidad] = useState<NavidadSeleccion | null>(null);
+  useEffect(() => {
+    let sel: NavidadSeleccion | null = null;
+    try { sel = JSON.parse(localStorage.getItem(NAVIDAD_KEY) || "null"); } catch {}
+    const pedido = searchParams.get("navidad") === "1" || (!!searchParams.get("pago") && searchParams.get("pago") !== "exito");
+    const vigente = !!sel && sel.rid === tenant.id && new Date(sel.iso).getTime() > Date.now() && Date.now() - (sel.ts || 0) < 12 * 3600_000;
+    if (pedido && vigente) setNavidad(sel);
+    else if (!pedido) { try { localStorage.removeItem(NAVIDAD_KEY); } catch {} }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const canSchedule = tenant.scheduledOrdersEnabled === true && !cartHasHappyHour && !navidad;
   const [scheduleMode, setScheduleMode] = useState<"asap" | "scheduled">("asap");
   const [scheduledIso, setScheduledIso] = useState<string | null>(null);
   const [scheduleDayYmd, setScheduleDayYmd] = useState<string | null>(null);
@@ -280,12 +294,12 @@ export default function CheckoutForm({ tenant, basePath, previa = false }: { ten
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const methods = tenant.paymentMethods.filter((m) => PAY_META[m]);
+  const methods = tenant.paymentMethods.filter((m) => PAY_META[m] && (!navidad || PAY_META[m].online));
   // Medios SIN pasarela (efectivo/transferencia/tarjeta al recibir): alternativa a
   // ofrecer cuando el pago online falla, para no depender de reintentar la tarjeta.
   const offlineMethods = methods.filter((m) => !PAY_META[m]?.online);
   const offlineLabels = offlineMethods.map((m) => PAY_META[m]?.label).filter(Boolean);
-  useEffect(() => { if (!payment && methods.length) setPayment(methods[0]); }, [methods, payment]);
+  useEffect(() => { if ((!payment || !methods.includes(payment)) && methods.length) setPayment(methods[0]); }, [methods, payment]);
 
   // Tipo de entrega efectivo respetando lo habilitado por la tienda: si solo hay
   // delivery, se fuerza delivery (y se exige dirección); si solo retiro, retiro.
@@ -315,7 +329,7 @@ export default function CheckoutForm({ tenant, basePath, previa = false }: { ten
   const finalTotal = Math.max(0, total - discount);
   const isOpen = tenant.openStatus.open;
   // Momento del pedido: "asap" requiere estar abierto; "scheduled" requiere una hora elegida.
-  const timingOk = scheduleMode === "scheduled" ? !!scheduledIso : isOpen;
+  const timingOk = navidad ? true : scheduleMode === "scheduled" ? !!scheduledIso : isOpen;
   // Teléfono: debe ser un celular chileno válido (9 dígitos empezando en 9, o +56 + ese celular).
   const phoneOk = isValidPhoneCL(phone);
   const nameIsEmail = /@/.test(name.trim());
@@ -460,7 +474,8 @@ export default function CheckoutForm({ tenant, basePath, previa = false }: { ten
           customerNote: notes.trim() || null, // nota libre del cliente, aparte (para destacarla en la comanda de cocina)
           paymentMethod: payment,
           couponCode: coupon?.code || null,
-          scheduledFor: scheduleMode === "scheduled" && scheduledIso ? scheduledIso : null,
+          scheduledFor: navidad ? navidad.iso : scheduleMode === "scheduled" && scheduledIso ? scheduledIso : null,
+          navidad: navidad ? true : undefined,
           fromApp: isInApp(),
           guestId: getGuestId(),
           guestIdsOtros: getOtrosGuestIds(),
@@ -493,7 +508,7 @@ export default function CheckoutForm({ tenant, basePath, previa = false }: { ten
           sessionStorage.setItem("qc-pedido-prueba", JSON.stringify({
             nombre: name.trim(), tipo: isDelivery ? "DELIVERY" : "PICKUP", pago: payment, total: data.total ?? finalTotal,
             direccion: isDelivery ? deliveryAddress?.address ?? null : null,
-            programado: scheduleMode === "scheduled" ? scheduledIso : null,
+            programado: navidad ? navidad.iso : scheduleMode === "scheduled" ? scheduledIso : null,
             items: items.map((i) => ({ nombre: i.name, cantidad: i.quantity, precio: i.unit_price })),
           }));
         } catch {}
@@ -779,6 +794,28 @@ export default function CheckoutForm({ tenant, basePath, previa = false }: { ten
             </Block>
           )}
 
+          {navidad && (() => {
+            const ymd = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(navidad.iso));
+            const hh = new Intl.DateTimeFormat("es-CL", { timeZone: "America/Santiago", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(navidad.iso));
+            const d = infoDia(ymd);
+            return (
+              <div className="rounded-2xl overflow-hidden" style={{ background: "#B3202A", color: "#fff" }}>
+                <div className="flex items-center gap-3 px-4 py-3.5">
+                  <div className="rounded-xl overflow-hidden text-center shrink-0" style={{ width: 52, background: "#fff", color: "#292524" }}>
+                    <div className="text-[10px] font-black tracking-widest py-0.5" style={{ background: "#8E1820", color: "#FFD9D4" }}>DIC</div>
+                    <div className="text-xl font-black leading-tight py-0.5">{d.num}</div>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[11px] font-bold uppercase tracking-wider" style={{ color: "#FFE3B0" }}>Pedido de Navidad</p>
+                    <p className="text-base font-black leading-tight">{d.dow} {d.num} de diciembre · {hh}</p>
+                    <p className="text-xs mt-0.5" style={{ color: "#FFD9D4" }}>{isDelivery ? "Te lo llevamos a esa hora" : "Lo retiras a esa hora"} · se paga ahora</p>
+                  </div>
+                  <a href={`${storeHref === "/" ? "" : storeHref}/navidad`} className="text-xs font-bold shrink-0 px-2.5 py-1.5 rounded-lg" style={{ background: "rgba(255,255,255,.16)" }}>Cambiar</a>
+                </div>
+              </div>
+            );
+          })()}
+
           {/* Pago */}
           <Block title="¿Cómo quieres pagar?">
             <div className="flex flex-col gap-2">
@@ -893,7 +930,7 @@ export default function CheckoutForm({ tenant, basePath, previa = false }: { ten
             )}
           </Block>
 
-          {!isOpen && !canSchedule && (
+          {!isOpen && !canSchedule && !navidad && (
             <div className="rounded-xl bg-gray-900 text-white py-3 px-4 text-sm font-bold flex items-center justify-center gap-1.5">
               <Lock size={14} className="shrink-0" />
               <span>{tenant.openStatus.closedByClosure && tenant.openStatus.closure
