@@ -500,17 +500,18 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     setAbiertos(Array.isArray(ab) ? ab.filter((x) => x && typeof x.id === "string" && typeof x.t === "number").slice(0, 40) : []);
     if (im && typeof im === "object" && !Array.isArray(im)) { impMap.current = im as Record<string, [number, number]>; setImpVis({ ...impMap.current }); }
     listo.current = true;
-    // «Mis gustos»: la primera visita le pregunta una sola vez (a los 4,5 s, si no está mirando un plato o un modal).
+    // «Mis gustos»: la primera visita le pregunta una sola vez, al instante (apenas carga la página).
     // Si dice «Ahora no» o lo cierra, no vuelve a salir solo: queda en el menú y en «Para ti».
     const pf = limpiarGustos(leer<unknown>("qc-demo-perfil", null));
     if (pf) setPerfil(pf);
     else if (!leer<number>("qc-demo-perfil-omit", 0)) {
-      const t = setTimeout(() => {
+      // requestAnimationFrame: espera al primer pintado (no un flash en blanco), pero se siente instantáneo.
+      const t = requestAnimationFrame(() => {
         if (perfilRef.current || document.querySelector(".mk .mod, .mk .fz, .mk .drw")) return;
         guardar("qc-demo-perfil-omit", Date.now());
         setModal({ k: "gustos", primera: true });
-      }, 4500);
-      return () => clearTimeout(t);
+      });
+      return () => cancelAnimationFrame(t);
     }
   }, [data.locales]);
   useEffect(() => { if (listo.current) guardar("qc-demo-pref", { mode, place }); }, [mode, place]);
