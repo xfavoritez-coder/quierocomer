@@ -500,15 +500,18 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     setAbiertos(Array.isArray(ab) ? ab.filter((x) => x && typeof x.id === "string" && typeof x.t === "number").slice(0, 40) : []);
     if (im && typeof im === "object" && !Array.isArray(im)) { impMap.current = im as Record<string, [number, number]>; setImpVis({ ...impMap.current }); }
     listo.current = true;
-    // «Mis gustos»: la primera visita le pregunta una sola vez, al instante (apenas carga la página).
-    // Si dice «Ahora no» o lo cierra, no vuelve a salir solo: queda en el menú y en «Para ti».
+    // «Mis gustos»: mientras no haya gustos guardados, el cuestionario sale solo al entrar, al instante.
+    // Se marca solo en esta pestaña (sessionStorage): en otra visita o en incógnito vuelve a salir.
+    try { localStorage.removeItem("qc-demo-perfil-omit"); } catch {}
     const pf = limpiarGustos(leer<unknown>("qc-demo-perfil", null));
+    let visto = false;
+    try { visto = !!sessionStorage.getItem("qc-demo-perfil-omit"); } catch {}
     if (pf) setPerfil(pf);
-    else if (!leer<number>("qc-demo-perfil-omit", 0)) {
+    else if (!visto) {
       // requestAnimationFrame: espera al primer pintado (no un flash en blanco), pero se siente instantáneo.
       const t = requestAnimationFrame(() => {
         if (perfilRef.current || document.querySelector(".mk .mod, .mk .fz, .mk .drw")) return;
-        guardar("qc-demo-perfil-omit", Date.now());
+        try { sessionStorage.setItem("qc-demo-perfil-omit", "1"); } catch {}
         setModal({ k: "gustos", primera: true });
       });
       return () => cancelAnimationFrame(t);
@@ -520,7 +523,10 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   useEffect(() => { if (listo.current) guardar("qc-demo-gusto", gusto); }, [gusto]);
   useEffect(() => { if (listo.current) guardar("qc-demo-vis", abiertos); }, [abiertos]);
   useEffect(() => { cartsRef.current = carts; }, [carts]);
-  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 5200); return () => clearTimeout(t); }, [toast]);
+  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), Math.min(6000, 2400 + toast.length * 40)); return () => clearTimeout(t); }, [toast]);
+  // Aviso de «Mis gustos» guardados: tarjeta blanca como la de favoritos; se va sola a los 3,5 s o al tocarla.
+  const [gusT, setGusT] = useState(0);
+  useEffect(() => { if (!gusT) return; const t = setTimeout(() => setGusT(0), 3500); return () => clearTimeout(t); }, [gusT]);
 
   // Al volver a esta pestaña: si la tienda ya vació su carrito, el pedido se hizo.
   const L = useMemo(() => {
@@ -1146,7 +1152,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
       if (g.dieta === "vegano") x += vegan ? 1.4 : -3;
       else if (g.dieta === "vegetariano") x += vege ? 1 : -2.2;
       if (pic) x += g.picante === 0 ? -2.2 : g.picante === 2 ? 1.3 : 0;
-      if (dul) x += g.dulce === 0 ? -1.2 : g.dulce === 2 ? 1 : 0;
+      if (dul) x += g.dulce === 0 ? -2.6 : g.dulce === 2 ? 1.3 : 0;
       return x;
     };
   }, [perfil, tgs, antIdx]);
@@ -1290,6 +1296,11 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
 
   // ── Portada centrada en el antojo (dic 2026) ──
   const [momento, setMomento] = useState<Momento>(() => momentoDe(data.generado));
+  // Orden de las secciones de la hora: «Algo dulce» no sale con lo dulce en «poco» y sube al segundo lugar con «mucho».
+  const ordenSec = (() => {
+    const o = MOMENTO[momento].sec.filter((k) => !(k === "dulce" && perfil?.dulce === 0));
+    return perfil?.dulce === 2 && o.includes("dulce") ? [...o.filter((k) => k === "mas"), "dulce", ...o.filter((k) => k !== "mas" && k !== "dulce")] : o;
+  })();
   useEffect(() => {
     const act = () => { const m = momentoDe(new Date().toISOString()); setMomento((x) => (x === m ? x : m)); };
     act();
@@ -1377,7 +1388,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   const guardarGustos = (g: Gustos) => {
     setPerfil(g); guardar("qc-demo-perfil", g); setModal(null);
     if (cta) subirGustos(g);
-    setToast("Listo. Tu inicio ahora parte por lo que te gusta.");
+    setToast(null); setGusT(Date.now());
   };
   // Opciones del cuestionario: las comidas de «¿Qué se te antoja?» (con su foto real) y las cocinas que la IA encontró
   // en al menos 3 platos con foto (peruana, venezolana, india…).
@@ -1411,6 +1422,9 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     const M = MOMENTO[momento];
     const idx = (k: string) => ANTOJOS.findIndex(([, kk]) => kk === k);
     const si = new Set(M.si.map(idx)), no = new Set(M.no.map(idx));
+    // Con lo dulce en «poco» los postres no calzan con la hora; en «mucho», siempre calzan.
+    if (perfil?.dulce === 0) { si.delete(idx("postre")); no.add(idx("postre")); }
+    else if (perfil?.dulce === 2) { no.delete(idx("postre")); si.add(idx("postre")); }
     const pop = data.pop || {};
     const ga = new Map<number, number>();
     for (const [id, w] of senal) { const a = antIdx.get(id) ?? -1; if (a >= 0) ga.set(a, (ga.get(a) || 0) + w); }
@@ -1457,7 +1471,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     }
     return { titulo, rondas, reserva: resto.filter((d) => !nombres.has(norm(d.n))) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data.platos, data.pop, data.generado, L, mode, momento, senal, antIdx, hf, soloPedir, ajusteG]);
+  }, [data.platos, data.pop, data.generado, L, mode, momento, senal, antIdx, hf, soloPedir, ajusteG, perfil?.dulce]);
   // Las rondas que se ven: si alguna foto no cargó, su lugar lo toma otro plato de la reserva (sin repetir tipo ni marca
   // en la ronda, y sin usar el mismo reemplazo en dos rondas).
   const rondasVis = useMemo(() => {
@@ -1543,7 +1557,8 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     const h = semilla ? new Date().getHours() : -1;
     const franja = h < 0 ? [] : h >= 6 && h < 11 ? ["cafe", "sandwich", "postre"] : h >= 11 && h < 16 ? ["ensalada", "pasta", "pollo", "completo", "empanada", "sandwich", "hamburguesa", "sushi"]
       : h >= 16 && h < 19 ? ["cafe", "postre", "sandwich", "empanada", "completo"] : ["sushi", "pizza", "hamburguesa", "taco", "completo", "pollo", "pasta"];
-    const fr = new Set(franja.map((k) => ANTOJOS.findIndex(([, kk]) => kk === k)));
+    // La hora del día no sube los postres a quien le gusta poco lo dulce.
+    const fr = new Set(franja.filter((k) => !(k === "postre" && perfil?.dulce === 0)).map((k) => ANTOJOS.findIndex(([, kk]) => kk === k)));
     const vistoEn = new Map(abiertos.map((x) => [x.id, x.t]));
     const sat = (x: number, k: number) => x / (x + k);
     const puntaje = (d: MkPlato) => {
@@ -2516,7 +2531,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
             ) : null}
             {secciones.volver.length ? seccion("mk-volver", "Volver a pedir", "Lo que ya pediste, a un toque", secciones.volver) : null}
             {mode === "local" || soloPedir ? null : lugaresSec()}
-            {MOMENTO[momento].sec.map((k) => (
+            {ordenSec.map((k) => (
               k === "mas" ? secS("mk-mas", "Lo más pedido cerca de ti", secciones.masPedido, () => abrirVista("mas"))
               : k === "ofertas" ? secS("mk-ofertas", "Ofertas de hoy", ofertas, () => go("ofertas"), " sc4", 2)
               : k === "dulce" ? secS("mk-dulce", "Algo dulce", secciones.dulces.filter((d) => d.p <= 15000), () => go("postre"))
@@ -2623,8 +2638,15 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
         </div>
       ) : null}
 
-      {toast ? <div className="toast" role="status">{toast}</div> : null}
-      {favT && !toast ? (
+      {toast ? <div className="toast" role="status" onClick={() => setToast(null)}>{toast}</div> : null}
+      {gusT && !toast ? (
+        <div className="ftoast gtoast" role="status" key={gusT} onClick={() => setGusT(0)}>
+          <span className="gti" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg></span>
+          <span className="ftx"><b>Guardamos tus gustos</b><small>Tu inicio ya parte por lo que te gusta</small></span>
+          <button type="button" className="fta" onClick={(e) => { e.stopPropagation(); setGusT(0); setModal({ k: "gustos" }); }}>Editar</button>
+        </div>
+      ) : null}
+      {favT && !toast && !gusT ? (
         <div className="ftoast" role="status" key={favT.k}>
           <span className="fti"><img src={img(favT.d.im, 128)} alt="" className={favT.on ? "" : "off"} /><b><Corazon s={13} on={favT.on} /></b></span>
           <span className="ftx"><b>{favT.on ? "Guardado en Favoritos" : "Quitado de Favoritos"}</b><small>{favT.d.n} · {loc(favT.d.l).n}</small></span>
