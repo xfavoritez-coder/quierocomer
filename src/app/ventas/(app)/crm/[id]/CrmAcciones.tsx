@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { marcarCambioCrm } from "../RefrescoCrm";
 import { CRM_ESTADOS } from "@/lib/ventas/crm";
@@ -13,6 +13,8 @@ const lindo = (iso: string) => {
 // Notas y mensajes del local (arriba, solo si hay) y debajo el estado (lista desplegable) y una nota nueva.
 // La nota puede llevar un seguimiento: se marca «Agendar seguimiento» y recién ahí aparece la fecha; se guarda junto
 // con la nota (PATCH /api/ventas/crm/[id] con note + crmFollowUpAt). «Borrar cliente» está al final de la ficha.
+// La nota que se está escribiendo queda como borrador en este equipo hasta que se guarda (dueño, dic 2026): antes, al
+// cambiar el estado con una nota a medio escribir, la ficha se recargaba y el texto se perdía sin guardarse.
 export default function CrmAcciones({ id, estado, seguimiento, children }: { id: string; estado: string; seguimiento: string | null; children?: React.ReactNode }) {
   const router = useRouter();
   const [busy, setBusy] = useState<"estado" | "nota" | null>(null);
@@ -22,6 +24,24 @@ export default function CrmAcciones({ id, estado, seguimiento, children }: { id:
   const [conSeg, setConSeg] = useState(false);
   const [fecha, setFecha] = useState("");
   const st = CRM_ESTADOS.find((e) => e.id === actual);
+  const claveBorrador = `qc-crm-nota:${id}`;
+  const listo = useRef(false);
+  // Recupera el borrador al abrir la ficha (o cuando la ficha se recarga por un cambio de estado).
+  useEffect(() => {
+    try {
+      const b = JSON.parse(localStorage.getItem(claveBorrador) || "null") as { nota?: string; conSeg?: boolean; fecha?: string } | null;
+      if (b && (b.nota || b.conSeg)) { setNota(b.nota || ""); setConSeg(!!b.conSeg); setFecha(b.fecha || ""); }
+    } catch { /* sin almacenamiento */ }
+    listo.current = true;
+  }, [claveBorrador]);
+  // Guarda el borrador mientras se escribe; se borra al guardar la nota.
+  useEffect(() => {
+    if (!listo.current) return;
+    try {
+      if (nota.trim() || conSeg) localStorage.setItem(claveBorrador, JSON.stringify({ nota, conSeg, fecha }));
+      else localStorage.removeItem(claveBorrador);
+    } catch { /* sin almacenamiento */ }
+  }, [claveBorrador, nota, conSeg, fecha]);
   const pendiente = !!seguimiento && new Date(seguimiento).getTime() > Date.now();
 
   const guardar = async (cambio: { crmStatus?: string; note?: string; crmFollowUpAt?: string }, que: "estado" | "nota") => {
@@ -29,11 +49,16 @@ export default function CrmAcciones({ id, estado, seguimiento, children }: { id:
     try {
       const r = await fetch(`/api/ventas/crm/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cambio) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(d.error || "No se pudo guardar");
-      if (que === "nota") { setNota(""); setConSeg(false); setFecha(""); }
+      if (r.status === 401) throw new Error("Se cerró tu sesión. Vuelve a entrar a Ventas: lo que escribiste queda guardado en este equipo.");
+      if (!r.ok) throw new Error(d.error || "No se pudo guardar. Inténtalo de nuevo: lo que escribiste no se pierde.");
+      if (que === "nota") {
+        setNota(""); setConSeg(false); setFecha("");
+        try { localStorage.removeItem(claveBorrador); } catch { /* sin almacenamiento */ }
+      }
       marcarCambioCrm(); router.refresh();
     } catch (e) {
-      setError((e as Error).message);
+      const m = (e as Error).message;
+      setError(e instanceof TypeError ? "Sin conexión: no se pudo guardar. Inténtalo de nuevo, lo que escribiste no se pierde." : m);
       if (cambio.crmStatus) setActual(estado);
     } finally {
       setBusy(null);
