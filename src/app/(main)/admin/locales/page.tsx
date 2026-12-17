@@ -761,6 +761,16 @@ export default function AdminLocales() {
                 await fetch(`/api/admin/locales/${selected.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cartaAccentColor: val }) });
                 const u = { ...selected, cartaAccentColor: val }; setSelected(u); setRestaurants((prev: any[]) => prev.map((x: any) => x.id === selected.id ? u : x));
               }} /></Field>
+              {/* Plan sin pasar por «entregar al dueño» (dueño, dic 2026): no manda correo ni WhatsApp. Sirve para dejar
+                  como local nuevo una demo que venía de la carta gratis (ej. Lusitano). */}
+              <Field label="Plan" hint="Cambia el plan sin avisarle al dueño (no envía correo).">
+                <Seg value={selected.plan === "FREE" ? "FREE" : "PREMIUM"} options={[["FREE", "Carta gratis"], ["PREMIUM", "Premium"]]} onChange={async (v) => {
+                  if (!confirm(v === "PREMIUM" ? `¿Pasar ${selected.name} a Premium? No se le envía nada al dueño.` : `¿Pasar ${selected.name} a carta gratis?`)) return;
+                  const res = await fetch(`/api/admin/locales/${selected.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(v === "PREMIUM" ? { plan: "PREMIUM", cartaTheme: "PREMIUM" } : { plan: "FREE" }) });
+                  if (!res.ok) { const err = await res.json().catch(() => ({})); alert(err.error || "Error al actualizar"); return; }
+                  const u = { ...selected, plan: v }; setSelected(u); setRestaurants((prev) => prev.map((x) => x.id === selected.id ? u : x));
+                }} />
+              </Field>
               <Field label="Vista por defecto"><Seg value={(selected.defaultView || "premium")} options={[["lista", "Lista"], ["premium", "Galería"], ["impact", "Impact"]]} onChange={async (v) => {
                 await fetch(`/api/admin/locales/${selected.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ defaultView: v }) });
                 const u = { ...selected, defaultView: v }; setSelected(u); setRestaurants((prev) => prev.map((x) => x.id === selected.id ? u : x));
