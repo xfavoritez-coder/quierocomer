@@ -137,7 +137,10 @@ export default function NavidadLanding({ nombre, logoUrl, colorHeader, colorMarc
   const [yendo, setYendo] = useState(false);
 
   // El verde de la marca (header, selección, barra). Si el header es claro, usamos el color principal.
-  const g = claro(colorHeader) ? colorMarca : colorHeader;
+  // Negro o gris casi negro (ej. Hand Roll): se suaviza a gris piedra, nunca negro puro.
+  const base = claro(colorHeader) ? colorMarca : colorHeader;
+  const [br, bg2, bb] = rgb(base);
+  const g = Math.max(br, bg2, bb) - Math.min(br, bg2, bb) < 24 && (br + bg2 + bb) / 3 < 70 ? "#44403C" : base;
   const [gr, gg, gb] = rgb(g);
   const headerClaro = claro(colorHeader);
 
