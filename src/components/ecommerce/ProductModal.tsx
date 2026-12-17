@@ -8,6 +8,7 @@ import type { StoreProduct } from "@/lib/ecommerce/storefront-data";
 import { useCartStore, type CartItemOption } from "@/lib/ecommerce/cart-store";
 import { clp } from "@/lib/ecommerce/format";
 import { useCloseAnimation } from "@/lib/ecommerce/useCloseAnimation";
+import JuntoCon from "./JuntoCon";
 
 interface Props {
   product: StoreProduct;
@@ -23,9 +24,11 @@ interface Props {
   onIntercept?: () => void;
   /** «Notas por producto» activado en Configuración de la tienda online: muestra el campo de nota. */
   itemNotes?: boolean;
+  /** Venta cruzada «Suelen pedirlo con»: la carta completa, el local y cómo abrir otro producto. Sin esto no se muestra. */
+  crossSell?: { products: StoreProduct[]; restaurantId: string; onOpen: (p: StoreProduct) => void; catNombre?: (id: string) => string };
 }
 
-export default function ProductModal({ product, primaryColor, onClose, scrollImage, scrollJunto, intercept, onIntercept, itemNotes }: Props) {
+export default function ProductModal({ product, primaryColor, onClose, scrollImage, scrollJunto, intercept, onIntercept, itemNotes, crossSell }: Props) {
   const [qty, setQty] = useState(1);
   const [nota, setNota] = useState("");
   const [selectedOptions, setSelectedOptions] = useState<Record<string, string>>({});
@@ -268,6 +271,11 @@ export default function ProductModal({ product, primaryColor, onClose, scrollIma
           />
           {nota.length > 100 && <p className="text-[11px] text-gray-400 text-right mt-0.5">{nota.length}/140</p>}
         </div>
+      )}
+
+      {/* Venta cruzada: lo que se pide junto con este producto (en modo marca sin sucursal no, porque no se puede agregar) */}
+      {crossSell && !intercept && crossSell.products.length > 1 && (
+        <JuntoCon product={product} products={crossSell.products} restaurantId={crossSell.restaurantId} primaryColor={primaryColor} onOpen={crossSell.onOpen} catNombre={crossSell.catNombre} />
       )}
     </>
   );

@@ -165,6 +165,8 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
   const sessionStartRef = useRef<number>(Date.now());
   const dishesViewedRef = useRef<number>(0);
   const catById = useMemo(() => new Map(categories.map((c) => [c.id, c.name])), [categories]);
+  const productsRef = useRef(products);
+  useEffect(() => { productsRef.current = products; }, [products]);
 
   // Hamburger drawer
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -357,9 +359,16 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
 
   // Cart bump animation
   useEffect(() => {
-    function handleAdded() {
+    function handleAdded(ev: Event) {
       setCartBump(true);
       setTimeout(() => setCartBump(false), 450);
+      // «Suelen pedirlo con» agrega OTRO producto desde la ficha: se registra ese, no el que está abierto.
+      const otro = (ev as CustomEvent<{ productId?: string } | null>).detail?.productId;
+      if (otro) {
+        const q = productsRef.current.find((x) => x.id === otro);
+        if (q) { fbTrack("AddToCart", { content_ids: [q.id], content_name: q.name, content_type: "product", value: q.price, currency: "CLP" }); trackCartAdd(tenant.id, q.id, q.name, q.price); }
+        return;
+      }
       const p = selectedProductRef.current;
       if (p) {
         dishAddedToCartRef.current = true;
@@ -1040,6 +1049,13 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
         <ProductModal
           product={selectedProduct}
           primaryColor={primaryColor}
+          key={selectedProduct.id}
+          crossSell={{ products, restaurantId: tenant.id, catNombre: (id) => catById.get(id) ?? "", onOpen: (q) => {
+            // Abre otro producto desde «Suelen pedirlo con»: se registra la vista del que se deja.
+            const p = selectedProductRef.current;
+            if (p) { const dwellMs = Date.now() - dishOpenAtRef.current; trackDishView(tenant.id, p.id, p.name, dwellMs > 500 ? dwellMs : undefined, dishAddedToCartRef.current); }
+            openProduct(q);
+          } }}
           onClose={() => {
             const p = selectedProductRef.current;
             if (p) {

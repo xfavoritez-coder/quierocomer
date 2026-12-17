@@ -524,7 +524,7 @@ export default function ImpactStoreFront({ tenant, categories, products, basePat
       )}
 
       {/* ── Flujos reutilizados (oscuros por ImpactSkin) ── */}
-      {selectedProduct && <ProductModal product={selectedProduct} primaryColor={accent} scrollJunto itemNotes={tenant.itemNotesEnabled === true} onClose={() => {
+      {selectedProduct && <ProductModal key={selectedProduct.id} product={selectedProduct} primaryColor={accent} crossSell={{ products, restaurantId: tenant.id, onOpen: openProduct, catNombre: (id) => catById.get(id) ?? "" }} scrollJunto itemNotes={tenant.itemNotesEnabled === true} onClose={() => {
         setSelectedProduct(null);
         // Restaurar URL base al cerrar
         try {
