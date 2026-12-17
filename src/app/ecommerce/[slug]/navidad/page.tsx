@@ -5,7 +5,7 @@
 // Configuración: src/lib/ecommerce/navidad.ts. Pantalla: src/components/ecommerce/navidad/NavidadLanding.tsx.
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { getEcommerceStorefront, loadEcommerceBrandByDomain, type StorefrontData, type StoreProduct } from "@/lib/ecommerce/storefront-data";
+import { getEcommerceStorefront, loadEcommerceBrandByDomain, type StorefrontData, type StoreProduct, type BrandData } from "@/lib/ecommerce/storefront-data";
 import { leerNavidad, franjasNavidad } from "@/lib/ecommerce/navidad";
 import { normNombre } from "@/lib/ecommerce/navidad-shared";
 import NavidadLanding, { type NavidadSucursal } from "@/components/ecommerce/navidad/NavidadLanding";
@@ -28,6 +28,7 @@ interface Cargado {
   sucursales: StorefrontData[];
   gtmId: string | null;
   metaPixelId: string | null;
+  marca: BrandData | null;
 }
 
 async function cargar(slug: string): Promise<Cargado | null> {
@@ -38,13 +39,14 @@ async function cargar(slug: string): Promise<Cargado | null> {
       const lista = (visibles.length ? visibles : brand.branches).slice(0, 12);
       const datos = (await Promise.all(lista.map((b) => getEcommerceStorefront(b.slug)))).filter((d): d is StorefrontData => !!d);
       if (!datos.length) return null;
-      return { nombre: brand.brandName, logoUrl: brand.logoUrl || datos[0].tenant.logoUrl, faviconUrl: brand.faviconUrl || brand.logoUrl, basePath: "", brandSlug: brand.brandSlug, sucursales: datos, gtmId: brand.gtmId ?? datos[0].tenant.gtmId, metaPixelId: brand.metaPixelId ?? datos[0].tenant.metaPixelId };
+      // Logo: el mismo del header de la tienda (el de la sucursal); el de la marca suele ser el cuadrado para redes.
+      return { nombre: brand.brandName, logoUrl: datos[0].tenant.logoUrl || brand.logoUrl, faviconUrl: brand.faviconUrl || brand.logoUrl, basePath: "", brandSlug: brand.brandSlug, sucursales: datos, gtmId: brand.gtmId ?? datos[0].tenant.gtmId, metaPixelId: brand.metaPixelId ?? datos[0].tenant.metaPixelId, marca: brand };
     }
   }
   const data = await getEcommerceStorefront(slug);
   if (!data) return null;
   const basePath = data.tenant.customDomain && slug === data.tenant.customDomain ? "" : `/ecommerce/${data.tenant.slug}`;
-  return { nombre: data.tenant.name, logoUrl: data.tenant.logoUrl, faviconUrl: data.tenant.faviconUrl || data.tenant.logoUrl, basePath, brandSlug: data.tenant.brandSlug, sucursales: [data], gtmId: data.tenant.gtmId, metaPixelId: data.tenant.metaPixelId };
+  return { nombre: data.tenant.name, logoUrl: data.tenant.logoUrl, faviconUrl: data.tenant.faviconUrl || data.tenant.logoUrl, basePath, brandSlug: data.tenant.brandSlug, sucursales: [data], gtmId: data.tenant.gtmId, metaPixelId: data.tenant.metaPixelId, marca: null };
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
@@ -79,12 +81,16 @@ export default async function NavidadPage({ params }: { params: Promise<{ slug: 
     id: s.tenant.id,
     slug: s.tenant.slug,
     nombre: s.tenant.branchName || s.tenant.name,
+    tenant: s.tenant,
     direccion: s.tenant.address,
     productos: filtrar(s.products),
     categorias: s.categories.map((k) => ({ id: k.id, name: k.name })),
     franjas: franjas[s.tenant.id] ?? { PICKUP: [], DELIVERY: [] },
   })).filter((s) => s.productos.length > 0);
   if (!sucursales.length) return notFound();
+  // Marca: para despacho, el selector de la tienda busca el local según la dirección, solo entre los de Navidad.
+  const ids = new Set(sucursales.map((s) => s.id));
+  const marca = c.marca && sucursales.length > 1 ? { ...c.marca, branches: c.marca.branches.filter((b) => ids.has(b.id)) } : null;
 
   // La estrella: la que eligió el local; si no, un destacado; si no, el plato más caro con foto.
   const base = sucursales[0].productos;
@@ -108,6 +114,7 @@ export default async function NavidadPage({ params }: { params: Promise<{ slug: 
         sucursales={sucursales}
         estrellaNombre={estrella?.name ?? null}
         notasPorProducto={rep.itemNotesEnabled === true}
+        marca={marca}
       />
     </>
   );

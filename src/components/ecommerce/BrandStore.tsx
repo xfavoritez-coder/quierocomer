@@ -286,7 +286,7 @@ export function BrandCoverageMap({ branches, gmapsKey, accent }: { branches: Bra
 }
 
 // ── Modal: elegir sucursal (delivery por dirección → más cercana · retiro) ──
-function BranchPicker({ brand, currentSlug, switching, switchingSlug = null, fetchStorefront, onChoose, onClose, variant = "default" }: {
+export function BranchPicker({ brand, currentSlug, switching, switchingSlug = null, fetchStorefront, onChoose, onClose, variant = "default" }: {
   brand: BrandData;
   currentSlug: string | null;
   switching: boolean;

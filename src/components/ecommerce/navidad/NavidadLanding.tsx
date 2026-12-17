@@ -3,14 +3,26 @@
 // nieve, esferas y luces).
 // El pedido se arma en el MISMO carrito de la tienda (useCartStore) y se paga en el
 // checkout de siempre en modo Navidad (?navidad=1): hora fija y solo pago online.
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
+import { Toaster } from "sonner";
+import { Menu as IconMenu, User as IconUser, ShoppingCart as IconCart, TreePine, UtensilsCrossed } from "lucide-react";
 import { Fraunces, DM_Sans } from "next/font/google";
-import type { StoreProduct } from "@/lib/ecommerce/storefront-data";
+import type { StoreProduct, StoreTenant, BrandData, BrandBranch, StorefrontData } from "@/lib/ecommerce/storefront-data";
+import type { AddressParts } from "@/lib/ecommerce/address";
 import type { NavidadFranjas } from "@/lib/ecommerce/navidad";
 import { infoDia, normNombre, NAVIDAD_KEY, type NavidadSeleccion } from "@/lib/ecommerce/navidad-shared";
 import { useCartStore } from "@/lib/ecommerce/cart-store";
 import { clp } from "@/lib/ecommerce/format";
 import ProductModal from "@/components/ecommerce/ProductModal";
+import StoreStyles from "@/components/ecommerce/StoreStyles";
+
+// Las mismas piezas de la tienda (menú del local, Mi cuenta, dirección de despacho). Se cargan recién al abrirlas,
+// para que la página no pese más.
+const MenuLocal = dynamic(() => import("@/components/ecommerce/MenuLocal"), { ssr: false });
+const CustomerMenu = dynamic(() => import("@/components/ecommerce/CustomerMenu"), { ssr: false });
+const DeliveryModal = dynamic(() => import("@/components/ecommerce/StoreFront").then((m) => m.DeliveryModal), { ssr: false });
+const BranchPicker = dynamic(() => import("@/components/ecommerce/BrandStore").then((m) => m.BranchPicker), { ssr: false });
 
 const serif = Fraunces({ subsets: ["latin"], weight: ["600", "700"], style: ["normal", "italic"], display: "swap" });
 const sans = DM_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800"], display: "swap" });
@@ -19,6 +31,7 @@ export interface NavidadSucursal {
   id: string;
   slug: string;
   nombre: string;
+  tenant: StoreTenant;
   direccion: string | null;
   productos: StoreProduct[];
   categorias: { id: string; name: string }[];
@@ -51,8 +64,8 @@ function Estrella({ style }: { style?: React.CSSProperties }) {
 const IPlus = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>;
 const IMinus = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M5 12h14" /></svg>;
 const ICal = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2.5" /><path d="M3.5 10h17M8 3v4M16 3v4" /></svg>;
-const ICart = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="20" r="1.4" /><circle cx="18" cy="20" r="1.4" /><path d="M2.5 3h2.6l2.4 12.2a1.6 1.6 0 0 0 1.6 1.3h8.8a1.6 1.6 0 0 0 1.6-1.2L21.5 7H6" /></svg>;
 const IArrow = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>;
+const IPin = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" /></svg>;
 const ILock = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>;
 
 function Luces() {
@@ -86,66 +99,12 @@ function Esferas({ lista, className }: { lista: typeof ESFERAS_MOVIL; className:
   );
 }
 
-/** Logo del header. Muchos logos vienen como un cuadrado con fondo liso y el logo chico al centro
- *  (Kojo): se mide en el navegador dónde está el dibujo y se recorta el fondo sobrante para que se lea grande.
- *  Si la imagen no se puede medir o ya viene llena, se muestra tal cual. */
-function Logo({ src, alt }: { src: string; alt: string }) {
-  const [caja, setCaja] = useState<{ w: number; h: number; iw: number; ih: number; x: number; y: number } | null>(null);
-  const [listo, setListo] = useState(false);
-  useEffect(() => {
-    let vivo = true;
-    const t = setTimeout(() => { if (vivo) setListo(true); }, 800);
-    const im = new Image();
-    im.crossOrigin = "anonymous";
-    im.onload = () => {
-      if (!vivo) return;
-      try {
-        const nw = im.naturalWidth, nh = im.naturalHeight;
-        const k = Math.min(1, 160 / Math.max(nw, nh));
-        const w = Math.max(1, Math.round(nw * k)), h = Math.max(1, Math.round(nh * k));
-        const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
-        const cx = cv.getContext("2d", { willReadFrequently: true });
-        if (!cx) throw new Error("sin canvas");
-        cx.drawImage(im, 0, 0, w, h);
-        const d = cx.getImageData(0, 0, w, h).data;
-        const at = (x: number, y: number) => (y * w + x) * 4;
-        const f = at(0, 0);
-        const igual = (i: number) => (d[i + 3] < 24 && d[f + 3] < 24) || (Math.abs(d[i] - d[f]) + Math.abs(d[i + 1] - d[f + 1]) + Math.abs(d[i + 2] - d[f + 2]) < 40 && Math.abs(d[i + 3] - d[f + 3]) < 40);
-        // Solo si las cuatro esquinas son del mismo fondo liso.
-        if (![at(w - 1, 0), at(0, h - 1), at(w - 1, h - 1)].every(igual)) throw new Error("fondo no liso");
-        let x0 = w, y0 = h, x1 = -1, y1 = -1;
-        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-          if (igual(at(x, y))) continue;
-          if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
-        }
-        if (x1 < 0) throw new Error("vacío");
-        const m = 2;
-        const fx0 = Math.max(0, x0 - m) / w, fy0 = Math.max(0, y0 - m) / h, fx1 = Math.min(w, x1 + 1 + m) / w, fy1 = Math.min(h, y1 + 1 + m) / h;
-        if ((fx1 - fx0) * (fy1 - fy0) > 0.8) throw new Error("ya está lleno");
-        const a = ((fx1 - fx0) * nw) / ((fy1 - fy0) * nh);
-        let H = a >= 2 ? 34 : 44, W = H * a;
-        if (W > 150) { W = 150; H = W / a; }
-        const iw = W / (fx1 - fx0), ih = H / (fy1 - fy0);
-        setCaja({ w: W, h: H, iw, ih, x: -fx0 * iw, y: -fy0 * ih });
-      } catch { /* se queda el logo tal cual */ }
-      setListo(true);
-    };
-    im.onerror = () => { if (vivo) setListo(true); };
-    im.src = src;
-    return () => { vivo = false; clearTimeout(t); };
-  }, [src]);
-  if (!caja) return <img src={src} alt={alt} style={{ opacity: listo ? 1 : 0 }} />;
-  return (
-    <span className="logo-rec" style={{ width: caja.w, height: caja.h }}>
-      <img src={src} alt={alt} style={{ width: caja.iw, height: caja.ih, left: caja.x, top: caja.y }} />
-    </span>
-  );
-}
-
 // ── Página ────────────────────────────────────────────────────────────────────
-export default function NavidadLanding({ nombre, logoUrl, colorHeader, colorMarca, basePath, brandSlug, sucursales, estrellaNombre, notasPorProducto }: {
+export default function NavidadLanding({ nombre, logoUrl, colorHeader, colorMarca, basePath, brandSlug, sucursales, estrellaNombre, notasPorProducto, marca }: {
   nombre: string; logoUrl: string | null; colorHeader: string; colorMarca: string; basePath: string; brandSlug: string | null;
   sucursales: NavidadSucursal[]; estrellaNombre: string | null; notasPorProducto: boolean;
+  /** Marca con varios locales (Kojo): para despacho, el local sale de la dirección (solo locales de Navidad). */
+  marca: BrandData | null;
 }) {
   const [mounted, setMounted] = useState(false);
   const [sucId, setSucId] = useState(sucursales[0].id);
@@ -160,6 +119,13 @@ export default function NavidadLanding({ nombre, logoUrl, colorHeader, colorMarc
   const horaOk = diaOk?.horas.find((h) => h.iso === hora) ?? null;
   const [modal, setModal] = useState<StoreProduct | null>(null);
   const [yendo, setYendo] = useState(false);
+  const [menuLocal, setMenuLocal] = useState(false);
+  const [cuenta, setCuenta] = useState(false);
+  const [pideDir, setPideDir] = useState(false);
+  // Local para el que se validó la dirección de despacho (la dirección vive en el carrito, como en la tienda).
+  const [dirSucId, setDirSucId] = useState<string | null>(null);
+  const deliveryType = useCartStore((s) => s.deliveryType);
+  const deliveryAddress = useCartStore((s) => s.deliveryAddress);
 
   // El verde de la marca (header, selección, barra). Si el header es claro, usamos el color principal.
   // Negro o gris casi negro (ej. Hand Roll): se suaviza a gris piedra, nunca negro puro.
@@ -177,6 +143,13 @@ export default function NavidadLanding({ nombre, logoUrl, colorHeader, colorMarc
   // Sucursal guardada (marca): la misma que eligió en la tienda, si está en la lista.
   useEffect(() => {
     setMounted(true);
+    // Si en la tienda ya eligió despacho a una dirección (de un local de Navidad), se retoma tal cual.
+    const st = useCartStore.getState();
+    const conDir = sucursales.find((x) => x.id === st.restaurantId);
+    if (conDir && st.deliverySelected && st.deliveryType === "delivery" && st.deliveryAddress && conDir.franjas.DELIVERY.length > 0) {
+      setSucId(conDir.id); setDirSucId(conDir.id); setModo("delivery");
+      return;
+    }
     if (!brandSlug || sucursales.length < 2) return;
     let guardada: string | null = null;
     try { guardada = localStorage.getItem(`qc-brand-branch:${brandSlug}`); } catch {}
@@ -221,8 +194,47 @@ export default function NavidadLanding({ nombre, logoUrl, colorHeader, colorMarc
   }
 
   const irACuando = () => document.getElementById("cuando")?.scrollIntoView({ behavior: "smooth" });
+
+  // ── Dirección de despacho (mismo selector que la tienda) ──
+  const dir = mounted && deliveryType === "delivery" && deliveryAddress && dirSucId === suc.id ? deliveryAddress : null;
+  const despacho = modoOk === "delivery" && dir ? dir.fee || 0 : 0;
+  const variante = suc.tenant.theme === "modern" ? "modern" : "default";
+  function abrirDireccion() {
+    useCartStore.getState().setDeliveryType("delivery");
+    setPideDir(true);
+  }
+  // Marca: el selector busca el local que llega a esa dirección (o el local donde retira).
+  function elegidoEnMarca(branch: BrandBranch, m: Modo, addr?: { address: string; details: string; lat: number | null; lng: number | null; fee: number; parts?: AddressParts | null }) {
+    const s = sucursales.find((x) => x.id === branch.id);
+    setPideDir(false);
+    if (!s) return;
+    setSucId(s.id); setHora(null);
+    if (m === "delivery" && addr) {
+      useCartStore.getState().setDeliveryAddress({ ...addr, zoneName: null, minOrder: s.tenant.minOrderDelivery || null });
+      setDirSucId(s.id); setModo("delivery");
+    } else if (m === "pickup") setModo("pickup");
+  }
+  // Un solo local: el modal de despacho de la tienda deja la dirección en el carrito.
+  function cerroDespacho() {
+    setPideDir(false);
+    const st = useCartStore.getState();
+    if (st.deliveryType === "delivery" && st.deliveryAddress) { setDirSucId(suc.id); setModo("delivery"); setHora(null); }
+    else if (st.deliveryType === "pickup" && st.deliverySelected) { setModo("pickup"); setHora(null); }
+  }
+  const catalogos = useRef(new Map<string, Promise<StorefrontData | null>>());
+  const traerLocal = useCallback((slug: string) => {
+    let p = catalogos.current.get(slug);
+    if (!p) {
+      p = fetch(`/api/ecommerce/storefront/${encodeURIComponent(slug)}`).then((r) => (r.ok ? (r.json() as Promise<StorefrontData>) : null)).catch(() => null)
+        .then((d) => { if (!d) catalogos.current.delete(slug); return d; });
+      catalogos.current.set(slug, p);
+    }
+    return p;
+  }, []);
+
   function reservar() {
     if (!nItems) { document.getElementById("carta")?.scrollIntoView({ behavior: "smooth" }); return; }
+    if (modoOk === "delivery" && !dir) { irACuando(); return; }
     if (!horaOk || !diaOk) { irACuando(); return; }
     const st = useCartStore.getState();
     if (modoOk === "pickup") st.confirmPickup(); else st.setDeliveryType("delivery");
@@ -256,15 +268,22 @@ export default function NavidadLanding({ nombre, logoUrl, colorHeader, colorMarc
         {nItems ? (
           <div className="items">{lineas.map((i, k) => <div className="it" key={k}><span>{i.quantity} × {i.name}{i.options.length ? ` (${i.options.map((o) => o.value).join(", ")})` : ""}</span><b>{clp(i.unit_price * i.quantity)}</b></div>)}</div>
         ) : <p className="empty">Aún no agregas nada.</p>}
-        <div className="tot"><span>Total</span><span>{clp(total)}</span></div>
-        {modoOk === "delivery" && nItems > 0 && <p className="nota">El despacho se suma al ingresar tu dirección.</p>}
+        {modoOk === "delivery" && dir && nItems > 0 && <div className="it desp"><span>Despacho</span><b>{despacho ? clp(despacho) : "Gratis"}</b></div>}
+        <div className="tot"><span>Total</span><span>{clp(total + (nItems ? despacho : 0))}</span></div>
+        {modoOk === "delivery" && !dir && nItems > 0 && <p className="nota">El despacho se suma al ingresar tu dirección.</p>}
         <button className="btn" disabled={!nItems || !horaOk || yendo} onClick={reservar}>{yendo ? "Un momento…" : "Reservar y pagar"}</button>
         <div className="lock"><ILock />Tu pedido queda reservado al pagar</div>
       </div>
     </div>
   );
 
+  const secciones = [
+    { key: "navidad", label: "Pedido de Navidad", icon: <TreePine className="w-5 h-5" />, activo: true, onClick: () => setMenuLocal(false) },
+    { key: "carta", label: "Carta", icon: <UtensilsCrossed className="w-5 h-5" />, href: basePath || "/" },
+  ];
+
   return (
+    <>
     <div className={`nv ${sans.className}`} style={{ ["--g" as string]: g, ["--g-rgb" as string]: `${gr},${gg},${gb}`, ["--serif" as string]: serif.style.fontFamily }}>
       <style>{CSS}</style>
       <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden="true">
@@ -283,8 +302,12 @@ export default function NavidadLanding({ nombre, logoUrl, colorHeader, colorMarc
 
       <header className="hd" style={{ background: colorHeader, color: headerClaro ? "#44403C" : "#fff" }}>
         <div className="wrap">
-          <a className="logo" href={basePath || "/"} aria-label={nombre}>{logoUrl ? <Logo src={logoUrl} alt={nombre} /> : <b>{nombre}</b>}</a>
-          <button className="hd-cart" onClick={reservar} aria-label="Tu pedido"><ICart />{nItems > 0 && <b style={{ boxShadow: `0 0 0 2px ${colorHeader}` }}>{nItems}</b>}</button>
+          <button className="hd-ic" onClick={() => setMenuLocal(true)} aria-label="Menú"><IconMenu /></button>
+          <a className="logo" href={basePath || "/"} aria-label={nombre}>{logoUrl ? <img src={logoUrl} alt={nombre} /> : <b>{nombre}</b>}</a>
+          <div className="hd-der">
+            <button className="hd-ic" onClick={() => setCuenta(true)} aria-label="Mi cuenta"><IconUser /></button>
+            <button className="hd-ic hd-cart" onClick={reservar} aria-label="Tu pedido"><IconCart />{nItems > 0 && <b>{nItems}</b>}</button>
+          </div>
         </div>
         <div className="luces"><Luces /></div>
       </header>
@@ -298,7 +321,6 @@ export default function NavidadLanding({ nombre, logoUrl, colorHeader, colorMarc
             <span className="tag">Navidad en {nombre}</span>
             <h1>Reserva tu <em>Nochebuena</em></h1>
             <p>Pide ahora, paga y el 24 solo lo disfrutas.</p>
-            <a className="cta" href="#cuando" onClick={(e) => { e.preventDefault(); irACuando(); }}>Hacer mi pedido <IArrow /></a>
           </div>
         </div>
         <svg className="ola" viewBox="0 0 400 46" preserveAspectRatio="none" aria-hidden="true"><path d="M0 26 C 30 6, 55 40, 85 22 S 140 4, 170 24 S 230 44, 260 22 S 320 2, 350 22 S 390 36, 400 20 L 400 46 L 0 46 Z" fill="#FBF6EE" /></svg>
@@ -317,15 +339,25 @@ export default function NavidadLanding({ nombre, logoUrl, colorHeader, colorMarc
                 {modos.map((m) => <button key={m} className={modoOk === m ? "on" : ""} onClick={() => { setModo(m); setHora(null); }}>{m === "pickup" ? "Retiro en local" : "Despacho"}</button>)}
               </div>
             )}
-            {varias && (
+            {modoOk === "delivery" && (
+              <button className={`dir ${dir ? "ok" : ""}`} onClick={abrirDireccion}>
+                <span className="dir-ic"><IPin /></span>
+                <span className="dir-tx">
+                  <b>{dir ? dir.address : "¿Dónde te lo llevamos?"}</b>
+                  <small>{dir ? `${varias ? `Te despacha ${suc.nombre}` : "Despacho a domicilio"} · ${despacho ? clp(despacho) : "despacho gratis"}` : "Ingresa tu dirección para ver si llegamos"}</small>
+                </span>
+                <span className="dir-cta">{dir ? "Cambiar" : <IArrow />}</span>
+              </button>
+            )}
+            {varias && modoOk === "pickup" && (
               <div className="locs">
-                <div className="lbl">{modoOk === "delivery" ? "Local que despacha" : "¿En qué local retiras?"}</div>
+                <div className="lbl">¿En qué local retiras?</div>
                 <div className="horas">
                   {sucursales.map((s) => <button key={s.id} className={`hora ${s.id === suc.id ? "on" : ""}`} onClick={() => { setSucId(s.id); setHora(null); }}>{s.nombre}</button>)}
                 </div>
               </div>
             )}
-            {dias.length === 0 ? (
+            {modoOk === "delivery" && !dir ? null : dias.length === 0 ? (
               <p className="vacio">Ya no quedan horarios para reservar. Escríbenos y te ayudamos.</p>
             ) : (
               <>
@@ -339,7 +371,6 @@ export default function NavidadLanding({ nombre, logoUrl, colorHeader, colorMarc
                 <div className="horas">
                   {(diaOk?.horas ?? []).map((h) => <button key={h.iso} className={`hora ${horaOk?.iso === h.iso ? "on" : ""}`} onClick={() => setHora(h.iso)}>{h.label}</button>)}
                 </div>
-                {modoOk === "delivery" && <p className="nota">La dirección la ingresas al pagar.</p>}
               </>
             )}
           </section>
@@ -378,12 +409,23 @@ export default function NavidadLanding({ nombre, logoUrl, colorHeader, colorMarc
       </footer>
 
       <div className={`bar ${nItems > 0 ? "on" : ""}`}>
-        <div className="bi"><b>{clp(total)}</b><small className={cuando ? "" : "falta"}>{cuando ?? "Falta elegir la hora"}</small></div>
+        <div className="bi"><b>{clp(total + (nItems ? despacho : 0))}</b><small className={cuando ? "" : "falta"}>{cuando ?? "Falta elegir la hora"}</small></div>
         <button className="btn" disabled={yendo} onClick={cuando ? reservar : irACuando}>{yendo ? "Un momento…" : cuando ? "Reservar y pagar" : "Elegir hora"}</button>
       </div>
 
-      {modal && <ProductModal key={modal.id} product={modal} primaryColor="#B3202A" itemNotes={notasPorProducto} onClose={() => setModal(null)} />}
     </div>
+    {/* Fuera de .nv y dentro de .qc-storefront: así el modal del producto, el menú, Mi cuenta y la dirección se ven igual que en la tienda. */}
+    <div className={`qc-storefront ${sans.className}`}>
+      <StoreStyles />
+      <Toaster position="top-center" richColors />
+      {modal && <ProductModal key={modal.id} product={modal} primaryColor="#B3202A" itemNotes={notasPorProducto} onClose={() => setModal(null)} />}
+      {menuLocal && <MenuLocal tenant={suc.tenant} primaryColor={colorMarca} onClose={() => setMenuLocal(false)} secciones={secciones} />}
+      {cuenta && <CustomerMenu tenant={suc.tenant} primaryColor={colorMarca} onClose={() => setCuenta(false)} products={suc.productos} variant={variante === "modern" ? "modern" : "sheet"} soloCuenta />}
+      {pideDir && (marca
+        ? <BranchPicker brand={marca} currentSlug={dirSucId ? suc.slug : null} switching={false} fetchStorefront={traerLocal} onChoose={elegidoEnMarca} onClose={() => setPideDir(false)} variant={variante} />
+        : <DeliveryModal tenant={suc.tenant} primaryColor={colorMarca} onClose={cerroDespacho} variant={variante} />)}
+    </div>
+    </>
   );
 }
 
@@ -396,16 +438,25 @@ const CSS = `
 .nv h1,.nv h2,.nv h3,.nv h4,.nv p{margin:0}
 .nv .wrap{max-width:1160px;margin:0 auto;padding:0 16px}
 .nv .hd{position:relative;z-index:5}
-.nv .hd .wrap{display:flex;align-items:center;justify-content:space-between;height:60px}
-.nv .logo{display:flex;align-items:center;height:44px;max-width:150px}
-.nv .logo img{max-height:44px;width:auto;object-fit:contain;transition:opacity .2s}
-.nv .logo .logo-rec{position:relative;display:block;overflow:hidden;border-radius:4px}
-.nv .logo .logo-rec img{position:absolute;max-width:none;max-height:none}
-.nv .logo b{font-size:18px}
-.nv .hd-cart{position:relative;width:40px;height:40px;display:grid;place-items:center}
-.nv .hd-cart svg{width:22px;height:22px}
-.nv .hd-cart b{position:absolute;top:2px;right:0;min-width:18px;height:18px;border-radius:9px;background:var(--r3);color:#fff;font-size:11px;display:grid;place-items:center;padding:0 5px}
-.nv .luces{position:absolute;left:0;right:0;top:52px;height:40px;pointer-events:none;z-index:6}
+.nv .hd .wrap{position:relative;display:flex;align-items:center;justify-content:space-between;height:66px;padding:0 5px 0 4px}
+.nv .logo{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center}
+.nv .logo img{height:54px;width:auto;max-width:180px;object-fit:contain}
+.nv .logo b{font-size:20px;font-weight:800;white-space:nowrap}
+.nv .hd-der{display:flex;align-items:center;gap:4px}
+.nv .hd-ic{position:relative;width:40px;height:40px;display:grid;place-items:center;border-radius:10px;transition:background .15s}
+.nv .hd-ic:hover{background:rgba(127,127,127,.15)}
+.nv .hd-ic svg{width:24px;height:24px}
+.nv .hd-cart b{position:absolute;top:1px;right:-1px;min-width:18px;height:18px;border-radius:9px;background:#EF4444;color:#fff;font-size:10px;font-weight:900;display:grid;place-items:center;padding:0 4px}
+.nv .luces{position:absolute;left:0;right:0;top:58px;height:40px;pointer-events:none;z-index:6}
+.nv .dir{width:100%;display:flex;align-items:center;gap:12px;text-align:left;background:#fff;border:1.5px dashed var(--g);border-radius:16px;padding:14px;margin:4px 0 16px}
+.nv .dir.ok{border-style:solid;border-color:var(--line)}
+.nv .dir-ic{flex-shrink:0;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:rgba(var(--g-rgb),.1);color:var(--g)}
+.nv .dir-ic svg{width:20px;height:20px}
+.nv .dir-tx{flex:1;min-width:0}
+.nv .dir-tx b{display:block;font-weight:800;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nv .dir-tx small{display:block;color:var(--mute);font-size:13px;margin-top:2px}
+.nv .dir-cta{flex-shrink:0;font-weight:800;font-size:13.5px;color:var(--g)}
+.nv .dir-cta svg{width:18px;height:18px}
 .nv .luces svg{width:100%;height:40px;overflow:visible;display:block}
 .nv .bulb{animation:nvBrillo 2.4s ease-in-out infinite}
 @keyframes nvBrillo{0%,100%{opacity:1}50%{opacity:.55}}
@@ -425,8 +476,6 @@ const CSS = `
 .nv .hero h1{font-family:var(--serif),Georgia,serif;font-weight:700;font-size:50px;line-height:.98;letter-spacing:-.02em;margin:12px 0 10px}
 .nv .hero h1 em{font-style:italic;font-weight:600;color:#FFE3B0;display:block}
 .nv .hero p{font-size:17px;color:#FBD9D6;max-width:340px;margin:0 auto}
-.nv .cta{display:inline-flex;align-items:center;gap:10px;height:54px;padding:0 26px;border-radius:99px;background:#fff;color:var(--r);font-weight:800;font-size:16px;margin-top:20px;box-shadow:0 14px 30px -14px rgba(0,0,0,.5)}
-.nv .cta svg{width:18px;height:18px}
 .nv .ola{display:block;width:100%;height:46px;margin-top:-6px;position:relative}
 .nv .pasos{display:flex;justify-content:center;gap:2px;margin:0 0 -6px;flex-wrap:nowrap}
 .nv .paso{display:flex;align-items:center;gap:7px;font-weight:700;font-size:14px;color:var(--g);padding:6px 4px;white-space:nowrap}
@@ -434,13 +483,15 @@ const CSS = `
 .nv .paso+.paso:before{content:"";width:12px;height:1.5px;background:#E0D5C3;margin-right:4px}
 .nv main .wrap>*{min-width:0}
 .nv main .wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:34px;padding-top:20px;padding-bottom:130px}
-.nv .sec h2{font-family:var(--serif),Georgia,serif;font-weight:700;font-size:30px;letter-spacing:-.015em;line-height:1.05;margin-bottom:16px;display:flex;align-items:center;gap:10px}
+.nv .sec h2{font-family:var(--serif),Georgia,serif;font-weight:700;font-size:30px;letter-spacing:-.015em;line-height:1.05;margin-bottom:16px;display:flex;align-items:center;justify-content:center;gap:10px;text-align:center}
 .nv .sec h2 svg{width:24px;height:24px;flex:none}
-.nv .seg{display:inline-grid;grid-template-columns:1fr 1fr;background:#fff;border:1px solid var(--line);border-radius:99px;padding:4px;margin-bottom:16px;width:100%;max-width:420px}
+.nv .seg{display:grid;grid-template-columns:1fr 1fr;margin-left:auto;margin-right:auto;background:#fff;border:1px solid var(--line);border-radius:99px;padding:4px;margin-bottom:16px;width:100%;max-width:420px}
 .nv .seg button{height:42px;border-radius:99px;font-weight:700;font-size:14.5px;color:var(--ink2)}
 .nv .seg button.on{background:var(--g);color:#fff}
 .nv .locs{margin-bottom:16px}
-.nv .lbl{font-size:13px;font-weight:700;color:var(--ink2);margin-bottom:8px}
+.nv .lbl{font-size:13px;font-weight:700;color:var(--ink2);margin-bottom:8px;text-align:center}
+/* Centrado que no corta: si no caben, parten desde la izquierda y se deslizan. */
+.nv .horas>:first-child{margin-left:auto}.nv .horas>:last-child{margin-right:auto}
 .nv .dias{display:grid;gap:10px;margin-bottom:14px;max-width:560px}
 .nv .dia{background:#fff;border:1.5px solid var(--line);border-radius:18px;text-align:center;position:relative;padding-bottom:10px;transition:transform .15s}
 .nv .dia .m{display:block;background:var(--cr2);color:var(--ink2);font-size:11.5px;font-weight:800;letter-spacing:.14em;padding:6px 0;border-radius:16px 16px 0 0}
@@ -508,6 +559,7 @@ const CSS = `
 .nv .it{display:flex;justify-content:space-between;gap:10px;font-size:14px}
 .nv .it span{color:var(--ink2);min-width:0}
 .nv .it b{white-space:nowrap}
+.nv .it.desp{margin:-4px 0 12px}
 .nv .empty{font-size:14px;color:var(--mute);padding:4px 0 12px}
 .nv .tot{display:flex;justify-content:space-between;border-top:1px solid var(--line);padding-top:12px;margin-bottom:14px;font-weight:800;font-size:17px}
 .nv .sum .nota{margin:-6px 0 12px;font-size:12.5px}
@@ -535,7 +587,6 @@ const CSS = `
   .nv .hero .wrap{padding-bottom:64px}
   .nv .hero h1{font-size:84px}
   .nv .hero p{font-size:19px;max-width:440px}
-  .nv .pasos{justify-content:flex-start}
   .nv main .wrap{grid-template-columns:minmax(0,1fr) 350px;align-items:start;gap:36px}
   .nv .side{display:block;position:sticky;top:20px;grid-column:2;grid-row:1 / span 3}
   .nv .bar{display:none}
