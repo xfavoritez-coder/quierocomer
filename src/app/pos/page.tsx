@@ -448,12 +448,21 @@ export default function PosHomePage() {
   }, [fetchMesaOrders, fetchAllBranchMesas, effectiveBranchMode])
   // Mesa cobrada: se cierra el pedido (delivered) para liberar la mesa y mandarla al
   // historial (+ boleta). Mismo flujo en escritorio (cobro en el modal) y celular.
-  const onMesaPagada = useCallback(async () => {
+  const onMesaPagada = useCallback(() => {
     const o = mesaCobro
+    // Cerrar el modal AL TIRO: al cobrar, el handler 'pay' ya deja la mesa en 'delivered'
+    // (deliverNow para dine-in), así que NO hay que esperar una segunda petición antes de
+    // cerrar — ese await extra era lo que hacía sentir el cobro "colgado mucho rato". El
+    // 'delivered' igual se manda en segundo plano (sigue siendo necesario para «cerrar sin
+    // cobrar», donde 'pay' no corre) y al terminar refresca las mesas con el estado real.
+    setMesaCobro(null); setMesaCuenta(null)
     if (o) {
-      try { await fetch('/api/panel/ecommerce/pos-orders', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ restaurantId: o._branchId || restaurantId, id: o.id, opsStage: 'delivered' }) }) } catch { /* la mesa igual se libera al refrescar (pagada) */ }
+      fetch('/api/panel/ecommerce/pos-orders', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ restaurantId: o._branchId || restaurantId, id: o.id, opsStage: 'delivered' }) })
+        .catch(() => { /* la mesa igual se libera al refrescar (ya quedó pagada) */ })
+        .finally(() => refrescarMesas())
+    } else {
+      refrescarMesas()
     }
-    setMesaCobro(null); setMesaCuenta(null); refrescarMesas()
   }, [mesaCobro, restaurantId, refrescarMesas])
   // Al cerrar la cuenta de la mesa, se descarta el cobro en curso.
   useEffect(() => { if (!mesaCuenta) setMesaCobro(null) }, [mesaCuenta])
