@@ -45,6 +45,6 @@ export async function POST(req: NextRequest) {
   } catch (e) {
     console.error("[leer-foto]", (e as Error).message);
     const msg = (e as Error).message || "";
-    return NextResponse.json({ error: /^(La |No pudimos|La foto)/.test(msg) ? msg : "No pudimos leer la foto. Completa los datos a mano." }, { status: 422 });
+    return NextResponse.json({ error: /^(La |El PDF|No pudimos|No se pudo descargar)/.test(msg) ? msg : "No pudimos leer la foto. Completa los datos a mano." }, { status: 422 });
   }
 }

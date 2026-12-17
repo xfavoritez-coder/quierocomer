@@ -10,7 +10,7 @@
 // proponen las líneas cruzadas con los insumos (alias aprendidos o nombre parecido). El dueño revisa;
 // al guardar se crea la compra y se agregan las líneas elegidas (cada una enseña su alias).
 import { useEffect, useRef, useState } from "react";
-import { Camera, ChevronDown, ImagePlus, Loader2, Plus, Search, Sparkles } from "lucide-react";
+import { Camera, ChevronDown, FileText, ImagePlus, Loader2, Plus, Search, Sparkles } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Btn, Field, Panel, Seg, Toast, fmt } from "@/components/v2/ui";
 import { CATEGORIA_LABEL, CATEGORIA_ORDER } from "@/lib/bodega/labels";
@@ -37,39 +37,49 @@ export function cuerpoCompra(d: DatosCompra): { error?: string; body?: Record<st
   return { body: { proveedorId: d.proveedorId, fechaSolicitud: d.fechaSolicitud || null, fechaEntrega: d.fechaEntrega, totalDeclarado: d.total, metodoPago: d.metodoPago, estadoPago: d.estadoPago, documentoTipo: d.documentoTipo, documentoFolio: d.documentoFolio.trim(), comentarios: d.comentarios, fotoUrl: d.fotoUrl, fotoPagoUrl: d.fotoPagoUrl } };
 }
 
-/** Zona para subir una foto (factura o comprobante). */
+/** El documento guardado es un PDF (no una foto). */
+export const esPdf = (u?: string | null) => !!u && /\.pdf$/i.test(u.split("?")[0]);
+const ACEPTA = "image/*,application/pdf,.pdf";
+/** «Foto de la factura» → «Factura en PDF». */
+const tituloPdf = (t: string) => { const x = t.replace(/^Foto (del|de la) /, ""); return x.charAt(0).toUpperCase() + x.slice(1) + " en PDF"; };
+
+/** Zona para subir una foto o PDF (factura o comprobante). PDF desde dic 2026: facturas que llegan por correo. */
 export function FotoBox({ url, onUrl, titulo, texto, onErr, ia = false }: { url: string | null; onUrl: (u: string | null) => void; titulo: string; texto: string; onErr: (m: string) => void; ia?: boolean }) {
   const [up, setUp] = useState(false);
   const ref = useRef<HTMLInputElement>(null);
+  const restaurantId = useSessionContext()?.selectedRestaurantId || "";
   async function subir(file: File) {
+    const pdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name);
     setUp(true);
     try {
-      const fd = new FormData(); fd.append("file", file); fd.append("folder", "compras");
-      const r = await fetch("/api/upload", { method: "POST", body: fd });
+      const fd = new FormData(); fd.append("file", file);
+      if (pdf) fd.append("restaurantId", restaurantId); else fd.append("folder", "compras");
+      const r = await fetch(pdf ? "/api/panel/bodega/compras/subir-pdf" : "/api/upload", { method: "POST", body: fd });
       const x = await r.json().catch(() => ({}));
-      if (!r.ok || !x.url) onErr(x.error || "No se pudo subir la foto"); else onUrl(x.url);
+      if (!r.ok || !x.url) onErr(x.error || (pdf ? "No se pudo subir el PDF" : "No se pudo subir la foto")); else onUrl(x.url);
     } catch { onErr("Error de conexión"); }
     setUp(false);
   }
+  const pdf = esPdf(url);
   // Documento de la compra sin foto aún (dic 2026): tarjeta simple que cuenta que la IA lo lee; solo el botón es clickeable.
   if (ia && !url) return (
     <div className="q-cia">
       <div className="q-cia-x">
         <b><Sparkles />La IA lee tu documento</b>
-        <span>Factura, boleta o nota de crédito. Completa todo y tú solo revisas.</span>
+        <span>Factura, boleta o nota de crédito, en foto o PDF. Completa todo y tú solo revisas.</span>
       </div>
-      <button type="button" className="q-cia-btn" onClick={() => ref.current?.click()} disabled={up}>{up ? <><Loader2 className="q-spin" />Subiendo…</> : <><Camera />Sacar o subir foto</>}</button>
-      <input ref={ref} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) subir(f); e.target.value = ""; }} />
+      <button type="button" className="q-cia-btn" onClick={() => ref.current?.click()} disabled={up}>{up ? <><Loader2 className="q-spin" />Subiendo…</> : <><Camera />Subir foto o PDF</>}</button>
+      <input ref={ref} type="file" accept={ACEPTA} hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) subir(f); e.target.value = ""; }} />
     </div>
   );
   return (
     <div className={`q-cfoto${url ? " has" : ""}`}>
-      <button type="button" className="q-cfoto-b" onClick={() => (url ? window.open(url, "_blank") : ref.current?.click())} aria-label={url ? `Ver ${titulo.toLowerCase()} en grande` : `Subir ${titulo.toLowerCase()}`}>
-        <span className="q-cfoto-i">{up ? <Loader2 className="q-spin" /> : url ? <img src={url} alt="" /> : <ImagePlus />}</span>
-        <span className="q-row-t"><b>{url ? titulo : `Subir ${titulo.toLowerCase()}`}</b><small>{url ? "Tócala para verla en grande" : texto}</small></span>
+      <button type="button" className="q-cfoto-b" onClick={() => (url ? window.open(url, "_blank") : ref.current?.click())} aria-label={url ? (pdf ? `Abrir ${titulo.toLowerCase()} en PDF` : `Ver ${titulo.toLowerCase()} en grande`) : `Subir ${titulo.toLowerCase()}`}>
+        <span className={`q-cfoto-i${pdf && !up ? " pdf" : ""}`}>{up ? <Loader2 className="q-spin" /> : pdf ? <><FileText /><em>PDF</em></> : url ? <img src={url} alt="" /> : <ImagePlus />}</span>
+        <span className="q-row-t"><b>{url ? (pdf ? tituloPdf(titulo) : titulo) : `Subir ${titulo.toLowerCase()}`}</b><small>{url ? (pdf ? "Tócalo para abrir el PDF" : "Tócala para verla en grande") : texto}</small></span>
       </button>
       {url && <span className="q-cfoto-a"><Btn kind="link" type="button" onClick={() => ref.current?.click()}>Cambiar</Btn><Btn kind="link" type="button" onClick={() => onUrl(null)}>Quitar</Btn></span>}
-      <input ref={ref} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) subir(f); e.target.value = ""; }} />
+      <input ref={ref} type="file" accept={ACEPTA} hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) subir(f); e.target.value = ""; }} />
     </div>
   );
 }
@@ -146,6 +156,7 @@ export function CompraStyles() {
     .q-cfoto-b{flex:1;min-width:0;display:flex;align-items:center;gap:12px;text-align:left}
     .q-cfoto-i{width:52px;height:52px;border-radius:10px;background:#fff;box-shadow:inset 0 0 0 1px var(--pline);display:grid;place-items:center;overflow:hidden;flex:none;color:var(--mute)}
     .q-cfoto-i img{width:100%;height:100%;object-fit:cover}.q-cfoto-i svg{width:22px;height:22px}
+    .q-cfoto-i.pdf{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:#57534E}.q-cfoto-i.pdf svg{width:20px;height:20px}.q-cfoto-i.pdf em{font-style:normal;font-size:10px;font-weight:700;letter-spacing:.04em;color:#A86E00}
     .q-cfoto-a{display:flex;gap:12px;flex:none}.q-cfoto-a .q-btn{font-size:13px}
     .q-spin{animation:qspin 1s linear infinite}@keyframes qspin{to{transform:rotate(360deg)}}
     .q-cin{display:flex;align-items:center;gap:6px}.q-cin em{font-style:normal;font-size:12.5px;color:var(--ink3);min-width:20px}

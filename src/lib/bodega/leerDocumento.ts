@@ -8,6 +8,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { prisma } from "@/lib/prisma";
 import { logClaudeUsage } from "@/lib/costTracker";
+import { PDF_MAX_BYTES, PDF_MAX_PAGINAS, bytesSonPdf, paginasPdf, urlEsPdf } from "@/lib/bodega/pdfCompra";
 
 const MODELO = "claude-opus-5-5";
 
@@ -102,9 +103,9 @@ const ESQUEMA = {
   },
 } as const;
 
-const PROMPT = `Eres el asistente de bodega de un restaurante en Chile. La imagen es un documento de compra a un proveedor (factura, boleta, nota de crédito o guía/nota de entrega). Extrae sus datos.
+const PROMPT = `Eres el asistente de bodega de un restaurante en Chile. La imagen o PDF es un documento de compra a un proveedor (factura, boleta, nota de crédito o guía/nota de entrega). Extrae sus datos.
 
-- esDocumento: false si la imagen no es un documento de compra legible.
+- esDocumento: false si la imagen o PDF no es un documento de compra legible.
 - tipo: "factura" (factura electrónica o afecta/exenta), "boleta", "nota_credito", "nota_entrega" (guía de despacho o nota de entrega) u "otro".
 - folio: el N° del documento, solo los dígitos/letras del número (sin "N°").
 - fecha: fecha de emisión en formato AAAA-MM-DD.
@@ -121,20 +122,31 @@ export type Crudo = {
   lineas: { texto: string; cantidad: number | null; unidad: string; precioUnitario: number | null; totalLinea: number | null }[];
 };
 
-async function bajarImagen(url: string): Promise<{ data: string; mediaType: "image/jpeg" | "image/png" | "image/webp" | "image/gif" }> {
+type Archivo =
+  | { kind: "image"; data: string; mediaType: "image/jpeg" | "image/png" | "image/webp" | "image/gif" }
+  | { kind: "pdf"; data: string };
+
+/** Baja la foto o el PDF del documento (PDF desde dic 2026: facturas electrónicas que llegan por correo). */
+async function bajarArchivo(url: string): Promise<Archivo> {
   const r = await fetch(url, { signal: AbortSignal.timeout(20000) });
-  if (!r.ok) throw new Error("No se pudo descargar la foto");
+  if (!r.ok) throw new Error("No se pudo descargar el documento");
   const buf = Buffer.from(await r.arrayBuffer());
-  if (buf.length > 10 * 1024 * 1024) throw new Error("La foto es muy grande");
   const ct = (r.headers.get("content-type") || "").toLowerCase();
+  if (ct.includes("pdf") || urlEsPdf(url) || bytesSonPdf(buf)) {
+    if (buf.length > PDF_MAX_BYTES) throw new Error("El PDF es muy grande (máximo 10 MB)");
+    const n = await paginasPdf(buf);
+    if (n != null && n > PDF_MAX_PAGINAS) throw new Error(`El PDF tiene ${n} páginas. Sube uno de hasta ${PDF_MAX_PAGINAS} páginas.`);
+    return { kind: "pdf", data: buf.toString("base64") };
+  }
+  if (buf.length > 10 * 1024 * 1024) throw new Error("La foto es muy grande");
   const ext = url.split("?")[0].split(".").pop()?.toLowerCase() || "";
   const mediaType = ct.includes("png") || ext === "png" ? "image/png" : ct.includes("webp") || ext === "webp" ? "image/webp" : ct.includes("gif") || ext === "gif" ? "image/gif" : "image/jpeg";
-  return { data: buf.toString("base64"), mediaType };
+  return { kind: "image", data: buf.toString("base64"), mediaType };
 }
 
 async function leerConClaude(fotoUrl: string, restaurantId: string, bodegaId: string): Promise<Crudo> {
   if (!process.env.ANTHROPIC_API_KEY) throw new Error("La lectura de fotos no está configurada");
-  const img = await bajarImagen(fotoUrl);
+  const arch = await bajarArchivo(fotoUrl);
   const client = new Anthropic();
   // Fallback del lado del servidor: si el modelo declina, la API reintenta sola con otro.
   const params = {
@@ -144,7 +156,9 @@ async function leerConClaude(fotoUrl: string, restaurantId: string, bodegaId: st
     fallbacks: "default",
     output_config: { effort: "low", format: { type: "json_schema", schema: ESQUEMA } },
     messages: [{ role: "user", content: [
-      { type: "image", source: { type: "base64", media_type: img.mediaType, data: img.data } },
+      arch.kind === "pdf"
+        ? { type: "document", source: { type: "base64", media_type: "application/pdf", data: arch.data } }
+        : { type: "image", source: { type: "base64", media_type: arch.mediaType, data: arch.data } },
       { type: "text", text: PROMPT },
     ] }],
   };
@@ -153,7 +167,7 @@ async function leerConClaude(fotoUrl: string, restaurantId: string, bodegaId: st
   // Registro por local de cada lectura (tabla ApiUsage, action «bodega_leer_documento»,
   // meta.restaurantId): para saber cuántas facturas escaneó cada local y poder cobrarlas.
   await logClaudeUsage({ model: res.model || MODELO, inputTokens: res.usage?.input_tokens || 0, outputTokens: res.usage?.output_tokens || 0, action: "bodega_leer_documento",
-    meta: { restaurantId, bodegaId, fotoUrl, leida: res.stop_reason !== "refusal" } });
+    meta: { restaurantId, bodegaId, fotoUrl, pdf: arch.kind === "pdf", leida: res.stop_reason !== "refusal" } });
   if (res.stop_reason === "refusal") throw new Error("No pudimos leer este documento");
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const txt = (res.content || []).filter((b: any) => b.type === "text").map((b: any) => b.text).join("");

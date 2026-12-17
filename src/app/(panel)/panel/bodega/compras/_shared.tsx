@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Plus, X, ImagePlus, Loader2, Trash2, Pencil } from "lucide-react";
+import { Plus, X, ImagePlus, Loader2, Trash2, Pencil, FileText } from "lucide-react";
 import { toast } from "sonner";
 import { clp, fmtStock, UNIDAD_LABEL, UNIDADES, UNIDAD_NOMBRE, CATEGORIA_ORDER, CATEGORIA_LABEL } from "@/lib/bodega/labels";
 
@@ -50,10 +50,12 @@ export function FotoField({ label, url, onUrl, folder }: { label: string; url: s
       <span style={labelSpan}>{label}</span>
       <button type="button" onClick={() => ref.current?.click()} style={{ position: "relative", width: "100%", aspectRatio: "3 / 4", borderRadius: 12, background: "var(--adm-hover)", border: "1px dashed var(--adm-card-border)", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", cursor: "pointer", padding: 0 }}>
         {uploading ? <Loader2 size={22} className="animate-spin" color="var(--adm-text3)" />
+          : url && /\.pdf$/i.test(url.split("?")[0]) ? <span style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, color: "var(--adm-text2)", fontFamily: FB, fontSize: "0.72rem" }}><FileText size={24} /> PDF</span>
           : url ? <img src={url} alt={label} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
           : <span style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, color: "var(--adm-text3)", fontFamily: FB, fontSize: "0.72rem" }}><ImagePlus size={24} /> Subir</span>}
         {url && !uploading && <span style={{ position: "absolute", bottom: 6, right: 6, background: "rgba(0,0,0,0.55)", color: "white", fontFamily: FB, fontSize: "0.64rem", padding: "2px 8px", borderRadius: 999 }}>Cambiar</span>}
       </button>
+      {url && /\.pdf$/i.test(url.split("?")[0]) && <a href={url} target="_blank" rel="noreferrer" style={{ display: "inline-block", marginTop: 6, fontFamily: FB, fontSize: "0.72rem", color: "var(--adm-text2)" }}>Ver PDF</a>}
       <input ref={ref} type="file" accept="image/*" style={{ display: "none" }} onChange={(e) => { const f = e.target.files?.[0]; if (f) up(f); }} />
     </div>
   );
