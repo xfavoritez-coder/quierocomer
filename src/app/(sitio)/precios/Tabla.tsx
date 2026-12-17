@@ -1,9 +1,11 @@
 "use client";
 // Pestañas de precios con su propia URL: /precios?ver=punto-de-venta | tienda-online | carta-y-loyalty | modulos
 // y la forma de pago: &pago=anual muestra los precios con 20% de descuento (pagando el año).
+// Pestañas y Mensual/Anual son links de verdad (<a href>) y el servidor dibuja la pestaña de la URL: si en algún
+// navegador (iPad) el JavaScript no responde al toque, el link igual abre la pestaña. Con JavaScript, el toque
+// cambia la pestaña al instante sin recargar (dic 2026).
 // Solo muestra los precios (no es carrito). Datos: src/lib/precios/catalogo.ts, el mismo catálogo de Mi suscripción.
-import { useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useState, type MouseEvent } from "react";
 import { clp } from "@/components/sitio/datos";
 import { usePrecios } from "@/lib/precios/usePrecios";
 import { detalleModulo, DCTO_ANUAL, MODULOS_CAT, pagosUnicos, PRODUCTOS_CAT, modulo, producto, type Producto } from "@/lib/precios/catalogo";
@@ -14,7 +16,8 @@ const TABS = [
   ["carta-y-loyalty", "Carta y Loyalty"],
   ["modulos", "Módulos adicionales"],
 ] as const;
-type Tab = (typeof TABS)[number][0];
+export type Tab = (typeof TABS)[number][0];
+const urlDe = (t: Tab, a: boolean) => `/precios?ver=${t}${a ? "&pago=anual" : ""}`;
 
 const anualDe = (n: number) => Math.round(n * (1 - DCTO_ANUAL));
 
@@ -69,31 +72,29 @@ function Modulos({ anual }: { anual: boolean }) {
   );
 }
 
-export default function Tabla() {
+export default function Tabla({ ver, pago }: { ver: Tab; pago: boolean }) {
   usePrecios();
-  const sp = useSearchParams();
-  const v = sp.get("ver"), pagoUrl = sp.get("pago") === "anual";
-  const deUrl: Tab = TABS.some(([k]) => k === v) ? (v as Tab) : "punto-de-venta";
-  // Se lee de la URL al abrir /precios (los links del sitio llegan con ?ver=...). La pestaña vive en el estado (cambia al instante con el toque) y la URL solo se anota con history.replaceState.
-  // Antes dependía de router.replace, que en Safari de iPad a veces no cambiaba la pestaña (dic 2026).
-  const [tab, setTab] = useState<Tab>(deUrl);
-  const [anual, setAnual] = useState(pagoUrl);
-  const ir = (t: Tab, a: boolean) => {
+  const [tab, setTab] = useState<Tab>(ver);
+  const [anual, setAnual] = useState(pago);
+  // Toque normal: cambia en el acto y anota la URL. Con Ctrl/Cmd o clic del medio se deja abrir en otra pestaña.
+  const ir = (e: MouseEvent, t: Tab, a: boolean) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
     setTab(t);
     setAnual(a);
-    try { window.history.replaceState(window.history.state, "", `/precios?ver=${t}${a ? "&pago=anual" : ""}`); } catch {}
+    try { window.history.replaceState(window.history.state, "", urlDe(t, a)); } catch {}
   };
   return (
     <>
       <div className="ptabs" role="tablist" aria-label="Productos">
         {TABS.map(([k, n]) => (
-          <button key={k} type="button" role="tab" aria-selected={k === tab} className={k === tab ? "on" : ""} onClick={() => ir(k, anual)}>{n}</button>
+          <a key={k} href={urlDe(k, anual)} role="tab" aria-selected={k === tab} className={k === tab ? "on" : ""} onClick={(e) => ir(e, k, anual)}>{n}</a>
         ))}
       </div>
       <div className="pr-per">
-        <button type="button" className={anual ? "" : "on"} onClick={() => ir(tab, false)}>Mensual</button>
-        <button type="button" role="switch" aria-checked={anual} aria-label="Pago anual" className="pr-sw" onClick={() => ir(tab, !anual)}><i /></button>
-        <button type="button" className={anual ? "on" : ""} onClick={() => ir(tab, true)}>Anual</button>
+        <a href={urlDe(tab, false)} className={anual ? "" : "on"} onClick={(e) => ir(e, tab, false)}>Mensual</a>
+        <a href={urlDe(tab, !anual)} role="switch" aria-checked={anual} aria-label="Pago anual" className="pr-sw" onClick={(e) => ir(e, tab, !anual)}><i /></a>
+        <a href={urlDe(tab, true)} className={anual ? "on" : ""} onClick={(e) => ir(e, tab, true)}>Anual</a>
         <em className={anual ? "on" : ""}>Ahorra 20%</em>
       </div>
       <div role="tabpanel">
