@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { revalidateQrCache } from "@/lib/qr/revalidateQrCache";
 import { prisma } from "@/lib/prisma";
-import bcrypt from "bcryptjs";
+import { claveNuevaDueno } from "@/lib/registro/claveDueno";
 import { sendAdminEmail, adminNewActivationEmailHtml } from "@/lib/email/sendAdminEmail";
 import { activationWelcomeEmailHtml } from "@/app/api/preview-email/activation/route";
 
@@ -43,14 +43,10 @@ export async function POST(req: NextRequest) {
     if (owner) {
       const ownerUpdate: Record<string, any> = {};
       if (newOwnerName?.trim()) ownerUpdate.name = newOwnerName.trim();
-      if (newEmail?.trim()) {
-        const cleanEmail = newEmail.trim().toLowerCase();
-        ownerUpdate.email = cleanEmail;
-        // If email changed, regenerate password hash so credentials match
-        if (cleanEmail !== owner.email) {
-          ownerUpdate.passwordHash = await bcrypt.hash(`${restaurant.slug}2026`, 10);
-        }
-      }
+      // Seguridad (dic 2026): esta ruta no pide sesión (se llama desde la carta demo), así que NO se cambia el
+      // correo de un dueño que ya tiene uno: antes cualquiera podía poner su correo y quedarse con el panel.
+      // Solo se completa si el dueño no tenía correo.
+      if (newEmail?.trim() && !owner.email?.trim()) ownerUpdate.email = newEmail.trim().toLowerCase();
       if (newWhatsapp?.trim()) ownerUpdate.whatsapp = newWhatsapp.trim();
       if (Object.keys(ownerUpdate).length > 0) {
         await prisma.restaurantOwner.update({
@@ -99,7 +95,7 @@ export async function POST(req: NextRequest) {
   // Re-fetch owner data in case it was updated
   const freshOwner = await prisma.restaurantOwner.findFirst({
     where: { restaurants: { some: { id: restaurantId } } },
-    select: { email: true, name: true },
+    select: { id: true, email: true, name: true },
   });
   const ownerEmail = freshOwner?.email || restaurant.owner?.email;
   const ownerName = freshOwner?.name || restaurant.owner?.name || ownerEmail?.split("@")[0] || "Hola";
@@ -110,7 +106,8 @@ export async function POST(req: NextRequest) {
 
   // Send welcome email to owner with credentials
   if (ownerEmail) {
-    const password = `${restaurant.slug}2026`;
+    // Clave nueva al azar (antes «nombre-del-local2026», fácil de adivinar y a veces distinta de la guardada).
+    const password = freshOwner ? await claveNuevaDueno(freshOwner.id, { exceptoRestaurante: restaurantId }) : null;
     sendAdminEmail({
       to: ownerEmail,
       subject: `🔑 Datos de acceso a tu panel — ${restaurant.name}`,
@@ -119,7 +116,7 @@ export async function POST(req: NextRequest) {
         restaurantName: restaurant.name!,
         panelLink,
         qrLink,
-        credentials: { email: ownerEmail, password },
+        credentials: password ? { email: ownerEmail, password } : undefined,
         planLabel,
       }),
       purpose: "activation_welcome",

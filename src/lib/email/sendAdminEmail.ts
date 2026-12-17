@@ -795,7 +795,7 @@ export function demoExpiredEmailHtml({
         ${firstName}, tu carta QR de ${restaurantName} fue pausada
       </h1>
       <p style="font-size:15px;color:#5a3e1b;line-height:1.75;margin:0 0 0;text-align:center;">
-        Tus 14 dias de prueba terminaron. Tu carta ya no es visible para tus clientes.
+        Tu prueba gratis terminó. Tu carta ya no es visible para tus clientes.
       </p>
     </td></tr>
     </table>

@@ -4,6 +4,7 @@ import { supabase } from "@/lib/supabase";
 import { revalidatePath } from "next/cache";
 import sharp from "sharp";
 import bcrypt from "bcryptjs";
+import { hashClaveAlAzar, claveNuevaDueno } from "@/lib/registro/claveDueno";
 import crypto from "crypto";
 import { extractCommune } from "@/lib/communeUtils";
 import { extractJusto } from "./justo";
@@ -731,7 +732,8 @@ export async function processLead(leadId: string): Promise<{ slug: string; url: 
     if (lead.email) {
       let owner = await prisma.restaurantOwner.findFirst({ where: { email: lead.email } });
       if (!owner) {
-        const passwordHash = await bcrypt.hash(`${slug}2026`, 10);
+        // Clave al azar (antes «slug2026»): la que sirve se entrega en el correo de «carta lista» (claveNuevaDueno).
+        const passwordHash = await hashClaveAlAzar();
         owner = await prisma.restaurantOwner.create({
           data: { name: lead.ownerName || cleanedName, email: lead.email, passwordHash, role: "OWNER", whatsapp: lead.whatsapp || undefined },
         });
@@ -1071,7 +1073,8 @@ export async function processLead(leadId: string): Promise<{ slug: string; url: 
         const ownerName = (lead.ownerName || "Hola").split(" ")[0];
         const panelLink = `${baseUrl}/api/panel/demo-auth?slug=${restaurant.slug}&k=${await firmaLinkPanel(restaurant.slug!)}`;
         const qrLink = `${baseUrl}/${restaurant.slug}`;
-        const password = `${restaurant.slug}2026`;
+        const dueno = await prisma.restaurantOwner.findFirst({ where: { email: lead.email }, select: { id: true } });
+        const password = dueno ? await claveNuevaDueno(dueno.id, { exceptoRestaurante: restaurant.id }) : null;
         const openPixel = `${baseUrl}/api/funnel/track/open?lid=${leadId}`;
         const clickTrackUrl = `${baseUrl}/api/funnel/track/click?lid=${leadId}&url=${encodeURIComponent(qrLink)}`;
 
@@ -1083,7 +1086,7 @@ export async function processLead(leadId: string): Promise<{ slug: string; url: 
             restaurantName: restaurant.name,
             panelLink,
             qrLink,
-            credentials: { email: lead.email, password },
+            credentials: password ? { email: lead.email, password } : undefined,
             planLabel: "Prueba gratis 7 días",
             openPixel,
             clickTrackUrl,

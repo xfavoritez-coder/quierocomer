@@ -49,9 +49,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ message: "Ese email ya está registrado en otra cuenta" }, { status: 409 });
     }
 
-    // Update email — also regenerate password hash since password is based on slug
-    const slug = owner.restaurants[0]?.slug;
-    const newPasswordHash = slug ? await bcrypt.hash(`${slug}2026`, 10) : undefined;
+    // Seguridad (dic 2026): cambiar el correo ya NO cambia la clave (antes la dejaba en «nombre-del-local2026»,
+    // fácil de adivinar). El dueño sigue entrando con su misma clave.
 
     await prisma.restaurantOwner.update({
       where: { id: ownerId },
@@ -59,7 +58,6 @@ export async function POST(req: NextRequest) {
         email,
         emailVerificado: false,
         emailVerificadoAt: null,
-        ...(newPasswordHash && { passwordHash: newPasswordHash }),
       },
     });
 

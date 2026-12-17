@@ -99,15 +99,20 @@ export default function SubirCartaModal({ open, onClose }: Props) {
           trackAdEvent("modal_subircarta_error", { step: "scratch", error: "campos_incompletos" });
           return;
         }
-        const res = await fetch("/api/subircarta", {
+        // «Crear desde cero» (arreglado dic 2026): /api/subircarta solo acepta links y respondía error. Ahora usa el
+        // mismo registro de la prueba de 7 días: crea el local con una carta de ejemplo y manda el correo de acceso.
+        let wa = ucScratchWA.replace(/\D/g, "");
+        if (wa.length === 11 && wa.startsWith("56")) wa = wa.slice(2);
+        const res = await fetch("/api/activar/registrar", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ cartaType: "SCRATCH", localName: ucScratchName.trim(), ownerName: ucScratchOwner.trim() || undefined, email: ucScratchEmail.trim(), whatsapp: ucScratchWA.trim() || undefined }),
+          body: JSON.stringify({ localName: ucScratchName.trim(), ownerName: ucScratchOwner.trim() || undefined, email: ucScratchEmail.trim(), whatsapp: wa || undefined, origen: "landing" }),
         });
         let data: any;
         try { data = await res.json(); } catch { setUcError("Error del servidor."); setUcLoading(false); return; }
-        if (!res.ok || !data.slug) { setUcError(data?.error || "Error al crear tu carta."); setUcLoading(false); return; }
-        window.location.href = `/registrar/${data.slug}?plan=PREMIUM`;
+        if (!res.ok || !data.ok) { setUcError(data?.existe ? "Ese correo ya tiene una cuenta. Entra a tu panel en quierocomer.com/entrar." : data?.error || "Error al crear tu carta."); setUcLoading(false); return; }
+        try { sessionStorage.setItem("qc_prueba_ok", JSON.stringify({ local: data.localName || ucScratchName.trim(), email: data.email || ucScratchEmail.trim(), evento: typeof data.evento === "string" ? data.evento : null })); } catch { /* noop */ }
+        window.location.href = "/prueba-lista";
         return;
       }
       if (ucStep === "link") {

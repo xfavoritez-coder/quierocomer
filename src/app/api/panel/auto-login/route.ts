@@ -1,4 +1,4 @@
-import { ORIGEN_LANDING, activarPruebaLanding } from "@/lib/registro/pruebaLanding";
+import { ORIGEN_LANDING, activarPruebaLanding, claveAlAzar } from "@/lib/registro/pruebaLanding";
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { ponerSesionPanel, ponerSesionAdmin } from "@/lib/sesion";
@@ -123,7 +123,8 @@ export async function GET(req: NextRequest) {
             data: { isDemo: false },
           });
         } else {
-          const trialEnd = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
+          // Prueba de 7 días, igual que en todas partes (antes aquí quedaba en 14).
+          const trialEnd = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
           await prisma.restaurant.updateMany({
             where: { ownerId: oid, subscriptionStatus: "NONE" },
             data: {
@@ -143,10 +144,8 @@ export async function GET(req: NextRequest) {
       }
 
       // Generate / regenerate password so we can show it on /bienvenida and email it
-      const cleanName = restaurant.name.toLowerCase()
-        .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-        .replace(/[^a-z0-9]/g, "");
-      const newPassword = `${cleanName}2026`;
+      // Clave al azar (antes «nombredellocal2026», fácil de adivinar). Es la primera confirmación del correo.
+      const newPassword = claveAlAzar();
       const passwordHash = await bcrypt.hash(newPassword, 10);
       await prisma.restaurantOwner.update({ where: { id: oid }, data: { passwordHash } });
 
@@ -266,7 +265,7 @@ function credentialsEmailHtml({
 <table cellpadding="0" cellspacing="0" border="0" width="100%">
 <tr><td style="text-align:center;padding-bottom:20px">
 <p style="font-size:15px;color:#7a6547;line-height:1.55;margin:0">
-  ${firstName}, ${isFree ? "tu carta QR ya está <strong style=\"color:#111\">activa y lista</strong> para compartir con tus clientes" : "tu cuenta está activa con <strong style=\"color:#111\">14 días Premium gratis</strong>"}.
+  ${firstName}, ${isFree ? "tu carta QR ya está <strong style=\"color:#111\">activa y lista</strong> para compartir con tus clientes" : "tu cuenta está activa con <strong style=\"color:#111\">7 días Premium gratis</strong>"}.
 </p>
 </td></tr>
 </table>

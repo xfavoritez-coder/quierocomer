@@ -1,6 +1,7 @@
 import { firmaLinkPanel } from "@/lib/sesion";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { claveNuevaDueno } from "@/lib/registro/claveDueno";
 
 import { sendAdminEmail, adminNewActivationEmailHtml } from "@/lib/email/sendAdminEmail";
 import { activationWelcomeEmailHtml } from "@/app/api/preview-email/activation/route";
@@ -20,7 +21,7 @@ export async function POST(req: NextRequest) {
 
   const restaurant = await prisma.restaurant.findUnique({
     where: { id: restaurantId },
-    select: { id: true, isDemo: true, slug: true, name: true, owner: { select: { email: true, name: true } } },
+    select: { id: true, isDemo: true, slug: true, name: true, owner: { select: { id: true, email: true, name: true } } },
   });
 
   if (!restaurant || !restaurant.isDemo) {
@@ -75,7 +76,8 @@ export async function POST(req: NextRequest) {
   // Send welcome email to owner with credentials
   if (ownerEmail) {
     const { activationWelcomeEmailHtml } = await import("@/app/api/preview-email/activation/route");
-    const password = `${restaurant.slug}2026`;
+    // Clave nueva al azar (antes «nombre-del-local2026», fácil de adivinar y a veces distinta de la guardada).
+    const password = restaurant.owner ? await claveNuevaDueno(restaurant.owner.id, { exceptoRestaurante: restaurantId }) : null;
     sendAdminEmail({
       to: ownerEmail,
       subject: `🔑 Datos de acceso a tu panel — ${restaurant.name}`,
@@ -84,7 +86,7 @@ export async function POST(req: NextRequest) {
         restaurantName: restaurant.name,
         panelLink,
         qrLink,
-        credentials: { email: ownerEmail, password },
+        credentials: password ? { email: ownerEmail, password } : undefined,
         planLabel: "Premium (7 dias gratis)",
       }),
       purpose: "activation_welcome",

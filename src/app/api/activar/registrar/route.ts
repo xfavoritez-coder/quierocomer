@@ -152,11 +152,8 @@ export async function POST(req: NextRequest) {
 
     const qrToken = crypto.randomUUID().replace(/-/g, "").slice(0, 12);
 
-    // Password basado en nombre del local (sin espacios ni tildes)
-    const cleanForPassword = localName.toLowerCase()
-      .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-      .replace(/[^a-z0-9]/g, "");
-    const generatedPassword = esLanding ? claveAlAzar() : `${cleanForPassword}2026`;
+    // Siempre al azar (antes, fuera de la landing, era «nombredellocal2026»: fácil de adivinar).
+    const generatedPassword = claveAlAzar();
     const passwordHash = await bcrypt.hash(generatedPassword, 10);
 
     // Crear o encontrar owner

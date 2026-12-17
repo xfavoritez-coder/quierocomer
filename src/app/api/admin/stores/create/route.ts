@@ -1,3 +1,4 @@
+import { claveAlAzar } from "@/lib/registro/pruebaLanding";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { checkAdminAuth } from "@/lib/adminAuth";
@@ -19,7 +20,8 @@ export async function POST(req: NextRequest) {
   const existing = await prisma.restaurant.findUnique({ where: { slug } });
   if (existing) slug = `${slug}-${Date.now().toString(36).slice(-4)}`;
 
-  const finalPassword = password?.trim() || `${slug.replace(/-/g, "")}2026`;
+  // Sin clave escrita por el admin: una al azar (antes «nombredellocal2026», fácil de adivinar). Se le muestra al admin.
+  const finalPassword = password?.trim() || claveAlAzar();
   const passwordHash = await bcrypt.hash(finalPassword, 10);
 
   // Create restaurant

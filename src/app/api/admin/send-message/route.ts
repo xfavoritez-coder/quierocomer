@@ -6,6 +6,7 @@ import { sendAdminEmail, adminEmailTemplate, btn, resetPasswordEmailHtml, cartaL
 import { activationWelcomeEmailHtml } from "@/app/api/preview-email/activation/route";
 import { sendWhatsApp } from "@/lib/whatsapp";
 import bcrypt from "bcryptjs";
+import { claveNuevaDueno } from "@/lib/registro/claveDueno";
 
 const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL || "https://quierocomer.com";
 
@@ -44,8 +45,9 @@ export async function POST(req: NextRequest) {
     let purpose: string;
 
     if (template === "bienvenida") {
-      const password = `${restaurant.slug}2026`;
-      html = activationWelcomeEmailHtml({ ownerName: firstName, restaurantName: restaurant.name, panelLink, qrLink, credentials: { email: owner.email, password }, planLabel: restaurant.plan });
+      // Clave nueva al azar solo si el dueño nunca ha entrado (si ya entró, tiene su clave: el correo va con el botón para entrar).
+      const password = await claveNuevaDueno(owner.id, { exceptoRestaurante: restaurant.id });
+      html = activationWelcomeEmailHtml({ ownerName: firstName, restaurantName: restaurant.name, panelLink, qrLink, credentials: password ? { email: owner.email, password } : undefined, planLabel: restaurant.plan });
       subject = `🔑 Datos de acceso a tu panel — ${restaurant.name}`;
       purpose = "activation_welcome";
     } else if (template === "carta_lista") {
