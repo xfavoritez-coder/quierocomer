@@ -2642,7 +2642,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
       {gusT && !toast ? (
         <div className="ftoast gtoast" role="status" key={gusT} onClick={() => setGusT(0)}>
           <span className="gti" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg></span>
-          <span className="ftx"><b>Guardamos tus gustos</b><small>Tu inicio ya parte por lo que te gusta</small></span>
+          <span className="ftx"><b>Guardamos tus gustos</b><small>Tu inicio ya se ajustó a ti</small></span>
           <button type="button" className="fta" onClick={(e) => { e.stopPropagation(); setGusT(0); setModal({ k: "gustos" }); }}>Editar</button>
         </div>
       ) : null}
