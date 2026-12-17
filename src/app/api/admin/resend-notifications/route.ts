@@ -66,7 +66,7 @@ export async function POST(req: NextRequest) {
     try {
       const { sendAdminEmail, cartaListaSimpleEmailHtml } = await import("@/lib/email/sendAdminEmail");
       const openPixel = `${baseUrl}/api/funnel/track/open?lid=${lead.id}`;
-      const clickUrl = `${baseUrl}/api/funnel/track/click?lid=${lead.id}&url=${encodeURIComponent(`${baseUrl}/qr/${restaurant.slug}`)}`;
+      const clickUrl = `${baseUrl}/api/funnel/track/click?lid=${lead.id}&url=${encodeURIComponent(`${baseUrl}/${restaurant.slug}`)}`;
       const ownerName = (lead.ownerName || "Hola").split(" ")[0];
 
       await sendAdminEmail({
@@ -85,30 +85,8 @@ export async function POST(req: NextRequest) {
     results.email = { sent: false, reason: "no email on lead" };
   }
 
-  // Send WhatsApp
-  if (lead.whatsapp) {
-    try {
-      const { sendWhatsApp, buildCartaReadyMessage } = await import("@/lib/whatsapp");
-      const waTrackUrl = `${baseUrl}/c/${restaurant.slug}`;
-      const ownerName = (lead.ownerName || "Hola").split(" ")[0];
-      const msg = buildCartaReadyMessage({
-        ownerName,
-        restaurantName: restaurant.name,
-        trackUrl: waTrackUrl,
-      });
-      const sid = await sendWhatsApp({ to: lead.whatsapp, ...msg });
-      if (sid) {
-        await prisma.lead.update({ where: { id: lead.id }, data: { whatsappSentAt: new Date() } });
-        results.whatsapp = { sent: true, to: lead.whatsapp, sid };
-      } else {
-        results.whatsapp = { sent: false, reason: "Twilio returned null (credentials or delivery issue)" };
-      }
-    } catch (err: any) {
-      results.whatsapp = { sent: false, error: err.message };
-    }
-  } else {
-    results.whatsapp = { sent: false, reason: "no whatsapp on lead" };
-  }
+  // «Carta lista» va SOLO por correo (dueño, dic 2026): ya no se manda WhatsApp.
+  results.whatsapp = { sent: false, reason: "desactivado: la carta lista solo se avisa por correo" };
 
   return NextResponse.json(results);
 }

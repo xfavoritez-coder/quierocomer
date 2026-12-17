@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
   if (lead.email) {
     try {
       const openPixel = `${baseUrl}/api/funnel/track/open?lid=${leadId}`;
-      const clickUrl = `${baseUrl}/api/funnel/track/click?lid=${leadId}&url=${encodeURIComponent(`${baseUrl}/qr/${restaurant.slug}`)}`;
+      const clickUrl = `${baseUrl}/api/funnel/track/click?lid=${leadId}&url=${encodeURIComponent(`${baseUrl}/${restaurant.slug}`)}`;
       await sendAdminEmail({
         to: lead.email,
         subject: `${ownerName}, tu carta de ${restaurant.name} está lista`,
@@ -46,21 +46,11 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  // WhatsApp
-  if (lead.whatsapp) {
-    try {
-      const { sendWhatsApp, buildCartaReadyMessage } = await import("@/lib/whatsapp");
-      const msg = buildCartaReadyMessage({ ownerName, restaurantName: restaurant.name, trackUrl: `${baseUrl}/c/${restaurant.slug}` });
-      const sid = await sendWhatsApp({ to: lead.whatsapp, ...msg });
-      results.push(sid ? `whatsapp sent (${sid})` : "whatsapp no sid");
-    } catch (e: any) {
-      results.push(`whatsapp failed: ${e.message}`);
-    }
-  }
+  // «Carta lista» va SOLO por correo (dueño, dic 2026): ya no se manda WhatsApp.
 
   await prisma.lead.update({
     where: { id: leadId },
-    data: { cartaStatus: "DELIVERED", deliveredAt: new Date(), ...(lead.whatsapp ? { whatsappSentAt: new Date() } : {}) },
+    data: { cartaStatus: "DELIVERED", deliveredAt: new Date() },
   });
 
   return NextResponse.json({ ok: true, results });

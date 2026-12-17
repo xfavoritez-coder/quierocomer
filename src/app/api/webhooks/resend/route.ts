@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { sendWhatsApp } from "@/lib/whatsapp";
 
 /**
  * Resend webhook — handles email bounce/complaint events.
@@ -40,14 +39,8 @@ export async function POST(req: NextRequest) {
             },
           });
 
-          // If we have WhatsApp, notify the owner that their email bounced
-          if (lead.whatsapp) {
-            const ownerName = lead.ownerName?.split(" ")[0] || "Hola";
-            await sendWhatsApp({
-              to: lead.whatsapp,
-              body: `${ownerName}, al parecer hubo un error con tu correo ${email} y no pudimos enviarte tu carta de ${lead.localName}.\n\n¿Puedes confirmarnos tu correo correcto respondiendo este mensaje?\n\n— QuieroComer`,
-            });
-          }
+          // Antes se le escribía por WhatsApp al dueño. Desactivado (dueño, dic 2026): la carta solo se avisa por
+          // correo; el rebote queda marcado en el lead y llega el aviso al admin (abajo) para resolverlo a mano.
         }
 
         // Also notify admin

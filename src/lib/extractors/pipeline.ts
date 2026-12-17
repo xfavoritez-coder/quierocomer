@@ -678,12 +678,29 @@ export async function processLead(leadId: string): Promise<{ slug: string; url: 
         await prisma.category.deleteMany({ where: { restaurantId: existingRest.id } });
         await prisma.restaurant.update({
           where: { id: existingRest.id },
+          // Igual que un local nuevo (dueño, dic 2026): si la demo vieja venía de la «carta gratis» (plan FREE,
+          // otra vista), se deja con página de links + diseño Impact y todo encendido, como cualquier alta.
           data: {
             name: cleanedName,
             logoUrl: extraction.logoUrl,
             website: lead.cartaUrl,
             isDemo: true,
             isActive: true,
+            cartaTheme: "PREMIUM",
+            cartaColorMode: "DARK",
+            defaultView: "impact",
+            enabledLangs: ["es", "en", "pt"],
+            weeklyEmailEnabled: true,
+            plan: "PREMIUM",
+            billingExempt: true,
+            waiterPanelActive: true,
+            orderingEnabled: true,
+            posEnabled: true,
+            ecommerceEnabled: true,
+            centroPedidosEnabled: true,
+            menuImported: true,
+            ...(existingRest.qrActivatedAt ? {} : { qrActivatedAt: new Date() }),
+            ...(existingRest.ownerViewToken ? {} : { ownerViewToken: crypto.randomBytes(20).toString("hex") }),
           },
         });
         // Continue below to create categories/dishes/owner for this restaurant
@@ -1103,30 +1120,7 @@ export async function processLead(leadId: string): Promise<{ slug: string; url: 
       }
     }
 
-    // Send WhatsApp alongside email
-    if (lead.whatsapp) {
-      try {
-        const { sendWhatsApp, buildCartaReadyMessage } = await import("@/lib/whatsapp");
-        const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://quierocomer.com";
-        const waTrackUrl = `${baseUrl}/c/${restaurant.slug}`;
-        const ownerName = (lead.ownerName || "Hola").split(" ")[0];
-        const msg = buildCartaReadyMessage({
-          ownerName,
-          restaurantName: restaurant.name,
-          trackUrl: waTrackUrl,
-        });
-        const sid = await sendWhatsApp({
-          to: lead.whatsapp,
-          ...msg,
-        });
-        if (sid) {
-          await prisma.lead.update({ where: { id: leadId }, data: { whatsappSentAt: new Date() } });
-          console.log(`[Pipeline] WhatsApp sent to ${lead.whatsapp}`);
-        }
-      } catch (waErr) {
-        console.error("[Pipeline] WhatsApp failed:", waErr);
-      }
-    }
+    // «Carta lista» va SOLO por correo (dueño, dic 2026): ya no se manda WhatsApp desde ninguna parte.
 
     // Notify admin of new lead processed
     try {
