@@ -2,6 +2,7 @@
 // Calculadora de /ventas: el vendedor arma con el cliente su combinación (producto + plan, módulos, mensual o anual)
 // y ve el total final neto y con IVA. Mismo catálogo y misma cuenta que quierocomer.com/precios y Mi suscripción.
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePrecios } from "@/lib/precios/usePrecios";
 import { dctoMulti, detalleModulo, IVA, minimoMulti, MODULOS_CAT, pagosUnicos, PRODUCTOS_CAT, TRAMOS_MULTI, calcular, modulo, type ProductoId, type Seleccion } from "@/lib/precios/catalogo";
@@ -15,7 +16,20 @@ const IC: Record<ProductoId, React.ReactNode> = {
 };
 
 
-export default function Calculadora({ inicial }: { inicial: Seleccion }) {
+type Vendedor = { name: string; email: string } | null;
+
+/** Número de la propuesta: mes, día y hora (sirve para nombrarla al conversar con el cliente). */
+function numeroPropuesta(): string {
+  const d = new Date(), z = (n: number) => String(n).padStart(2, "0");
+  return `${z(d.getMonth() + 1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}`;
+}
+/** Qué trae cada plan, para la propuesta en PDF: lo del plan + los módulos que incluye. */
+function descLinea(k: ProductoId, planId: string | undefined, inc: string[]): string {
+  const pl = PRODUCTOS_CAT.find((p) => p.k === k)?.planes.find((x) => x.id === planId);
+  return [...(pl?.f || []), ...inc].join(" · ");
+}
+
+export default function Calculadora({ inicial, vendedor = null }: { inicial: Seleccion; vendedor?: Vendedor }) {
   const [sel, setSel] = useState<Seleccion>(inicial);
   const vp = usePrecios(); // precios de /admin/planes
   const c = useMemo(() => { void vp; return calcular(sel); }, [sel, vp]);
@@ -52,6 +66,28 @@ export default function Calculadora({ inicial }: { inicial: Seleccion }) {
   const conIva = base * (1 + IVA);
   const ivaMonto = base * IVA;
   const conPagado = c.lineas.filter((l) => l.p > 0).length;
+
+  // Celular (dueño, dic 2026): la cuenta vive en una barra fija abajo con el total; la flecha la abre como hoja.
+  const [hoja, setHoja] = useState(false);
+  useEffect(() => {
+    if (!hoja) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setHoja(false); };
+    window.addEventListener("keydown", esc);
+    return () => { document.body.style.overflow = prev; window.removeEventListener("keydown", esc); };
+  }, [hoja]);
+  // Propuesta en PDF: hoja tamaño carta que se imprime con «Guardar como PDF» del navegador.
+  const [pdf, setPdf] = useState(false);
+  const [local, setLocal] = useState("");
+  const [montado, setMontado] = useState(false);
+  useEffect(() => setMontado(true), []);
+  const descargarPdf = () => {
+    setPdf(false); setHoja(false);
+    const t = document.title;
+    document.title = `Propuesta QuieroComer${local.trim() ? ` · ${local.trim()}` : ""}`;
+    setTimeout(() => { window.print(); document.title = t; }, 60);
+  };
 
   return (
     <div className="vx vc">
@@ -119,8 +155,17 @@ export default function Calculadora({ inicial }: { inicial: Seleccion }) {
           </section>
         </div>
 
-        <aside className="vc-aside" id="cuenta">
-          <div className="vc-bill">
+        <aside className={`vc-aside${hoja ? " on" : ""}`} id="cuenta">
+          <button type="button" className="vc-mb" aria-expanded={hoja} aria-controls="vc-bill" onClick={() => setHoja((v) => !v)}>
+            <span className="mt">
+              <small>{sel.anual ? "Equivale al mes" : "Paga al mes"}{suc > 1 ? ` · ${suc} sucursales` : ""}</small>
+              <b>{clp(totalMes)} <em>neto</em></b>
+              <span>{clp(conIva)} con IVA{sel.anual ? " · pago anual" : ""}</span>
+            </span>
+            <span className="ar" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M6 15l6-6 6 6" /></svg></span>
+            <span className="sr">{hoja ? "Cerrar la cuenta" : "Ver la cuenta completa"}</span>
+          </button>
+          <div className="vc-bill" id="vc-bill">
             <div className="vc-bt">
               <h3>La cuenta</h3>
               <p>Se actualiza con lo que elijas.</p>
@@ -173,11 +218,73 @@ export default function Calculadora({ inicial }: { inicial: Seleccion }) {
                 Seguir con este cliente
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
               </Link>
+              <button type="button" className="vc-pdf" disabled={!count} onClick={() => setPdf(true)}>
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5M12 12v6M9.5 15.5 12 18l2.5-2.5" /></svg>
+                Descargar propuesta en PDF
+              </button>
               <p className="seg">7 días gratis · sin permanencia · precios + IVA</p>
             </div>
           </div>
         </aside>
       </div>
+      {hoja && <div className="vc-veil" onClick={() => setHoja(false)} aria-hidden="true" />}
+
+      {pdf && (
+        <div className="vc-dlg" role="dialog" aria-modal="true" aria-labelledby="vc-dlg-t" onClick={(e) => { if (e.target === e.currentTarget) setPdf(false); }}>
+          <form className="vc-dlg-b" onSubmit={(e) => { e.preventDefault(); descargarPdf(); }}>
+            <h3 id="vc-dlg-t">Propuesta en PDF</h3>
+            <p>Se descarga una hoja con lo que elegiste, los descuentos y el total con IVA.</p>
+            <label><span>Nombre del local <small>(opcional)</small></span><input autoFocus value={local} onChange={(e) => setLocal(e.target.value)} placeholder="Ej: Sushi Providencia" maxLength={60} /></label>
+            <div className="bt">
+              <button type="button" className="no" onClick={() => setPdf(false)}>Cancelar</button>
+              <button type="submit" className="si">Descargar PDF</button>
+            </div>
+            <small className="tip">En la ventana que se abre, elige «Guardar como PDF».</small>
+          </form>
+        </div>
+      )}
+
+      {montado && createPortal(
+        <div className="vc-print" aria-hidden="true">
+          <div className="vp-hd">
+            <div className="vp-lg">{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/logo.png" alt="" />QuieroComer</div>
+            <div className="vp-r"><b>PROPUESTA COMERCIAL</b>N.º {numeroPropuesta()} · {new Date().toLocaleDateString("es-CL", { day: "numeric", month: "long", year: "numeric" })}</div>
+          </div>
+          <h1>Tu sistema para vender más</h1>
+          <p className="vp-para">{local.trim() ? <>Preparada para <b>{local.trim()}</b> · </> : null}{suc} sucursal{suc > 1 ? "es" : ""} · pago {sel.anual ? "anual" : "mensual"}</p>
+          <table>
+            <thead><tr><th>PRODUCTO</th><th>AL MES</th></tr></thead>
+            <tbody>
+              {c.lineas.map((l) => <tr key={l.k}><td><b>{l.n}</b><small>{descLinea(l.k, sel.planes[l.k] ?? undefined, l.inc)}</small></td><td className="p">{clp(l.p)}</td></tr>)}
+              {c.mods.map((m) => <tr key={m.id}><td><b>Módulo · {m.n}</b><small>{detalleModulo(m)}</small></td><td className="p">{clp(m.p)}</td></tr>)}
+              {(c.pct > 0 || c.anu > 0) && <tr className="sub"><td>Subtotal</td><td className="p">{clp(c.sumP + c.sumE)}</td></tr>}
+              {c.pct > 0 && <tr className="dc"><td>Descuento por contratar {c.n} productos ({c.pct}%)</td><td className="p">−{clp(c.desc)}</td></tr>}
+              {c.anu > 0 && <tr className="dc"><td>Pago anual · 20% de descuento</td><td className="p">−{clp(c.anu)}</td></tr>}
+              {suc > 1 && <tr className="sub"><td>Por sucursal</td><td className="p">{clp(c.total)}</td></tr>}
+              {pctM > 0 && <tr className="dc"><td>Descuento multisucursal · {suc} sucursales ({pctM}%)</td><td className="p">−{clp(mm)} c/u</td></tr>}
+              {suc > 1 && <tr className="sub"><td>× {suc} sucursales</td><td className="p">{clp(totalMes)}</td></tr>}
+              {c.yrB > 0 && <tr><td><b>Dominio .cl propio</b><small>{sel.anual ? "Gratis por pagar el año" : "Se cobra una vez al año"}</small></td><td className="p">{sel.anual ? "Gratis" : `${clp(c.yr * suc)} al año`}</td></tr>}
+            </tbody>
+          </table>
+          <div className="vp-tot">
+            <div className="ln"><span>{sel.anual ? "Total neto (equivale al mes)" : "Total neto al mes"}</span><b>{clp(totalMes)}</b></div>
+            {sel.anual && <div className="ln"><span>Total neto del año</span><b>{clp(base)}</b></div>}
+            <div className="ln"><span>IVA (19%)</span><b>{clp(ivaMonto)}</b></div>
+            <div className="big"><span>{sel.anual ? "Total del año" : "Total al mes"}</span><b>{clp(conIva)}</b></div>
+            {ahorroTot > 0 && <div className="ah">Ahorras {clp(ahorroTot)} al mes frente a contratar todo por separado</div>}
+          </div>
+          <div className="vp-inc">
+            <div><b>7 días gratis</b><span>Pruebas todo antes de pagar el primer mes.</span></div>
+            <div><b>Sin permanencia</b><span>Puedes cambiar de plan o terminar cuando quieras.</span></div>
+            <div><b>Todo conectado</b><span>Carta, pedidos, caja y clientes en un solo sistema.</span></div>
+          </div>
+          <div className="vp-ft">
+            <div className="v">{vendedor ? <>Tu ejecutivo<b>{vendedor.name} · QuieroComer</b>{vendedor.email}</> : <>QuieroComer<b>ventas@quierocomer.com</b></>}</div>
+            <div className="w">quierocomer.com</div>
+          </div>
+        </div>,
+        document.body,
+      )}
 
     </div>
   );
