@@ -13,15 +13,22 @@ export type OpcionGusto = { k: string; n: string; im: string };
 const MIN = 3;
 const DULCE: [Nivel, string][] = [[0, "Poco"], [1, "Normal"], [2, "Me encanta"]];
 const PICANTE: [Nivel, string][] = [[0, "Nada"], [1, "Un poco"], [2, "Mucho"]];
-const DIETAS: [Dieta, string, string][] = [
-  ["todo", "Como de todo", "Carnes, pescados y todo lo demás"],
-  ["vegetariano", "Vegetariano", "Sin carnes ni pescados"],
-  ["vegano", "Vegano", "Nada de origen animal"],
+const DIETAS: [Dieta, string][] = [
+  ["todo", "Como de todo"],
+  ["vegetariano", "Vegetariano"],
+  ["vegano", "Vegano"],
 ];
 
 const Check = () => (
   <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#fff" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10" /></svg>
 );
+// Ícono de cada forma de comer (sin emojis): cubiertos, hoja y brote.
+const IcoDieta = ({ v }: { v: Dieta }) => {
+  const p = v === "todo" ? <><path d="m16 2-2.3 2.3a3 3 0 0 0 0 4.2l1.8 1.8a3 3 0 0 0 4.2 0L22 8" /><path d="M15 15 3.3 3.3a4.2 4.2 0 0 0 0 6l7.3 7.3c.7.7 2 .7 2.8 0L15 15Zm0 0 7 7" /><path d="m2.1 21.8 6.4-6.3" /><path d="m19 5-7 7" /></>
+    : v === "vegetariano" ? <><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" /><path d="M2 21c0-3 1.85-5.36 5.08-6" /></>
+    : <><path d="M7 20h10" /><path d="M10 20c5.5-2.5.8-6.4 3-10" /><path d="M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8Z" /><path d="M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2Z" /></>;
+  return <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{p}</svg>;
+};
 
 export default function GustosDemo({ opciones, inicial, onListo, onOmitir }: {
   opciones: OpcionGusto[];
@@ -77,9 +84,10 @@ export default function GustosDemo({ opciones, inicial, onListo, onOmitir }: {
           <h2>¿Cómo comes?</h2>
           <p>Si eres vegetariano o vegano, te mostramos primero lo que puedes comer.</p>
           <div className="gu-dt" role="radiogroup" aria-label="Cómo comes">
-            {DIETAS.map(([v, t, s]) => (
+            {DIETAS.map(([v, t]) => (
               <button type="button" key={v} role="radio" aria-checked={dieta === v} className={dieta === v ? "on" : ""} onClick={() => setDieta(v)}>
-                <span><b>{t}</b><small>{s}</small></span>
+                <span className="gu-dic" aria-hidden="true"><IcoDieta v={v} /></span>
+                <b>{t}</b>
                 <i aria-hidden="true">{dieta === v ? <Check /> : null}</i>
               </button>
             ))}
