@@ -67,7 +67,7 @@ async function cookiesMalas(req: NextRequest): Promise<string[]> {
 
 // Herramientas internas (mapa de locales, feed de locales, prueba de clasificación) y sus APIs: solo superadmin
 // (dic 2026). Sus APIs gastan IA y Google y modifican locales, y antes no pedían sesión.
-const INTERNO = /^\/(?:api\/)?(?:mapalocales|localesfeed|pruebanuevo)(?:\/|$)/;
+const INTERNO = /^\/(?:api\/)?(?:mapalocales|localesfeed|pruebanuevo|taxonomia)(?:\/|$)/;
 
 export async function proxy(req: NextRequest, event?: NextFetchEvent) {
   const malas = await cookiesMalas(req);
