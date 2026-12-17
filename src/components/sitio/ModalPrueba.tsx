@@ -60,7 +60,7 @@ export default function ModalPrueba() {
     if (m) return;
     setEnviando(true);
     try {
-      const r = await fetch("/api/activar/registrar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ localName: local, ownerName: nombre, email, whatsapp: tel, origen: "landing", aceptaTerminos: true }) });
+      const r = await fetch("/api/activar/registrar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ localName: local, ownerName: nombre, email, whatsapp: tel, origen: "landing" }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok || !d.ok) {
         setError(d.existe ? <>Ese correo ya tiene una cuenta. <a href="/entrar">Entra a tu panel</a>.</> : d.error || "No pudimos crear tu panel. Intenta de nuevo.");
@@ -97,7 +97,6 @@ export default function ModalPrueba() {
             {error && <div className="err" role="alert">{error}</div>}
             <button className="btn full" disabled={enviando}>{enviando ? "Creando tu panel…" : "Empezar mi prueba gratis"}</button>
             <ul className="perks"><li>Sin tarjeta</li><li>Sin permanencia</li><li>Todo activado</li></ul>
-            <p className="legal">Al continuar aceptas los <a href="/terminos" target="_blank" rel="noopener">términos</a> y la <a href="/privacidad" target="_blank" rel="noopener">política de privacidad</a>.</p>
           </form>
         ) : (
           <div className="done">

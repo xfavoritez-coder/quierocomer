@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
+import { soloSuperadmin } from "@/lib/adminAuth";
 export const maxDuration = 300;
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
@@ -55,7 +56,10 @@ async function reuploadPhoto(externalUrl: string, restaurantId: string, dishSlug
   }
 }
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
+  // Solo superadmin (dic 2026): crea locales; la página pública /agregarlocal ahora usa el formulario del Marketplace.
+  const noAuth = soloSuperadmin(request);
+  if (noAuth) return noAuth;
   try {
     const { name, categories, logo } = await request.json();
 

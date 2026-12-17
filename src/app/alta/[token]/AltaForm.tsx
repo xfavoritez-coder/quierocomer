@@ -93,7 +93,6 @@ export default function AltaForm({ token, initial, color, logoUrl, cartaUrl, dis
 
   const submit = async () => {
     for (let i = 0; i < STEPS.length - 1; i++) { const e = stepError(i); if (e) { setDir(-1); setStep(i); setError(e); return; } }
-    if (!f.acceptTerms) { setError("Debes aceptar los términos"); return; }
     setBusy(true); setError(null);
     try {
       const r = await fetch(`/api/alta/${encodeURIComponent(token)}/complete`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(f) });
@@ -228,10 +227,6 @@ export default function AltaForm({ token, initial, color, logoUrl, cartaUrl, dis
                   <Row label="Carta" value={dishCount ? `${dishCount} platos${f.cartaNote ? " · con nota" : ""}` : f.cartaNote ? "Con nota" : "La cargamos nosotros"} onEdit={() => go(3)} />
                   <Row label="Plan" value={[plan?.name, ...addons.map((a) => a.name)].filter(Boolean).join(" + ") + (monthly ? ` · ${clp(monthly)}/mes` : "") || "—"} onEdit={() => go(4)} last />
                 </div>
-                <label style={{ display: "flex", gap: 12, alignItems: "flex-start", cursor: "pointer", fontSize: 15, lineHeight: 1.45 }}>
-                  <input type="checkbox" checked={!!f.acceptTerms} onChange={(e) => set("acceptTerms", e.target.checked)} style={{ width: 22, height: 22, accentColor: color, flexShrink: 0, marginTop: 1 }} />
-                  <span>Acepto los <a href="/terminos" target="_blank" rel="noopener" onClick={(e) => e.stopPropagation()} style={{ color, fontWeight: 600 }}>términos y condiciones</a> y la <a href="/privacidad" target="_blank" rel="noopener" onClick={(e) => e.stopPropagation()} style={{ color, fontWeight: 600 }}>política de privacidad</a> del servicio de QuieroComer.</span>
-                </label>
               </Fields>
             )}
           </motion.div>
@@ -256,7 +251,7 @@ export default function AltaForm({ token, initial, color, logoUrl, cartaUrl, dis
           {step < STEPS.length - 1 ? (
             <button onClick={() => go(step + 1)} style={{ ...btn, background: color, color: fg, flex: 1 }}>Continuar <ArrowRight size={19} /></button>
           ) : (
-            <button onClick={submit} disabled={busy} style={{ ...btn, background: f.acceptTerms ? color : "#cfcfcf", color: f.acceptTerms ? fg : "#fff", flex: 1, opacity: busy ? 0.7 : 1 }}>{busy ? "Registrando…" : <>Confirmar registro <Check size={19} /></>}</button>
+            <button onClick={submit} disabled={busy} style={{ ...btn, background: color, color: fg, flex: 1, opacity: busy ? 0.7 : 1 }}>{busy ? "Registrando…" : <>Confirmar registro <Check size={19} /></>}</button>
           )}
         </div>
       </div>

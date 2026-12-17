@@ -105,7 +105,7 @@ export default function EntrarPage() {
                   {error && <p className="lgerr" role="alert">{error}</p>}
                   <button className="lgmain" type="submit" disabled={loading}>{loading ? <><span className="lgspin" aria-hidden="true" />Entrando…</> : <>Entrar<IcoArrow /></>}</button>
                 </form>
-                <p className="lgalt">¿Aún no tienes cuenta? <a href="/agregarlocal">Crea tu restaurante gratis<IcoArrow /></a></p>
+                <p className="lgalt">¿Aún no tienes cuenta? <a href="/agregarlocal">Agrega tu local<IcoArrow /></a></p>
               </>
             )}
 

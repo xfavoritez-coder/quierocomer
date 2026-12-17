@@ -202,8 +202,9 @@ const ANTOJOS: [string, string, RegExp][] = [
   ["Tacos", "taco", /taco|burrito|quesadilla|nacho/],
   ["Café", "cafe", /\bcafe\b|latte|capuccino|cappuccino|espresso|americano/],
 ];
-// Portada (dic 2026): la primera fila son «Ideas para…» según la hora en Chile. Se calcula con la hora en que se armó
-// la página (data.generado), así el servidor y el navegador muestran lo mismo.
+// Portada (dic 2026): la primera fila son «Ideas para…» según la hora en Chile. Parte con la hora en que se armó la
+// página (data.generado, igual en servidor y navegador) y al cargar se corrige con la hora real del teléfono: la página
+// puede venir guardada de la noche y en la mañana tiene que decir desayuno.
 type Momento = "desayuno" | "almuerzo" | "once" | "cena" | "noche";
 const momentoDe = (iso: string): Momento => {
   let h = 13, m = 0;
@@ -218,11 +219,11 @@ const momentoDe = (iso: string): Momento => {
 // estricto: a esa hora solo se proponen platos que calzan (si hay pocos, el título pasa a «Ideas para hoy»).
 // lug: título de la fila de lugares para ir a comer.
 const MOMENTO: Record<Momento, { t: string; lug: string; si: string[]; no: string[]; re?: RegExp; sec: string[]; estricto?: boolean }> = {
-  desayuno: { t: "Ideas para desayunar", lug: "Dónde tomar desayuno", si: ["cafe", "sandwich", "postre"], no: ["sushi", "pizza", "hamburguesa", "pasta", "taco", "completo", "pollo"], re: /desayuno|huevo|tostada|croissant|medialuna|avena|yogur|granola|panqueque|waffle|bagel|queque|scon/, sec: ["dulce", "mas", "ofertas"], estricto: true },
+  desayuno: { t: "Ideas para desayunar", lug: "Dónde tomar desayuno", si: ["cafe", "sandwich", "postre"], no: ["sushi", "pizza", "hamburguesa", "pasta", "taco", "completo", "pollo"], re: /desayuno|huevo|tostada|croissant|medialuna|avena|yogur|granola|panqueque|waffle|bagel|queque|scon/, sec: ["mas", "ofertas", "dulce"], estricto: true },
   almuerzo: { t: "Ideas para almorzar", lug: "Dónde almorzar hoy", si: ["ensalada", "pasta", "pollo", "sandwich", "empanada", "completo", "hamburguesa", "sushi", "pizza", "taco"], no: ["postre", "cafe"], re: /almuerzo|menu del dia|plato del dia|colacion|ejecutivo/, sec: ["mas", "ofertas", "dulce"] },
-  once: { t: "Ideas para la once", lug: "Dónde tomar once", si: ["cafe", "postre", "sandwich", "empanada", "completo"], no: [], re: /tostada|queque|kuchen|\bpie\b|croissant|marraqueta|hallulla/, sec: ["dulce", "mas", "ofertas"], estricto: true },
+  once: { t: "Ideas para la once", lug: "Dónde tomar once", si: ["cafe", "postre", "sandwich", "empanada", "completo"], no: [], re: /tostada|queque|kuchen|\bpie\b|croissant|marraqueta|hallulla/, sec: ["mas", "ofertas", "dulce"], estricto: true },
   cena: { t: "Ideas para cenar", lug: "Dónde cenar hoy", si: ["sushi", "pizza", "hamburguesa", "pasta", "taco", "pollo"], no: ["cafe", "postre"], sec: ["mas", "ofertas", "dulce"] },
-  noche: { t: "Antojos de noche", lug: "Dónde comer esta noche", si: ["hamburguesa", "pizza", "completo", "sushi", "taco", "postre", "pollo"], no: ["cafe", "ensalada"], sec: ["mas", "dulce", "ofertas"] },
+  noche: { t: "Antojos de noche", lug: "Dónde comer esta noche", si: ["hamburguesa", "pizza", "completo", "sushi", "taco", "postre", "pollo"], no: ["cafe", "ensalada"], sec: ["mas", "ofertas", "dulce"] },
 };
 // Lo que no se propone como idea de comida (bebidas, salsas, agregados, acompañamientos sueltos).
 const NO_IDEA = /bebida|bebestible|jugo|agua|gaseosa|cerveza|vino|trago|coctel|salsa|agregado|adicional|extra|topping|aderezo|acompanamiento|porcion|palitos|wasabi|jengibre|papas fritas|\bsoya\b|\b([6-9]|\d\d) ?personas\b/;
@@ -247,6 +248,12 @@ const azar = (semilla: number) => {
 const NO_MURO = /bebida|bebestible|jugo|agua|gaseosa|cerveza|vino|trago|coctel|salsa|agregado|adicional|extra|topping|aderezo/;
 const STOP = new Set("de con y el la los las en un una para que quiero comer algo rico me unos unas al del".split(" "));
 
+// Nombre + hojita de vegano: la hoja va pegada a la última palabra, así nunca queda sola en otra línea.
+const conHoja = (n: string, h: React.ReactNode) => {
+  if (!h) return n;
+  const t = n.trimEnd(), i = t.lastIndexOf(" ");
+  return <>{i > 0 ? t.slice(0, i + 1) : ""}<span style={{ whiteSpace: "nowrap" }}>{i > 0 ? t.slice(i + 1) : t}{h}</span></>;
+};
 // ── Carrusel de una fila: flechas en computador (como Mercado Libre o Amazon) y deslizar en celular ──
 function Carrusel({ cls, n, foto, children }: { cls: string; n: number; foto?: boolean; children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -896,7 +903,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     let bt: React.ReactNode;
     if (puedeAgregar(d.l)) bt = d.so ? <span className="scb">Agotado</span> : qty(d) && d.oq === 0 ? stepper(d) : <button className="btn" onClick={() => inc(d)}><Ic n="plus" s={15} c="#fff" w={2.8} /> Agregar</button>;
     else if (mode === "local") bt = <a className="gh" href={mapsUrl(l)} target="_blank" rel="noopener noreferrer"><Ic n="nav" s={14} /> Cómo llegar</a>;
-    else if (l.cli) { bt = <button className="gh" onClick={() => openLocal(l.id)}>Ver local</button>; }
+    else if (l.cli) { bt = <button className="gh" onClick={() => openLocal(l.id)}>Ver carta</button>; }
     else bt = <button className="gh" onClick={() => openLocal(l.id)}><Ic n="book" s={14} /> Ver carta</button>;
     const pc = pct(d);
     const top = res.top[d.id];
@@ -1192,7 +1199,13 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   const ofertas = secciones.ofertas;
 
   // ── Portada centrada en el antojo (dic 2026) ──
-  const momento = useMemo(() => momentoDe(data.generado), [data.generado]);
+  const [momento, setMomento] = useState<Momento>(() => momentoDe(data.generado));
+  useEffect(() => {
+    const act = () => { const m = momentoDe(new Date().toISOString()); setMomento((x) => (x === m ? x : m)); };
+    act();
+    const t = setInterval(act, 5 * 60_000);
+    return () => clearInterval(t);
+  }, []);
   const [ronda, setRonda] = useState(0);
   const [hf, setHf] = useState<{ max: number; dt: "" | "VEGAN" | "VEG" }>({ max: 0, dt: "" });
   const nFil = (hf.max ? 1 : 0) + (hf.dt ? 1 : 0);
@@ -1697,8 +1710,9 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     return cs;
   };
 
-  // Ficha del plato: foto grande, nombre, precio, descripción y quién lo prepara (con «Ver local» discreto).
-  const fichaPlato = (d: MkPlato, act: React.ReactNode) => {
+  // Ficha del plato: foto grande, nombre, precio, descripción y quién lo prepara (con «Ver carta» discreto).
+  // desdeCarta: se abrió desde la carta del mismo local; ahí no se repite el local ni «Ver carta» (dueño, dic 2026).
+  const fichaPlato = (d: MkPlato, act: React.ReactNode, desdeCarta = false) => {
     const l = loc(d.l), pc = pct(d);
     const full = l.cli ? tiendas.current[l.slug]?.products.find((p) => p.id === d.id)?.description : null;
     const ds = (full || d.ds || "").trim();
@@ -1709,15 +1723,15 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
       <article className="fp">
         <div className="fp-ph">{d.im ? <img src={img(d.im, 828)} alt={d.n} /> : <span className="fp-noim"><Ic n="cub" s={44} w={1.6} /></span>}{pc >= 5 ? <span className="dsc">-{pc}%</span> : null}</div>
         <div className="fp-bd">
-          <h1 className="fp-n">{d.n}{hoja(d)}</h1>
+          <h1 className="fp-n">{conHoja(d.n, hoja(d))}</h1>
           <div className="fp-pr">{precio(d)}</div>
           {ds ? <p className={`fp-ds${largo && !abierto ? " cl" : ""}`}>{ds}</p> : null}
           {largo ? <button type="button" className="fp-mas" onClick={() => setDsMas(abierto ? null : d.id)}>{abierto ? "Ver menos" : "Ver más"}</button> : null}
-          <div className="fp-lc" role="button" tabIndex={0} onClick={() => openLocal(l.id)} onKeyDown={(e) => { if (e.key === "Enter") openLocal(l.id); }}>
+          {desdeCarta ? null : <div className="fp-lc" role="button" tabIndex={0} onClick={() => openLocal(l.id)} onKeyDown={(e) => { if (e.key === "Enter") openLocal(l.id); }}>
             {logo(l, 44)}
             <span className="fp-lt"><b className="ell">{l.n}</b>{sub ? <span className="ell">{sub}</span> : null}</span>
-            <span className="fp-vl">{l.cli ? "Ver local" : "Ver carta"}</span>
-          </div>
+            <span className="fp-vl">Ver carta</span>
+          </div>}
           {cerrado ? <div className="fp-nt"><Ic n="clock" s={15} c="#A8A29E" w={2.4} /><span>{estadoTxt(l) || "Cerrado ahora"}. {l.prog ? "Puedes agregarlo y elegir la hora al pagar." : "Puedes agregarlo; te guardamos el carrito para cuando abra."}</span></div> : null}
           {!l.cli && mode !== "local" ? (
             <>
@@ -1738,7 +1752,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
       <div key={d.id} className={`lz-r${d.so ? " so" : ""}`} role="button" tabIndex={0} onClick={() => verPlato(d)} onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) verPlato(d); }}>
         {d.im ? <div className="lz-ph"><img src={img(d.im, 256)} alt="" loading="lazy" /></div> : null}
         <div className="lz-i">
-          <h3>{d.n}{hoja(d)}</h3>
+          <h3>{conHoja(d.n, hoja(d))}</h3>
           {d.ds ? <p>{d.ds}</p> : null}
           <div className="lz-f">{precio(d)}{act}</div>
         </div>
@@ -1825,7 +1839,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
         const mas = masDelLocal(d);
         cuerpo = (
           <>
-            {fichaPlato(d, act)}
+            {fichaPlato(d, act, n > 1 && pila[n - 2].k === "local" && pila[n - 2].id === d.l)}
             {mas.length ? (
               <section className="fz-sec">
                 <div className="sh"><h2>{shGo(`Más de ${l.n}`, () => openLocal(l.id))}</h2></div>
@@ -2037,7 +2051,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     return (
       <div className="kv">
         <span className="kl">{l.n}</span>
-        <h4 className="kn">{d.n}{veg ? <span className="hv" title={veg} aria-label={veg} role="img"><Leaf /></span> : null}</h4>
+        <h4 className="kn">{conHoja(d.n, veg ? <span className="hv" title={veg} aria-label={veg} role="img"><Leaf /></span> : null)}</h4>
         <div className="kp"><b>{$$(d.p)}</b>{pc >= 5 && d.op ? <s>{$$(d.op)}</s> : null}{d.so ? <span className="kd">Agotado</span> : conKm && l.km != null ? <span className="kd">{kmTxt(l.km)}</span> : null}</div>
       </div>
     );
@@ -2100,7 +2114,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     if (ds.length < min) return null;
     return (
       <div className="sec scs" id={id}>
-        <div className="sh"><h2>{ver ? <button type="button" className="sh-t" onClick={ver}>{titulo}</button> : titulo}</h2>{ver ? <button type="button" className="sh-ar" onClick={ver} aria-label={`Ver todo: ${titulo}`}><Ic n="arr" s={18} w={2.2} /></button> : null}</div>
+        <div className="sh"><h2>{ver ? <button type="button" className="sh-t" onClick={ver}>{titulo}</button> : titulo}</h2>{ver ? <button type="button" className="sh-ar" onClick={ver} aria-label={`Ver todo: ${titulo}`}><Ic n="arr" s={15} w={2} /></button> : null}</div>
         <Carrusel cls={`rail sc${cls}`} n={ds.length} foto>{ds.map(scard)}</Carrusel>
       </div>
     );

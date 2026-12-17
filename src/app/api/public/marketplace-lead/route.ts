@@ -9,17 +9,17 @@ import { correoAviso } from "@/lib/avisosDueno";
 // Aviso por correo de cada local nuevo del Marketplace (dueño, dic 2026), con sus datos. Se manda después de
 // responder al formulario (after), así no lo hace más lento; si falla, el registro igual queda en el CRM.
 const AVISO_MK = ["xfavoritez@gmail.com", "ventas@quierocomer.com"];
-function avisarMarketplace(leadId: string, d: { local: string; nombre: string; whatsapp: string; email: string; comuna: string; direccion: string; extra: string; carta: boolean }) {
+function avisarMarketplace(leadId: string, d: { agregar?: boolean; local: string; nombre: string; whatsapp: string; email: string; comuna: string; direccion: string; extra: string; carta: boolean }) {
   after(async () => {
     const html = correoAviso({
       id: leadId, tipo: "registro", at: new Date(), local: d.local, lugar: d.comuna || undefined,
-      titulo: "Se registró en el Marketplace (quierocomer.com/marketplace) y quiere publicar su local.",
+      titulo: d.agregar ? "Se registró en «Agrega tu local» (quierocomer.com/agregarlocal) y quiere sumar su local." : "Se registró en el Marketplace (quierocomer.com/marketplace) y quiere publicar su local.",
       filas: [["Dueño", d.nombre], ["WhatsApp", `+56 ${d.whatsapp}`], ["Correo", d.email], ["Dirección", d.direccion], ["Comuna", d.comuna],
         ["Subió su carta", d.carta ? "Sí" : "No"], ["Comentario", d.extra]],
       href: `https://quierocomer.com/ventas/crm/${leadId}`, boton: "Ver en el CRM",
     });
     for (const to of AVISO_MK) {
-      await sendAdminEmail({ to, subject: `🏪 Nuevo local en el Marketplace: ${d.local}${d.comuna ? ` (${d.comuna})` : ""}`, html, purpose: "aviso_marketplace" })
+      await sendAdminEmail({ to, subject: `🏪 ${d.agregar ? "Nuevo local en «Agrega tu local»" : "Nuevo local en el Marketplace"}: ${d.local}${d.comuna ? ` (${d.comuna})` : ""}`, html, purpose: "aviso_marketplace" })
         .catch((e) => console.error("[marketplace-lead aviso]", to, e));
     }
   });
@@ -58,8 +58,10 @@ export async function POST(req: NextRequest) {
   if (!/^9\d{8}$/.test(whatsapp)) return NextResponse.json({ error: "Revisa tu WhatsApp: son 9 dígitos y parte con 9." }, { status: 400 });
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return NextResponse.json({ error: "Revisa tu correo." }, { status: 400 });
 
+  // Mismo formulario en /agregarlocal (dueño, dic 2026): queda anotado de dónde vino.
+  const agregar = b.origen === "agregarlocal";
   const ts = new Date().toISOString();
-  const nota = { kind: "marketplace", text: `Quiere publicar su local en el Marketplace (formulario quierocomer.com/marketplace).${comuna ? ` Comuna: ${comuna}.` : ""}${extra ? ` ${extra}` : ""}`, ts };
+  const nota = { kind: agregar ? "agregarlocal" : "marketplace", text: `${agregar ? "Quiere sumar su local a QuieroComer (formulario quierocomer.com/agregarlocal)." : "Quiere publicar su local en el Marketplace (formulario quierocomer.com/marketplace)."}${comuna ? ` Comuna: ${comuna}.` : ""}${extra ? ` ${extra}` : ""}`, ts };
   // Misma forma que la dirección capturada en terreno (nota «address»): la muestran la ficha y la lista del CRM.
   const notaDir = direccion ? [{ kind: "address", value: direccion, text: `Dirección: ${direccion}`, ts, ...(conCoords ? { lat, lng } : {}), ...(clean(b.placeId, 300) ? { placeId: clean(b.placeId, 300) } : {}) }] : [];
 
@@ -71,7 +73,7 @@ export async function POST(req: NextRequest) {
       if (l && l.email.toLowerCase() === email && Date.now() - l.createdAt.getTime() < 3 * 3600e3) {
         await prisma.lead.update({ where: { id: l.id }, data: { crmNotes: { push: [nota, ...notaDir] }, ...(comuna && !l.commune ? { commune: comuna } : {}) } });
         await addLeadEvent(l.id, "marketplace_form", "owner", null, { payload: { carta: true } });
-        avisarMarketplace(l.id, { local, nombre, whatsapp, email, comuna, direccion, extra, carta: true });
+        avisarMarketplace(l.id, { agregar, local, nombre, whatsapp, email, comuna, direccion, extra, carta: true });
         return NextResponse.json({ ok: true });
       }
     }
@@ -85,7 +87,7 @@ export async function POST(req: NextRequest) {
         whatsapp: normalizePhone(whatsapp) || whatsapp, // mismo formato que «Sube tu carta» (+569…)
         cartaType: "LINK",
         cartaStatus: "READY",
-        captureSource: "marketplace",
+        captureSource: agregar ? "agregarlocal" : "marketplace",
         commune: comuna || null,
         city,
         ip: ip || null,
@@ -96,7 +98,7 @@ export async function POST(req: NextRequest) {
       select: { id: true },
     });
     await addLeadEvent(lead.id, "marketplace_form", "owner", null, { payload: { carta: false } });
-    avisarMarketplace(lead.id, { local, nombre, whatsapp, email, comuna, direccion, extra, carta: false });
+    avisarMarketplace(lead.id, { agregar, local, nombre, whatsapp, email, comuna, direccion, extra, carta: false });
     return NextResponse.json({ ok: true });
   } catch (e) {
     console.error("[marketplace-lead]", e);

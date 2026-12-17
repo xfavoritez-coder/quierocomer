@@ -1,5 +1,7 @@
 import { firmaLinkPanel } from "@/lib/sesion";
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
+import { soloSuperadmin } from "@/lib/adminAuth";
+import { claveAlAzar } from "@/lib/registro/pruebaLanding";
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
 import { sendAdminEmail } from "@/lib/email/sendAdminEmail";
@@ -7,8 +9,11 @@ import { activationWelcomeEmailHtml } from "@/app/api/preview-email/activation/r
 
 const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL || "https://quierocomer.com";
 
-/** Create owner for a freshly-added restaurant (from /agregarlocal) */
-export async function POST(request: Request) {
+/** Create owner for a freshly-added restaurant (herramienta interna /agregarlocal/interno).
+ *  Solo superadmin (dic 2026): antes era pública y cualquiera podía crear dueños o colgar un local a un correo ajeno. */
+export async function POST(request: NextRequest) {
+  const noAuth = soloSuperadmin(request);
+  if (noAuth) return noAuth;
   try {
     const { restaurantId, name, email, whatsapp, sendWelcome } = await request.json();
 
@@ -25,10 +30,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Restaurante no encontrado" }, { status: 404 });
     }
 
-    // Generate friendly password: restaurant name (lowercase, no spaces) + current year
-    const cleanName = restaurant.name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "");
-    const year = new Date().getFullYear();
-    const password = `${cleanName}${year}`;
+    // Clave al azar (antes «nombredellocal2026»: fácil de adivinar). Igual se le pide cambiarla al entrar.
+    const password = claveAlAzar();
 
     const passwordHash = await bcrypt.hash(password, 10);
 
@@ -72,12 +75,12 @@ export async function POST(request: Request) {
       await sendAdminEmail({
         to: email.trim().toLowerCase(),
         subject: `${firstName}, tu carta digital está lista`,
-        html: activationWelcomeEmailHtml({ ownerName: firstName, restaurantName: restaurant.name, panelLink: `${BASE_URL}/api/panel/demo-auth?slug=${restaurant.slug}&k=${await firmaLinkPanel(restaurant.slug!)}`, qrLink, credentials: { email: email.trim().toLowerCase(), password } }),
+        html: activationWelcomeEmailHtml({ ownerName: firstName, restaurantName: restaurant.name, panelLink: `${BASE_URL}/api/panel/demo-auth?slug=${restaurant.slug}&k=${await firmaLinkPanel(restaurant.slug!)}`, qrLink, ...(existing ? {} : { credentials: { email: email.trim().toLowerCase(), password } }) }),
         purpose: "activation_welcome",
       });
     }
 
-    return NextResponse.json({ ok: true, ownerId: owner.id, passwordGenerated: password });
+    return NextResponse.json({ ok: true, ownerId: owner.id, passwordGenerated: existing ? null : password });
   } catch (error: any) {
     if (error?.code === "P2002") {
       return NextResponse.json({ error: "Email ya registrado" }, { status: 409 });

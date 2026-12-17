@@ -1008,7 +1008,7 @@
 .mk .fp-ds.cl{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 .mk .fp-mas{border:0;background:none;padding:4px 0;margin-top:2px;font-family:inherit;font-size:14px;font-weight:700;color:#44403C;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .mk .fp-lc{display:flex;align-items:center;gap:12px;margin-top:20px;padding:14px 0;border-top:1px solid var(--b2);border-bottom:1px solid var(--b2);cursor:pointer}
-.mk .fp-lc .logo,.mk .fp-lc .lgi{width:44px;height:44px}
+.mk .fp-lc .logo,.mk .fp-lc .lgi{width:44px;height:44px;border-radius:50%;object-fit:cover;flex:none}
 .mk .fp-lt{display:flex;flex-direction:column;min-width:0;flex:1;line-height:1.35}
 .mk .fp-lt b{font-size:15.5px;font-weight:700;color:#44403C}
 .mk .fp-lt span{font-size:13px;color:var(--t3)}
@@ -1255,9 +1255,9 @@
 .mk .scs .sh,.mk #mk-feed .sh{align-items:center}
 .mk .scs .sh h2,.mk #mk-feed .sh h2{font-size:clamp(21px,2.8vw,30px);letter-spacing:-.03em}
 .mk .sh-t{border:0;background:none;padding:0;font:inherit;color:inherit;letter-spacing:inherit;text-align:left;cursor:pointer}
-.mk .sh-ar{flex:none;width:40px;height:40px;border-radius:50%;border:1.5px solid #D6D3D1;background:#fff;color:#44403C;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:background .15s}
+.mk .sh-ar{flex:none;width:32px;height:32px;border-radius:50%;border:1.5px solid #D6D3D1;background:#fff;color:#44403C;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:background .15s}
 @media (hover:hover){.mk .sh-ar:hover{background:var(--b2)}}
-@media (max-width:759px){ .mk .sh-ar{border:0;width:34px;height:34px;margin-right:0;background:#F2F0EB;color:#57534E} }
+@media (max-width:759px){ .mk .sh-ar{border:0;width:28px;height:28px;margin-right:0;background:#F2F0EB;color:#57534E} }
 .mk .car .rail.sc{gap:12px}
 .mk .sc-c{flex:none;width:calc((100% - 12px) / 2.15);min-width:0;cursor:pointer;outline:0;scroll-snap-align:start}
 .mk .sc-c:focus-visible .sc-ph{outline:2px solid var(--a);outline-offset:2px}

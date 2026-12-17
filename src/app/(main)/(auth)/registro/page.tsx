@@ -88,7 +88,6 @@ function RegistroContent() {
     if (!checkDisposableEmail(form.email.trim())) return;
     if (form.password.length < 8) return setError("Mínimo 8 caracteres.");
     if (form.password !== form.confirm) return setError("Las contraseñas no coinciden.");
-    if (!form.terms) return setError("Debes aceptar los términos.");
     setLoading(true);
     if (!turnstileToken) return setError("Esperando verificación de seguridad. Intenta de nuevo en unos segundos.");
     const res = await register({ type: "user", nombre: form.nombre.trim(), email: form.email.trim(), password: form.password, comuna: "", ...(refCode && { refCode }), ...(concursoId && { concursoId }), turnstileToken } as any);
@@ -310,7 +309,7 @@ function RegistroContent() {
                 )}{emailBlockedMsg && <p style={{ fontFamily: "var(--font-body)", fontSize: "14px", color: "#e05555", marginTop: "6px", lineHeight: 1.4 }}>{emailBlockedMsg}</p>}</div>
               <div><label style={labelS}>Contraseña</label><div style={{ position: "relative" }}><input style={{ ...inputS, paddingRight: "48px" }} type={showPw ? "text" : "password"} placeholder="Mínimo 8 caracteres" value={form.password} onChange={e => set("password", e.target.value)} onFocus={fi} onBlur={fo} /><button type="button" onClick={() => setShowPw(s => !s)} style={eyeS}><OjoIcon visible={showPw} /></button></div></div>
               <div><label style={labelS}>Confirmar</label><div style={{ position: "relative" }}><input style={{ ...inputS, paddingRight: "48px" }} type={showConf ? "text" : "password"} placeholder="Repite contraseña" value={form.confirm} onChange={e => set("confirm", e.target.value)} onFocus={fi} onBlur={fo} /><button type="button" onClick={() => setShowConf(s => !s)} style={eyeS}><OjoIcon visible={showConf} /></button></div></div>
-              <label style={{ display: "flex", alignItems: "flex-start", gap: "10px", cursor: "pointer" }}><input type="checkbox" checked={form.terms} onChange={e => set("terms", e.target.checked)} style={{ accentColor: "var(--accent)", width: "18px", height: "18px", marginTop: "2px", flexShrink: 0 }} /><span style={{ fontFamily: "var(--font-body)", fontSize: "0.82rem", color: "var(--text-muted)", lineHeight: 1.5 }}>Acepto los <a href="/terminos" style={{ color: "var(--accent)", textDecoration: "none" }}>Términos</a> y <a href="/privacidad" style={{ color: "var(--accent)", textDecoration: "none" }}>Privacidad</a></span></label>
+              
               <div className="cf-turnstile" data-sitekey="0x4AAAAAAC1ee9SIwC2tB47_" data-theme="dark" style={{ display: "flex", justifyContent: "center" }} />
               <button type="submit" disabled={loading || !turnstileToken} style={{ ...btnS, opacity: loading || !turnstileToken ? 0.5 : 1 }}>{loading ? "Creando..." : "Crear cuenta gratis →"}</button>
             </form>

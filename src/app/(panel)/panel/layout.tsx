@@ -5,7 +5,6 @@ import { usePanelSession } from "@/lib/admin/usePanelSession";
 import { useBillingStatus } from "@/lib/admin/useBillingStatus";
 import { SessionContext } from "@/lib/admin/SessionContext";
 import AdminLayoutOwner from "@/components/admin/layouts/AdminLayoutOwner";
-import AceptarTerminos from "@/components/panel/AceptarTerminos";
 import AdminLayoutV2 from "@/components/admin/layouts/AdminLayoutV2";
 import ImpersonationBar from "@/components/panel/ImpersonationBar";
 import { useUiVersion } from "@/lib/admin/uiVersion";
@@ -1113,8 +1112,6 @@ function PanelLayoutInner({ children }: { children: React.ReactNode }) {
         {planModalOpen && (
           <PlanModal plan={activePlan} restaurantId={selectedRestaurantId || null} initialTab={planModalInitialTab} renewMode={planModalRenewMode} context={planModalContext} onClose={() => { setPlanModalOpen(false); setPlanModalRenewMode(false); setPlanModalContext(undefined); }} />
         )}
-        {/* Términos y condiciones: el dueño los acepta una vez por versión (el servidor decide a quién mostrarlo) */}
-        {!isDemo && <AceptarTerminos local={selectedRest?.name ?? restaurants[0]?.name ?? null} />}
       </SessionContext.Provider>
     );
   }
@@ -1147,7 +1144,6 @@ function PanelLayoutInner({ children }: { children: React.ReactNode }) {
       {planModalOpen && (
         <PlanModal plan={activePlan} restaurantId={selectedRestaurantId || null} initialTab={planModalInitialTab} renewMode={planModalRenewMode} context={planModalContext} onClose={() => { setPlanModalOpen(false); setPlanModalRenewMode(false); setPlanModalContext(undefined); }} />
       )}
-      {!isDemo && <AceptarTerminos local={selectedRest?.name ?? restaurants[0]?.name ?? null} />}
     </SessionContext.Provider>
   );
 }

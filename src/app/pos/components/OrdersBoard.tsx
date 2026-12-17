@@ -854,7 +854,6 @@ function OrderCard({
                 </button>
               </span>
             )}
-            {/* Botón de avance de etapa — mismo para pagado e impago */}
             {/* Pedido de WhatsApp por confirmar: solo Aceptar (rechazar se hace en el detalle). */}
             {waPending && (
               <button onClick={waAccept} disabled={uberBusy}
@@ -862,22 +861,8 @@ function OrderCard({
                 {uberBusy ? '…' : 'Aceptar'}
               </button>
             )}
-            {!uberPendingAccept && !waPending && next && (
-              <button
-                onClick={() => paid ? onStageChange(order, next.stage) : onBlock(order)}
-                disabled={busy}
-                style={{
-                  fontSize: isDesktop ? 13 : 12.5, fontWeight: 700, padding: isDesktop ? '7px 14px' : '7px 13px', borderRadius: 8, border: 'none',
-                  background: STAGE_COLOR[next.stage] ?? 'var(--amber)', color: '#fff',
-                  cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1,
-                  fontFamily: 'var(--sans)', flexShrink: 0, marginLeft: 'auto',
-                  display: 'inline-flex', alignItems: 'center', gap: 5, whiteSpace: 'nowrap',
-                }}
-              >
-                {busy && <span className="animate-spin" style={{ width: 14, height: 14, border: '2px solid rgba(255,255,255,0.3)', borderTopColor: '#fff', borderRadius: '50%', flexShrink: 0 }} />}
-                {busy ? 'Procesando…' : next.label + ' →'}
-              </button>
-            )}
+            {/* Listo / Enviado a reparto / Entregado ya no van en la tarjeta (dic 2026): se cambian dentro del
+                detalle del pedido (se usaban poco y llenaban la tarjeta). Las mesas mantienen su «Listo» opcional. */}
             {/* Botón Cobrar — pedido entregado pero no pagado */}
             {!paid && order.opsStage === 'delivered' && (
               <button
@@ -951,28 +936,6 @@ function OrderCard({
             {/* Solicitar repartidor externo (Uber Direct / PedidosYa) — delivery en prep/listo.
                 NO para pedidos de Uber Eats: Uber ya hace el reparto, no se pide otro courier. */}
             {!isUberEats && !waPending && <PosCourierActions order={order} restaurantId={order._branchId ?? restaurantId} uberEnabled={uberEnabled} pedidosyaEnabled={pedidosyaEnabled} onChanged={() => onCourierChanged?.()} />}
-            {/* Botón "Entregado" — cuando Delifast no tiene tracking, canceló, o en out_for_delivery sin tracking activo.
-                `!next`: si el botón de avance normal ya ofrece "Entregado" (pedido sin delifastVentaId),
-                no duplicarlo aquí. */}
-            {paid && !next && !order.uberDeliveryId && !order.pyaShippingId && (delifastNoTracking || delifastCancelled || !order.isDelivery || !order.delifastVentaId || delifastPaused) && (order.opsStage === 'out_for_delivery' || (order.opsStage === 'ready' && isDelivery && order.delifastVentaId && (delifastNoTracking || delifastCancelled))) && (
-              <button
-                onClick={() => {
-                  if (!window.confirm('¿Estás seguro que deseas marcar este pedido como entregado?')) return
-                  onStageChange(order, 'delivered')
-                }}
-                disabled={busy}
-                style={{
-                  fontSize: 13, fontWeight: 700, padding: '7px 16px', borderRadius: 8,
-                  background: '#fff', color: '#374151', border: '1.5px solid #d1d5db',
-                  cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1,
-                  fontFamily: 'var(--sans)', flexShrink: 0, marginLeft: 'auto',
-                  display: 'inline-flex', alignItems: 'center', gap: 6,
-                }}
-              >
-                {busy && <span className="animate-spin" style={{ width: 14, height: 14, border: '2px solid rgba(255,255,255,0.3)', borderTopColor: '#fff', borderRadius: '50%', flexShrink: 0 }} />}
-                {busy ? 'Procesando…' : 'Entregado →'}
-              </button>
-            )}
             </div>
           </div>
         )
@@ -1156,6 +1119,9 @@ export function OrderDetailPanel({
   const isRetiro = !isDelivery && !isDineIn
   const next = nextAction(order.opsStage, isDelivery, order.delifastVentaId, isDineIn, mesaReadyButton, !!order.uberDeliveryId || !!order.pyaShippingId)
   const lines = itemLines(order.items)
+  // Pedido de Uber Eats o WhatsApp por aceptar: primero se acepta (en la tarjeta), después se avanza de estado.
+  const rpDet = order.rawPayload && typeof order.rawPayload === 'object' && !Array.isArray(order.rawPayload) ? order.rawPayload as Record<string, unknown> : null
+  const porAceptar = !!(rpDet && (rpDet.uberPendingAccept || rpDet.waPendingAccept))
   const busy = stageBusy === order.id
   const [confirmCancel, setConfirmCancel] = useState(false)
   const [cancelReason, setCancelReason] = useState('')
@@ -1832,6 +1798,22 @@ export function OrderDetailPanel({
             >
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><path d="M20 6L9 17l-5-5"/></svg>
               {closingUnpaid ? 'Cerrando…' : 'Cerrar mesa'}
+            </button>
+          )}
+          {/* Siguiente estado (Listo / Enviado a reparto) — antes iba en la tarjeta; ahora solo aquí (dic 2026).
+              «Entregado» lo cubre el botón de abajo. Sin pagar y con cobro obligatorio, muestra el aviso de cobro. */}
+          {next && next.stage !== 'delivered' && !isDineIn && !porAceptar && (
+            <button
+              onClick={() => paid ? onStageChange(order, next.stage) : onBlock(order)}
+              disabled={busy}
+              style={{
+                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, width: '100%',
+                padding: '10px 14px', borderRadius: 10, border: 'none',
+                background: STAGE_COLOR[next.stage] ?? '#3b82f6', color: '#fff', cursor: busy ? 'wait' : 'pointer',
+                fontFamily: 'var(--sans)', fontSize: 13, fontWeight: 700, opacity: busy ? 0.6 : 1,
+              }}
+            >
+              {busy ? 'Procesando…' : next.stage === 'ready' ? 'Marcar listo' : next.label}
             </button>
           )}
           {/* Marcar entregado — solo delivery/retiro (mesa se cierra al cobrar) */}

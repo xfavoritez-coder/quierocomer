@@ -1,8 +1,7 @@
-// Términos y condiciones del servicio y política de privacidad de QuieroComer (dueño, dic 2026 · «alta oficial»).
+// Términos y condiciones del servicio y política de privacidad de QuieroComer (dueño, dic 2026).
+// Solo informativos: se publican en /terminos y /privacidad (enlazados en el pie del sitio). Por decisión del dueño
+// (17 dic 2026) no se pide aceptarlos con casilla en ninguna parte.
 // Borrador escrito en lenguaje simple: CONFIRMAR LA REDACCIÓN CON UN ABOGADO antes de darlo por definitivo.
-// Si se cambia algo de fondo, subir TERMINOS_VERSION: el panel le vuelve a pedir la aceptación a cada local y en la
-// tabla TermsAcceptance queda qué versión aceptó cada uno, cuándo, desde dónde y quién.
-// Archivo sin dependencias del servidor: lo usan las páginas públicas, el panel y las APIs de alta.
 
 export const TERMINOS_VERSION = "2026-12-17";
 export const TERMINOS_FECHA = "17 de diciembre de 2026";

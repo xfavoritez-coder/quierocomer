@@ -85,10 +85,11 @@ export default async function CrmLeadPage({ params, searchParams }: { params: Pr
   const dueno = lead.ownerName && !/ import$/i.test(lead.ownerName) ? nombrePropio(lead.ownerName.trim()) : "";
   const todasNotas = (lead.crmNotes ?? []) as CrmNota[];
   const llego = lead.sellerId ? `Terreno${lead.seller ? ` · ${lead.seller.name}` : ""}`
+    : lead.captureSource === "agregarlocal" || todasNotas.some((n) => n?.kind === "agregarlocal") ? "Formulario «Agrega tu local»"
     : lead.captureSource === "marketplace" || todasNotas.some((n) => n?.kind === "marketplace") ? "Formulario del Marketplace"
     : lead.captureSource === "panel" ? "Se registró en el panel"
     : "Subió su carta en la web";
-  const sinCarta = !lead.cartaUrl && lead.cartaType !== "PHOTO" && (lead.captureSource === "marketplace" || lead.captureSource === "panel" || !!lead.sellerId);
+  const sinCarta = !lead.cartaUrl && lead.cartaType !== "PHOTO" && (lead.captureSource === "marketplace" || lead.captureSource === "agregarlocal" || lead.captureSource === "panel" || !!lead.sellerId);
   // Cuenta: «Con cuenta» confundía (al leer la carta se le crea una cuenta que el dueño todavía no usa): solo cuenta
   // como tal si está en prueba, es cliente o ya activó su cuenta.
   const cuenta = qc && qc.nivel !== "cuenta" ? NIVEL_QC[qc.nivel].label : lead.activatedAt ? "Activó su cuenta" : qc || lead.convertedToOwnerId ? "Sin activar" : "Sin cuenta";

@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse, after } from "next/server";
-import { huellaDe, registrarAceptacion } from "@/lib/legal/aceptacion";
 import { capiPruebaLanding } from "@/lib/fbCapi";
 import { revisarAvisosDueno } from "@/lib/avisosDueno";
 import { revalidatePath } from "next/cache";
@@ -193,10 +192,6 @@ export async function POST(req: NextRequest) {
         allPhotosReferential: false,
       },
     });
-    // El formulario dice «Al continuar aceptas los términos y la política de privacidad»: queda el respaldo. La
-    // aceptación explícita (casilla) la hace el dueño al entrar a su panel por primera vez.
-    // Solo lo marca el formulario que muestra ese texto (ModalPrueba manda aceptaTerminos: true).
-    if ((body as { aceptaTerminos?: unknown }).aceptaTerminos === true) await registrarAceptacion({ restaurantId: restaurant.id, ownerId: owner.id, email: owner.email, origen: "registro", ...huellaDe(req) });
     if (esLanding) await crearCartaEjemplo(restaurant.id).catch((e) => console.error("[registrar] carta de ejemplo:", e));
     // Prueba gratis de 7 días con todos los módulos desde que se crea la cuenta (dueño, dic 2026), sin esperar a
     // que confirme el correo. Los demás orígenes (Sube tu carta, /planes) la reciben al activar su local.

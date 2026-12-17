@@ -255,17 +255,6 @@ const Como = memo(function Como({ raw }: { raw: boolean }) {
 
 export default function MarketplaceLanding({ raw = false, v0 = null }: { raw?: boolean; v0?: number | null }) {
   const im = (u: string, w = 384) => (raw ? u : `/_next/image?url=${encodeURIComponent(u)}&w=${w}&q=75`);
-  const [f, setF] = useState({ local: "", nombre: "", wa: "", email: "", web: "" });
-  const [dir, setDir] = useState<Direccion>(DIR_VACIA); // dirección del local (Google: texto, lat, lng y comuna)
-  const [pedirDir, setPedirDir] = useState(0);
-  const [carta, setCarta] = useState<"no" | "link" | "foto">("no");
-  const [link, setLink] = useState("");
-  const [files, setFiles] = useState<File[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [paso, setPaso] = useState("");
-  const [err, setErr] = useState("");
-  const [ok, setOk] = useState<null | { carta: boolean }>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
   // Tipo de comida del celular del hero: uno distinto en cada visita (se elige al cargar, así la página sigue siendo fija).
   const [v, setV] = useState<number | null>(v0);
   useEffect(() => {
@@ -280,8 +269,84 @@ export default function MarketplaceLanding({ raw = false, v0 = null }: { raw?: b
   }, [v0]);
   const vr = v == null ? null : VAR[v];
   const formRef = useRef<HTMLDivElement>(null);
-  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF((x) => ({ ...x, [k]: e.target.value }));
   const irForm = (e?: React.MouseEvent) => { e?.preventDefault(); formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }); };
+
+  return (
+    <div className="mkl">
+      <header className="mkl-top">
+        <a className="mkl-logo" href="https://quierocomer.com"><img src="/logo.png" alt="" width={26} height={26} /><span>QuieroComer</span></a>
+        <a className="mkl-btn sm gh" href={WA} target="_blank" rel="noopener noreferrer"><WaIco />Contactar</a>
+      </header>
+
+      <section className="mkl-hero">
+        <div className="mkl-hero-tx">
+          <span className="mkl-pill"><i />Pronto</span>
+          <h1>Tu local y tus platos, en un solo lugar.</h1>
+          <p>Sin comisiones, directo a ti.</p>
+          <div className="mkl-ctas">
+            <a className="mkl-btn" href="#publicar" onClick={irForm}>Publicar mi local</a>
+            <a className="mkl-btn gh" href="#como">Cómo va a funcionar</a>
+          </div>
+        </div>
+
+        <div className="mkl-vis" aria-hidden="true">
+          <div className="mkl-phone">
+            <div className="mkl-ph-top">
+              <div className="mkl-ph-q"><I n="search" s={15} c="#A8A29E" w={2.4} />{vr ? <span className="typ" key={v}>{vr.q} cerca de mí</span> : <span className="ph0">¿Qué se te antoja?</span>}</div>
+              <div className="mkl-ph-ch"><span className="on">Pide online</span><span>Abierto ahora</span><span>Ofertas</span></div>
+            </div>
+            <div className="mkl-ph-grid">
+              {vr ? vr.ds.map((d, k) => (
+                <div className="mkl-dc in" key={v + "-" + k} style={dv(k)}>
+                  <div className="ph"><img src={im(SB + d.im)} alt="" />{d.of ? <span className="of">{d.of}</span> : null}<span className="add"><I n="plus" s={14} c="#fff" w={3} /></span></div>
+                  <b>{d.n}</b>
+                  <small>{d.l} · {d.km}</small>
+                  <span className="pr">{$$(d.p)}</span>
+                </div>
+              )) : [0, 1, 2, 3].map((k) => <div className="mkl-dc sk" key={k}><div className="ph" /><b /><small /><span className="pr" /></div>)}
+            </div>
+          </div>
+          {vr ? (
+            <div className="mkl-noti" key={v}>
+              <img className="ap" src="/logo.png" alt="" />
+              <div className="tx"><div className="r1"><b>QuieroComer</b><small>ahora</small></div><strong>Nuevo pedido · {$$(vr.ds[0].p * 2)}</strong><span>2× {vr.ds[0].n} · Despacho</span></div>
+              <img className="th" src={im(SB + vr.ds[0].im, 128)} alt="" />
+            </div>
+          ) : null}
+        </div>
+      </section>
+
+      <Como raw={raw} />
+
+      <section className="mkl-sec mkl-pub" id="publicar" ref={formRef}>
+        <div className="mkl-pub-tx">
+          <h2>Publica tu local</h2>
+          <p>Déjanos tus datos y te contactamos para contarte cómo entrar antes del lanzamiento.</p>
+        </div>
+
+        <PublicarLocalForm origen="marketplace" />
+      </section>
+
+      <footer className="mkl-ft">QuieroComer · Hecho en Chile</footer>
+    </div>
+  );
+}
+
+/** Formulario «Publica tu local» (tarjeta con datos, dirección y carta). Lo usan /marketplace y /agregarlocal
+ *  (dueño, dic 2026: «Agrega tu local» con el mismo diseño). `origen` queda anotado en el CRM. */
+export function PublicarLocalForm({ origen = "marketplace", boton = "Publicar mi local" }: { origen?: "marketplace" | "agregarlocal"; boton?: string }) {
+  const [f, setF] = useState({ local: "", nombre: "", wa: "", email: "", web: "" });
+  const [dir, setDir] = useState<Direccion>(DIR_VACIA); // dirección del local (Google: texto, lat, lng y comuna)
+  const [pedirDir, setPedirDir] = useState(0);
+  const [carta, setCarta] = useState<"no" | "link" | "foto">("no");
+  const [link, setLink] = useState("");
+  const [files, setFiles] = useState<File[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [paso, setPaso] = useState("");
+  const [err, setErr] = useState("");
+  const [ok, setOk] = useState<null | { carta: boolean }>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF((x) => ({ ...x, [k]: e.target.value }));
 
   const elegirFotos = (e: React.ChangeEvent<HTMLInputElement>) => {
     const nuevos = Array.from(e.target.files || []);
@@ -355,7 +420,7 @@ export default function MarketplaceLanding({ raw = false, v0 = null }: { raw?: b
       }
       // 2) Al CRM como «nuevo» (o nota en el lead de la carta).
       setPaso("Enviando…");
-      const r = await fetch("/api/public/marketplace-lead", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ local: f.local, nombre: f.nombre, whatsapp: wa, email: f.email, comuna: dir.comuna, direccion: dir.texto.trim(), lat: dir.lat, lng: dir.lng, placeId: dir.placeId, web: f.web, leadId, nota }) });
+      const r = await fetch("/api/public/marketplace-lead", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ origen, local: f.local, nombre: f.nombre, whatsapp: wa, email: f.email, comuna: dir.comuna, direccion: dir.texto.trim(), lat: dir.lat, lng: dir.lng, placeId: dir.placeId, web: f.web, leadId, nota }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error || "No pudimos enviar tus datos. Intenta de nuevo.");
       setOk({ carta: !!leadId });
@@ -367,107 +432,51 @@ export default function MarketplaceLanding({ raw = false, v0 = null }: { raw?: b
   };
 
   return (
-    <div className="mkl">
-      <header className="mkl-top">
-        <a className="mkl-logo" href="https://quierocomer.com"><img src="/logo.png" alt="" width={26} height={26} /><span>QuieroComer</span></a>
-        <a className="mkl-btn sm gh" href={WA} target="_blank" rel="noopener noreferrer"><WaIco />Contactar</a>
-      </header>
-
-      <section className="mkl-hero">
-        <div className="mkl-hero-tx">
-          <span className="mkl-pill"><i />Pronto</span>
-          <h1>Tu local y tus platos, en un solo lugar.</h1>
-          <p>Sin comisiones, directo a ti.</p>
-          <div className="mkl-ctas">
-            <a className="mkl-btn" href="#publicar" onClick={irForm}>Publicar mi local</a>
-            <a className="mkl-btn gh" href="#como">Cómo va a funcionar</a>
+    <div className="mkl-card">
+      {ok ? (
+        <div className="mkl-ok">
+          <span className="ic"><I n="check" s={28} c="#15803D" w={2.8} /></span>
+          <h3>¡Listo, {f.nombre.trim().split(" ")[0]}!</h3>
+          <p>{ok.carta ? "Recibimos tus datos y tu carta. Te llegará un correo cuando esté lista, y te escribiremos por WhatsApp para contarte los próximos pasos." : "Recibimos tus datos. Te escribiremos por WhatsApp para contarte los próximos pasos."}</p>
+        </div>
+      ) : (
+        <form onSubmit={enviar} noValidate>
+          <label>Nombre del local<input value={f.local} onChange={set("local")} autoComplete="organization" placeholder="Ej: Sushi del Barrio" /></label>
+          <div className="mkl-dir">
+            <label htmlFor="mkl-dir">Dirección del local</label>
+            <DireccionInput id="mkl-dir" value={dir} onChange={(d) => { setDir(d); if (d.lat != null) setErr(""); }} pedir={pedirDir} placeholder="Calle y número, comuna" />
           </div>
-        </div>
-
-        <div className="mkl-vis" aria-hidden="true">
-          <div className="mkl-phone">
-            <div className="mkl-ph-top">
-              <div className="mkl-ph-q"><I n="search" s={15} c="#A8A29E" w={2.4} />{vr ? <span className="typ" key={v}>{vr.q} cerca de mí</span> : <span className="ph0">¿Qué se te antoja?</span>}</div>
-              <div className="mkl-ph-ch"><span className="on">Pide online</span><span>Abierto ahora</span><span>Ofertas</span></div>
-            </div>
-            <div className="mkl-ph-grid">
-              {vr ? vr.ds.map((d, k) => (
-                <div className="mkl-dc in" key={v + "-" + k} style={dv(k)}>
-                  <div className="ph"><img src={im(SB + d.im)} alt="" />{d.of ? <span className="of">{d.of}</span> : null}<span className="add"><I n="plus" s={14} c="#fff" w={3} /></span></div>
-                  <b>{d.n}</b>
-                  <small>{d.l} · {d.km}</small>
-                  <span className="pr">{$$(d.p)}</span>
-                </div>
-              )) : [0, 1, 2, 3].map((k) => <div className="mkl-dc sk" key={k}><div className="ph" /><b /><small /><span className="pr" /></div>)}
-            </div>
+          <label>Tu nombre<input value={f.nombre} onChange={set("nombre")} autoComplete="name" placeholder="Nombre y apellido" /></label>
+          <div className="mkl-2">
+            <label>WhatsApp<span className="mkl-wa"><em>+56</em><input value={f.wa} onChange={set("wa")} inputMode="tel" autoComplete="tel-national" placeholder="9 1234 5678" /></span></label>
+            <label>Correo<input value={f.email} onChange={set("email")} type="email" inputMode="email" autoComplete="email" placeholder="tu@correo.cl" /></label>
           </div>
-          {vr ? (
-            <div className="mkl-noti" key={v}>
-              <img className="ap" src="/logo.png" alt="" />
-              <div className="tx"><div className="r1"><b>QuieroComer</b><small>ahora</small></div><strong>Nuevo pedido · {$$(vr.ds[0].p * 2)}</strong><span>2× {vr.ds[0].n} · Despacho</span></div>
-              <img className="th" src={im(SB + vr.ds[0].im, 128)} alt="" />
+          <input className="mkl-hp" tabIndex={-1} autoComplete="off" value={f.web} onChange={set("web")} aria-hidden="true" />
+
+          <div className="mkl-carta">
+            <b>Tu carta <small>(recomendado)</small></b>
+            <div className="mkl-seg" role="radiogroup" aria-label="Tu carta">
+              <button type="button" className={carta === "link" ? "on" : ""} onClick={() => setCarta("link")}><I n="link" s={15} />Link</button>
+              <button type="button" className={carta === "foto" ? "on" : ""} onClick={() => setCarta("foto")}><I n="photo" s={15} />Fotos o PDF</button>
+              <button type="button" className={carta === "no" ? "on" : ""} onClick={() => setCarta("no")}>Después</button>
             </div>
-          ) : null}
-        </div>
-      </section>
-
-      <Como raw={raw} />
-
-      <section className="mkl-sec mkl-pub" id="publicar" ref={formRef}>
-        <div className="mkl-pub-tx">
-          <h2>Publica tu local</h2>
-          <p>Déjanos tus datos y te contactamos para contarte cómo entrar antes del lanzamiento.</p>
-        </div>
-
-        <div className="mkl-card">
-          {ok ? (
-            <div className="mkl-ok">
-              <span className="ic"><I n="check" s={28} c="#15803D" w={2.8} /></span>
-              <h3>¡Listo, {f.nombre.trim().split(" ")[0]}!</h3>
-              <p>{ok.carta ? "Recibimos tus datos y tu carta. Te llegará un correo cuando esté lista, y te escribiremos por WhatsApp para contarte los próximos pasos." : "Recibimos tus datos. Te escribiremos por WhatsApp para contarte los próximos pasos."}</p>
-            </div>
-          ) : (
-            <form onSubmit={enviar} noValidate>
-              <label>Nombre del local<input value={f.local} onChange={set("local")} autoComplete="organization" placeholder="Ej: Sushi del Barrio" /></label>
-              <div className="mkl-dir">
-                <label htmlFor="mkl-dir">Dirección del local</label>
-                <DireccionInput id="mkl-dir" value={dir} onChange={(d) => { setDir(d); if (d.lat != null) setErr(""); }} pedir={pedirDir} placeholder="Calle y número, comuna" />
-              </div>
-              <label>Tu nombre<input value={f.nombre} onChange={set("nombre")} autoComplete="name" placeholder="Nombre y apellido" /></label>
-              <div className="mkl-2">
-                <label>WhatsApp<span className="mkl-wa"><em>+56</em><input value={f.wa} onChange={set("wa")} inputMode="tel" autoComplete="tel-national" placeholder="9 1234 5678" /></span></label>
-                <label>Correo<input value={f.email} onChange={set("email")} type="email" inputMode="email" autoComplete="email" placeholder="tu@correo.cl" /></label>
-              </div>
-              <input className="mkl-hp" tabIndex={-1} autoComplete="off" value={f.web} onChange={set("web")} aria-hidden="true" />
-
-              <div className="mkl-carta">
-                <b>Tu carta <small>(recomendado)</small></b>
-                <div className="mkl-seg" role="radiogroup" aria-label="Tu carta">
-                  <button type="button" className={carta === "link" ? "on" : ""} onClick={() => setCarta("link")}><I n="link" s={15} />Link</button>
-                  <button type="button" className={carta === "foto" ? "on" : ""} onClick={() => setCarta("foto")}><I n="photo" s={15} />Fotos o PDF</button>
-                  <button type="button" className={carta === "no" ? "on" : ""} onClick={() => setCarta("no")}>Después</button>
-                </div>
-                {carta === "link" ? <input value={link} onChange={(e) => setLink(e.target.value)} inputMode="url" placeholder="Link de tu carta, Instagram o tienda" /> : null}
-                {carta === "foto" ? (
-                  <>
-                    <input ref={fileRef} type="file" multiple accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.pdf" onChange={elegirFotos} hidden />
-                    <button type="button" className="mkl-drop" onClick={() => fileRef.current?.click()}><I n="upload" s={18} c="#A86E00" w={2.4} />{files.length ? "Agregar más fotos" : "Elegir fotos o PDF"}</button>
-                    {files.length ? (
-                      <div className="mkl-files">{files.map((x, i) => <span key={x.name + i}>{x.name}<button type="button" aria-label={`Quitar ${x.name}`} onClick={() => setFiles((a) => a.filter((_, j) => j !== i))}><I n="x" s={12} w={2.6} /></button></span>)}</div>
-                    ) : null}
-                  </>
+            {carta === "link" ? <input value={link} onChange={(e) => setLink(e.target.value)} inputMode="url" placeholder="Link de tu carta, Instagram o tienda" /> : null}
+            {carta === "foto" ? (
+              <>
+                <input ref={fileRef} type="file" multiple accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.pdf" onChange={elegirFotos} hidden />
+                <button type="button" className="mkl-drop" onClick={() => fileRef.current?.click()}><I n="upload" s={18} c="#A86E00" w={2.4} />{files.length ? "Agregar más fotos" : "Elegir fotos o PDF"}</button>
+                {files.length ? (
+                  <div className="mkl-files">{files.map((x, i) => <span key={x.name + i}>{x.name}<button type="button" aria-label={`Quitar ${x.name}`} onClick={() => setFiles((a) => a.filter((_, j) => j !== i))}><I n="x" s={12} w={2.6} /></button></span>)}</div>
                 ) : null}
-                {carta !== "no" ? <small className="mkl-note">La convertimos en una carta digital con fotos y te avisamos por correo cuando esté lista.</small> : null}
-              </div>
+              </>
+            ) : null}
+            {carta !== "no" ? <small className="mkl-note">La convertimos en una carta digital con fotos y te avisamos por correo cuando esté lista.</small> : null}
+          </div>
 
-              {err ? <div className="mkl-err" role="alert">{err}</div> : null}
-              <button className="mkl-btn full" type="submit" disabled={busy}>{busy ? paso || "Enviando…" : "Publicar mi local"}</button>
-            </form>
-          )}
-        </div>
-      </section>
-
-      <footer className="mkl-ft">QuieroComer · Hecho en Chile</footer>
+          {err ? <div className="mkl-err" role="alert">{err}</div> : null}
+          <button className="mkl-btn full" type="submit" disabled={busy}>{busy ? paso || "Enviando…" : boton}</button>
+        </form>
+      )}
     </div>
   );
 }

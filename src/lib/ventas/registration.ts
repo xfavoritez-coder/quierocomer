@@ -110,7 +110,6 @@ export function validateForm(f: RegistrationForm): string | null {
   if (!f.ownerPhone || f.ownerPhone.replace(/\D/g, "").length < 8) return "Revisa tu teléfono o WhatsApp";
   if (f.rut && !rutOk(f.rut)) return "Revisa el RUT (ej: 76.123.456-7)";
   if (!f.planId && !f.addonIds?.length) return "Elige un plan o al menos un módulo";
-  if (!f.acceptTerms) return "Debes aceptar los términos";
   return null;
 }
 
