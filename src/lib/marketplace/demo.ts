@@ -68,7 +68,7 @@ export interface MkPlato {
   hh: boolean; // precio de happy hour
   // Etiquetas para «Mis gustos» (dic 2026): tipo de plato, cocina, «picante», «dulce» y la dieta que vio la IA
   // («vegano», «vegetariano»), separadas por «|». Salen de DishTaxonomia (src/lib/taxonomia/barrido.ts) y de
-  // Dish.isSpicy. Solo viene si hay alguna.
+  // Dish.isSpicy / Dish.isGlutenFree («sin gluten»). Solo viene si hay alguna.
   tg?: string;
 }
 
@@ -318,9 +318,11 @@ async function construir(): Promise<MkData> {
 async function etiquetar(platos: MkPlato[]): Promise<void> {
   const ids = platos.map((d) => d.id);
   if (!ids.length) return;
-  const [filas, picantes] = await Promise.all([
+  const [filas, picantes, sinGluten] = await Promise.all([
     prisma.$queryRaw<{ dishId: string; datos: unknown }[]>`SELECT "dishId", "datos" FROM "DishTaxonomia" WHERE "estado" = 'ok' AND "dishId" = ANY(${ids}::text[])`.catch(() => []),
     prisma.dish.findMany({ where: { id: { in: ids }, isSpicy: true }, select: { id: true } }).catch(() => [] as { id: string }[]),
+    // Sin gluten (dic 2026): lo marca el local en el plato (Dish.isGlutenFree).
+    prisma.dish.findMany({ where: { id: { in: ids }, isGlutenFree: true }, select: { id: true } }).catch(() => [] as { id: string }[]),
   ]);
   const lista = (x: unknown) => (Array.isArray(x) ? x.filter((y): y is string => typeof y === "string") : []);
   const tg = new Map<string, Set<string>>();
@@ -334,6 +336,7 @@ async function etiquetar(platos: MkPlato[]): Promise<void> {
     else if (d.dieta === "VEGETARIAN") sumar(f.dishId, "vegetariano");
   }
   for (const x of picantes) sumar(x.id, "picante");
+  for (const x of sinGluten) sumar(x.id, "sin gluten");
   for (const d of platos) { const c = tg.get(d.id); if (c?.size) d.tg = [...c].join("|"); }
 }
 

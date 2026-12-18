@@ -13,6 +13,8 @@ export interface Gustos {
   dulce: Nivel;
   picante: Nivel;
   dieta: Dieta;
+  /** Celíaco: prefiere platos sin gluten (dic 2026). Va aparte de la dieta (puede ser vegano y celíaco). */
+  sg?: boolean;
   /** Cuándo lo contestó (ms). */
   t: number;
 }
@@ -36,5 +38,5 @@ export function limpiarGustos(x: unknown): Gustos | null {
   const tipos = textos(o.tipos, 20);
   const dieta: Dieta = o.dieta === "vegetariano" || o.dieta === "vegano" ? o.dieta : "todo";
   const t = typeof o.t === "number" && Number.isFinite(o.t) && o.t > 0 ? Math.floor(o.t) : Date.now();
-  return { v: 1, tipos, platos: textos(o.platos, 30), dulce: nivel(o.dulce), picante: nivel(o.picante), dieta, t };
+  return { v: 1, tipos, platos: textos(o.platos, 30), dulce: nivel(o.dulce), picante: nivel(o.picante), dieta, ...(o.sg === true ? { sg: true } : {}), t };
 }

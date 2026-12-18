@@ -1,18 +1,15 @@
 "use client";
 // «Mis gustos» de /demo (dueño, dic 2026): un cuestionario corto tipo Pinterest para armar el inicio de cada persona.
-//  1. ¿Qué te gusta comer? Fotos de comidas reales de QuieroComer; elige 3 o más.
-//  2. ¿Cómo te gusta? Lo dulce y lo picante.
-//  3. ¿Cómo comes? Como de todo, vegetariano o vegano.
+//  1. ¿Qué te gusta comer? Fotos de comidas reales de QuieroComer; elige las que quieras (con una basta).
+//  2. ¿Cómo comes? Como de todo, vegetariano o vegano, y si es celíaco (sin gluten).
+// Lo dulce y lo picante ya no se preguntan (dueño, dic 2026): se aprenden de lo que abre y agrega (MarketplaceDemo).
 // Se guarda en el navegador y, si inició sesión, en su cuenta (lo maneja MarketplaceDemo). Se puede cambiar cuando
 // quiera desde «Mis gustos» (menú y cuenta).
 import { useState } from "react";
-import type { Dieta, Gustos, Nivel } from "@/lib/marketplace/gustos";
+import type { Dieta, Gustos } from "@/lib/marketplace/gustos";
 
 export type OpcionGusto = { k: string; n: string; im: string };
 
-const MIN = 3;
-const DULCE: [Nivel, string][] = [[0, "Poco"], [1, "Normal"], [2, "Me encanta"]];
-const PICANTE: [Nivel, string][] = [[0, "Nada"], [1, "Un poco"], [2, "Mucho"]];
 const DIETAS: [Dieta, string][] = [
   ["todo", "Como de todo"],
   ["vegetariano", "Vegetariano"],
@@ -39,20 +36,19 @@ export default function GustosDemo({ opciones, inicial, onListo, onOmitir }: {
 }) {
   const [paso, setPaso] = useState(0);
   const [tipos, setTipos] = useState<string[]>(() => (inicial?.tipos || []).filter((k) => opciones.some((o) => o.k === k)));
-  const [dulce, setDulce] = useState<Nivel>(inicial?.dulce ?? 1);
-  const [picante, setPicante] = useState<Nivel>(inicial?.picante ?? 1);
   const [dieta, setDieta] = useState<Dieta>(inicial?.dieta ?? "todo");
+  const [sg, setSg] = useState(!!inicial?.sg);
   const tog = (k: string) => setTipos((t) => (t.includes(k) ? t.filter((x) => x !== k) : [...t, k]));
-  const listo = () => onListo({ v: 1, tipos, platos: [], dulce, picante, dieta, t: Date.now() });
-  const falta = Math.max(0, MIN - tipos.length);
+  // Lo dulce y lo picante se mantienen como estaban (los aprende el inicio con el uso).
+  const listo = () => onListo({ v: 1, tipos, platos: [], dulce: inicial?.dulce ?? 1, picante: inicial?.picante ?? 1, dieta, ...(sg ? { sg: true } : {}), t: Date.now() });
 
   return (
     <div className="gu">
-      <div className="gu-pg" aria-hidden="true">{[0, 1, 2].map((i) => <span key={i} className={i <= paso ? "on" : ""} />)}</div>
+      <div className="gu-pg" aria-hidden="true">{[0, 1].map((i) => <span key={i} className={i <= paso ? "on" : ""} />)}</div>
       {paso === 0 ? (
         <>
           <h2>¿Qué te gusta comer?</h2>
-          <p>Elige {MIN} o más y armamos tu inicio con lo que te gusta.</p>
+          <p>Elige una o varias. Armamos tu inicio con eso.</p>
           <div className="gu-gr">
             {opciones.map((o) => {
               const on = tipos.includes(o.k);
@@ -64,19 +60,6 @@ export default function GustosDemo({ opciones, inicial, onListo, onOmitir }: {
                 </button>
               );
             })}
-          </div>
-        </>
-      ) : paso === 1 ? (
-        <>
-          <h2>¿Cómo te gusta?</h2>
-          <p>Así te mostramos más de lo que disfrutas y menos de lo que no.</p>
-          <h3>Lo dulce</h3>
-          <div className="gu-sg" role="radiogroup" aria-label="Lo dulce">
-            {DULCE.map(([v, t]) => <button type="button" key={v} role="radio" aria-checked={dulce === v} className={dulce === v ? "on" : ""} onClick={() => setDulce(v)}>{t}</button>)}
-          </div>
-          <h3>Lo picante</h3>
-          <div className="gu-sg" role="radiogroup" aria-label="Lo picante">
-            {PICANTE.map(([v, t]) => <button type="button" key={v} role="radio" aria-checked={picante === v} className={picante === v ? "on" : ""} onClick={() => setPicante(v)}>{t}</button>)}
           </div>
         </>
       ) : (
@@ -92,14 +75,18 @@ export default function GustosDemo({ opciones, inicial, onListo, onOmitir }: {
               </button>
             ))}
           </div>
+          <button type="button" role="switch" aria-checked={sg} className={`gu-sgl${sg ? " on" : ""}`} onClick={() => setSg((x) => !x)}>
+            <span><b>Soy celíaco</b><small>Te mostramos primero lo que es sin gluten</small></span>
+            <i aria-hidden="true" />
+          </button>
         </>
       )}
       <div className="gu-ft">
         {paso > 0 ? <button type="button" className="gh" onClick={() => setPaso((p) => p - 1)}>Atrás</button>
           : onOmitir ? <button type="button" className="gh" onClick={onOmitir}>Ahora no</button> : <span />}
-        {paso < 2 ? (
-          <button type="button" className="btn" disabled={paso === 0 && falta > 0} onClick={() => setPaso((p) => p + 1)}>
-            {paso === 0 && falta > 0 ? `Elige ${falta} más` : "Siguiente"}
+        {paso < 1 ? (
+          <button type="button" className="btn" disabled={!tipos.length} onClick={() => setPaso((p) => p + 1)}>
+            {tipos.length ? "Siguiente" : "Elige al menos una"}
           </button>
         ) : <button type="button" className="btn" onClick={listo}>Listo</button>}
       </div>

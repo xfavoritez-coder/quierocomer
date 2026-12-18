@@ -16,7 +16,7 @@ import { computeDistanceFee, type DeliveryConfig } from "@/lib/ecommerce/deliver
 import { loadGoogleMaps } from "@/lib/ecommerce/useGoogleMaps";
 import GMapa, { type GPin } from "./GMapa";
 import GustosDemo, { type OpcionGusto } from "./GustosDemo";
-import { COCINAS, limpiarGustos, type Gustos } from "@/lib/marketplace/gustos";
+import { COCINAS, limpiarGustos, type Gustos, type Nivel } from "@/lib/marketplace/gustos";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type GAny = any;
@@ -142,6 +142,27 @@ function Ic({ n, s = 18, c = "currentColor", w = 2 }: { n: string; s?: number; c
 // Llamita de «Más pedido» (pastilla de vidrio sobre la foto y pastilla ámbar suave en resultados por antojo).
 const Fire = ({ s = 12 }: { s?: number }) => <svg width={s} height={s} viewBox="0 0 24 24" style={{ flex: "none" }} aria-hidden="true"><path fill="#FEAC01" d="M12.6 2.2c.4 3 2.8 4.6 4.2 6.9 2.1 3.4.9 9.2-4.6 10.4-4.8.6-8.2-3-7.5-7.2.3-2.1 1.5-3.6 2.8-4.6.1 1.7.9 3 2.1 3.5-.6-3.5.8-6.6 3-9z" /></svg>;
 const Leaf = () => <svg className="lf" width="12" height="12" viewBox="0 0 24 24" style={{ flex: "none" }}><path fill="#16A34A" d="M21 3C10 3 4 8.5 4 16.5c0 1.3.2 2.5.5 3.5.8-3.6 3.6-7.6 9.5-10.5-4.6 3.4-7 7.3-7.8 11 1 .3 2 .5 3.1.5C17 21 21 14 21 3z" /></svg>;
+// Ají (picante) y espiga tachada (sin gluten), junto al nombre del plato como la hojita vegana (dic 2026).
+const Aji = () => <svg width="12" height="12" viewBox="0 0 24 24" style={{ flex: "none" }} aria-hidden="true"><path fill="#DC2626" d="M17.6 6.3c1.9 1.1 2.8 3.3 2.1 5.7-1.3 4.6-6.5 8.8-13.9 9.9-1 .1-1.4-1.1-.6-1.6 4.2-2.6 6.3-5.6 7.3-9.4.6-2.4 2.9-4.4 5.1-4.6Z" /><path fill="none" stroke="#16A34A" strokeWidth="2" strokeLinecap="round" d="M16.8 6.4c.1-1.6.9-2.9 2.4-3.6" /></svg>;
+const SinGluten = () => <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#B45309" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flex: "none" }} aria-hidden="true"><path d="M12 22V8" /><path d="M12 12c-2.5 0-4-1.6-4-4 2.5 0 4 1.6 4 4Zm0 0c2.5 0 4-1.6 4-4-2.5 0-4 1.6-4 4Zm0 5c-2.5 0-4-1.6-4-4 2.5 0 4 1.6 4 4Zm0 0c2.5 0 4-1.6 4-4-2.5 0-4 1.6-4 4ZM12 8c-1-1-1.2-3 0-5 1.2 2 1 4 0 5Z" /><path d="m3 3 18 18" /></svg>;
+const SG_RE = /sin gluten|gluten free|libre de gluten|celiac/;
+const CON_GLUTEN = /pizza|pasta|lasagna|lasana|ravioli|noqui|spaghetti|fettuccine|sandwich|sanguche|hamburguesa|burger|empanada|completo|hot dog|churrasco|barros|pan |tostada|croissant|medialuna|queque|kuchen|torta|brownie|galleta|cookie|waffle|panqueque|apanad|tempura|frito|wrap|quesadilla|gyoza|ramen|udon/;
+const tgDe = (d: { tg?: string }) => (d.tg ? norm(d.tg).split("|") : []);
+// Picante y sin gluten: por las etiquetas (IA o marcado por el local) o por el texto del plato. Se calcula una vez por plato.
+const marcaCache = new WeakMap<object, [boolean, boolean]>();
+const pgDe = (d: { tg?: string; n: string; ds: string }): [boolean, boolean] => {
+  let r = marcaCache.get(d);
+  if (!r) { const t = tgDe(d), x = norm(d.n + " " + d.ds); r = [t.includes("picante") || PICANTE_RE.test(x), t.includes("sin gluten") || SG_RE.test(x)]; marcaCache.set(d, r); }
+  return r;
+};
+const esPicante = (d: { tg?: string; n: string; ds: string }) => pgDe(d)[0];
+const esSinGluten = (d: { tg?: string; n: string; ds: string }) => pgDe(d)[1];
+/** Marcas junto al nombre: vegano/vegetariano, picante y sin gluten. null si no tiene ninguna. */
+const marcas = (d: { tg?: string; n: string; ds: string; dt: string }) => {
+  const v = d.dt === "VEGAN" ? "Vegano" : d.dt === "VEGETARIAN" ? "Vegetariano" : "", p = esPicante(d), g = esSinGluten(d);
+  if (!v && !p && !g) return null;
+  return <>{v ? <span className="hv" title={v} aria-label={v} role="img"><Leaf /></span> : null}{p ? <span className="hv" title="Picante" aria-label="Picante" role="img"><Aji /></span> : null}{g ? <span className="hv" title="Sin gluten" aria-label="Sin gluten" role="img"><SinGluten /></span> : null}</>;
+};
 // Íconos rellenos de un solo color para el modo (moto, bolsa, persona caminando) del círculo del encabezado.
 const ICF: Record<string, string> = {
   bike: '<circle cx="5.5" cy="17.5" r="3"/><circle cx="18.5" cy="17.5" r="3"/><path d="M14.2 5.5h2.6c.5 0 .9.3 1 .8l1.6 6.9c-1.9.3-3.4 1.8-3.7 3.8H9.5C9.2 14.6 7.6 13 5.6 13H3.5c0-1.7 1.3-3 3-3h3.8l1.3 3.3h3.1L16 7.6h-1.8z"/><rect x="4.5" y="7.6" width="6" height="2" rx="1"/>',
@@ -926,9 +947,8 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   // Nombre del plato; si es vegano o vegetariano, una hojita verde a la derecha (sin etiqueta sobre la foto, dueño dic 2026).
   const nombre = (d: MkPlato, onClick?: () => void) => {
     const h = <h4 onClick={onClick} style={onClick ? { cursor: "pointer" } : undefined}>{d.n}</h4>;
-    if (d.dt !== "VEGAN" && d.dt !== "VEGETARIAN") return h;
-    const t = d.dt === "VEGAN" ? "Vegano" : "Vegetariano";
-    return <div className="nv">{h}<span className="hv" title={t} aria-label={t} role="img"><Leaf /></span></div>;
+    const m = marcas(d);
+    return m ? <div className="nv">{h}{m}</div> : h;
   };
   // Ficha de plato (dic 2026, QuieroComer + toque Airbnb): foto cuadrada grande sin marco, nombre y precio.
   // Sin el nombre del local: somos un buscador de platos; quién lo prepara se ve al entrar al plato.
@@ -1147,8 +1167,35 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   // vegana (lo que no come baja harto, pero no desaparece: para eso están los filtros). Se usa en «Para ti», en el muro,
   // en «¿Qué se te antoja?» y en las secciones personales.
   const tgs = useMemo(() => { const m = new Map<string, string[]>(); for (const d of data.platos) if (d.tg) m.set(d.id, norm(d.tg).split("|")); return m; }, [data.platos]);
+  // ── Lo dulce y lo picante se aprenden con el uso (dueño, dic 2026: ya no se preguntan) ──
+  // Se miran los últimos platos que abrió (1), agregó al carrito (2) y pidió (3). Si con al menos 8 puntos de uso lo
+  // dulce (o lo picante) aparece bastante más que en la carta general, sube a «mucho»; si con 15 o más casi no aparece,
+  // baja a «poco». Con menos uso queda lo que estaba guardado. Se guarda en su perfil (navegador y cuenta).
+  const aprendido = useMemo(() => {
+    const ws = new Map<string, number>();
+    abiertos.slice(0, 40).forEach((x) => ws.set(x.id, (ws.get(x.id) || 0) + 1));
+    gusto.slice(0, 30).forEach((id) => ws.set(id, (ws.get(id) || 0) + 2));
+    pedidos.slice(0, 10).forEach((p) => p.it.forEach((x) => ws.set(x.id, (ws.get(x.id) || 0) + 3)));
+    let n = 0, nd = 0, np = 0;
+    for (const [id, w] of ws) {
+      const d = porId.get(id); if (!d) continue;
+      n += w; if ((tgs.get(d.id) || []).includes("dulce") || antIdx.get(d.id) === 9) nd += w; if (esPicante(d)) np += w;
+    }
+    if (n < 8) return null;
+    const base = data.platos.filter((d) => d.im), bd = Math.max(0.02, base.filter((d) => (tgs.get(d.id) || []).includes("dulce") || antIdx.get(d.id) === 9).length / (base.length || 1)), bp = Math.max(0.02, base.filter(esPicante).length / (base.length || 1));
+    const nivel = (r: number, b: number): Nivel => (r / n >= b * 1.8 ? 2 : n >= 15 && r / n <= b * 0.35 ? 0 : 1);
+    return { dulce: nivel(nd, bd), picante: nivel(np, bp) };
+  }, [abiertos, gusto, pedidos, porId, tgs, antIdx, data.platos]);
+  const perfilEf = useMemo<Gustos | null>(() => (perfil ? (aprendido ? { ...perfil, ...aprendido } : perfil) : null), [perfil, aprendido]);
+  useEffect(() => {
+    if (!perfil || !aprendido || (perfil.dulce === aprendido.dulce && perfil.picante === aprendido.picante)) return;
+    const g = { ...perfil, ...aprendido, t: Date.now() };
+    setPerfil(g); guardar("qc-demo-perfil", g);
+    if (cta) subirGustos(g);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aprendido]);
   const ajusteG = useMemo(() => {
-    const g = perfil;
+    const g = perfilEf;
     if (!g) return null;
     const ants = new Set(g.tipos.map((k) => ANTOJOS.findIndex(([, kk]) => kk === k)).filter((i) => i >= 0));
     const palabras = g.tipos.map((k) => norm(k.startsWith("c:") ? k.slice(2) : k));
@@ -1163,9 +1210,11 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
       else if (g.dieta === "vegetariano") x += vege ? 1 : -2.2;
       if (pic) x += g.picante === 0 ? -2.2 : g.picante === 2 ? 1.3 : 0;
       if (dul) x += g.dulce === 0 ? -2.6 : g.dulce === 2 ? 1.3 : 0;
+      // Celíaco: lo sin gluten sube; lo que casi siempre lleva gluten (masas, pan, apanados) baja harto.
+      if (g.sg) x += esSinGluten(d) ? 2 : CON_GLUTEN.test(norm(d.n + " " + d.cat)) ? -2.6 : 0;
       return x;
     };
-  }, [perfil, tgs, antIdx]);
+  }, [perfilEf, tgs, antIdx]);
   // Señales de esta persona: lo que pidió (pesa más, y lo más reciente más) y lo que agregó al carrito.
   const senal = useMemo(() => {
     const m = new Map<string, number>();
@@ -1308,8 +1357,8 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   const [momento, setMomento] = useState<Momento>(() => momentoDe(data.generado));
   // Orden de las secciones de la hora: «Algo dulce» no sale con lo dulce en «poco» y sube al segundo lugar con «mucho».
   const ordenSec = (() => {
-    const o = MOMENTO[momento].sec.filter((k) => !(k === "dulce" && perfil?.dulce === 0));
-    return perfil?.dulce === 2 && o.includes("dulce") ? [...o.filter((k) => k === "mas"), "dulce", ...o.filter((k) => k !== "mas" && k !== "dulce")] : o;
+    const o = MOMENTO[momento].sec.filter((k) => !(k === "dulce" && perfilEf?.dulce === 0));
+    return perfilEf?.dulce === 2 && o.includes("dulce") ? [...o.filter((k) => k === "mas"), "dulce", ...o.filter((k) => k !== "mas" && k !== "dulce")] : o;
   })();
   useEffect(() => {
     const act = () => { const m = momentoDe(new Date().toISOString()); setMomento((x) => (x === m ? x : m)); };
@@ -1439,8 +1488,8 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     const idx = (k: string) => ANTOJOS.findIndex(([, kk]) => kk === k);
     const si = new Set(M.si.map(idx)), no = new Set(M.no.map(idx));
     // Con lo dulce en «poco» los postres no calzan con la hora; en «mucho», siempre calzan.
-    if (perfil?.dulce === 0) { si.delete(idx("postre")); no.add(idx("postre")); }
-    else if (perfil?.dulce === 2) { no.delete(idx("postre")); si.add(idx("postre")); }
+    if (perfilEf?.dulce === 0) { si.delete(idx("postre")); no.add(idx("postre")); }
+    else if (perfilEf?.dulce === 2) { no.delete(idx("postre")); si.add(idx("postre")); }
     const pop = data.pop || {};
     const ga = new Map<number, number>();
     for (const [id, w] of senal) { const a = antIdx.get(id) ?? -1; if (a >= 0) ga.set(a, (ga.get(a) || 0) + w); }
@@ -1487,7 +1536,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     }
     return { titulo, rondas, reserva: resto.filter((d) => !nombres.has(norm(d.n))) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data.platos, data.pop, data.generado, L, mode, momento, senal, antIdx, hf, soloPedir, ajusteG, perfil?.dulce]);
+  }, [data.platos, data.pop, data.generado, L, mode, momento, senal, antIdx, hf, soloPedir, ajusteG, perfilEf?.dulce]);
   // Las rondas que se ven: si alguna foto no cargó, su lugar lo toma otro plato de la reserva (sin repetir tipo ni marca
   // en la ronda, y sin usar el mismo reemplazo en dos rondas).
   const rondasVis = useMemo(() => {
@@ -1540,6 +1589,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   // Variedad: no se repite el local en 5 tarjetas seguidas ni el mismo tipo de comida más de 2 veces en 6.
   // Aprende mientras bajas: lo que ya alcanzaste a ver (y un par de filas más) queda fijo; lo de más abajo se vuelve a
   // ordenar con lo que acabas de abrir o agregar. En el servidor (y al hidratar) el orden es el mismo para todos.
+  const muroGustos = perfilEf && perfilEf.tipos.length ? perfilEf : null;
   const muroMax = useRef(-1); // hasta qué tarjeta del muro llegó a ver
   const muroCtx = useRef("");
   const feedPrev = useRef<MkPlato[]>([]);
@@ -1574,7 +1624,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     const franja = h < 0 ? [] : h >= 6 && h < 11 ? ["cafe", "sandwich", "postre"] : h >= 11 && h < 16 ? ["ensalada", "pasta", "pollo", "completo", "empanada", "sandwich", "hamburguesa", "sushi"]
       : h >= 16 && h < 19 ? ["cafe", "postre", "sandwich", "empanada", "completo"] : ["sushi", "pizza", "hamburguesa", "taco", "completo", "pollo", "pasta"];
     // La hora del día no sube los postres a quien le gusta poco lo dulce.
-    const fr = new Set(franja.filter((k) => !(k === "postre" && perfil?.dulce === 0)).map((k) => ANTOJOS.findIndex(([, kk]) => kk === k)));
+    const fr = new Set(franja.filter((k) => !(k === "postre" && perfilEf?.dulce === 0)).map((k) => ANTOJOS.findIndex(([, kk]) => kk === k)));
     const vistoEn = new Map(abiertos.map((x) => [x.id, x.t]));
     const sat = (x: number, k: number) => x / (x + k);
     const puntaje = (d: MkPlato) => {
@@ -1600,20 +1650,40 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
       // Una pizca al azar en cada visita (en el servidor, una mezcla que cambia cada semana)
       return x + (semilla ? R.rnd() * 0.8 : (mezcla(d.id) % 1000) / 1250);
     };
-    const cand = data.platos.filter((d) => d.im && !d.so && cerca(d) && d.p >= 2500 && !NO_MURO.test(norm(d.cat + " " + d.n)) && !secciones.arriba.has(norm(d.n)));
+    let cand = data.platos.filter((d) => d.im && !d.so && cerca(d) && d.p >= 2500 && !NO_MURO.test(norm(d.cat + " " + d.n)) && !secciones.arriba.has(norm(d.n)));
+    // Con «Mis gustos» (dueño, dic 2026): el muro muestra solo lo que eligió (y lo que puede comer si es vegano o
+    // vegetariano), repartido parejo entre sus gustos. Si se acaba, se acaba: abajo sale «Editar mis gustos».
+    const gk = muroGustos ? muroGustos.tipos : [];
+    const bucket = (d: MkPlato) => {
+      const a = antDe(d), tg = tgs.get(d.id) || [];
+      return gk.findIndex((k) => (k.startsWith("c:") ? tg.includes(norm(k.slice(2))) : ANTOJOS.findIndex(([, kk]) => kk === k) === a || tg.includes(norm(k))));
+    };
+    if (muroGustos) {
+      const dt = muroGustos.dieta;
+      cand = cand.filter((d) => bucket(d) >= 0 && (dt === "vegano" ? d.dt === "VEGAN" || (tgs.get(d.id) || []).includes("vegano") : dt === "vegetariano" ? esVeg(d) || (tgs.get(d.id) || []).some((w) => w === "vegano" || w === "vegetariano") : true));
+    }
     // Lo que ya vio queda fijo (si cambia el modo o la dirección, se arma de nuevo entero).
     const ctx = `${mode}|${place.lat},${place.lng}`;
     if (muroCtx.current !== ctx) { muroCtx.current = ctx; muroMax.current = -1; }
     const ids = new Set(cand.map((d) => d.id));
     const fijo = muroMax.current >= 0 ? feedPrev.current.slice(0, muroMax.current + 1 + 3 * (cols || 2)).filter((d) => ids.has(d.id)) : [];
     const usados = new Set(fijo.map((d) => d.id)), nombres = new Set(fijo.map((d) => norm(d.n)));
-    const resto = cand.filter((d) => !usados.has(d.id)).map((d) => [d, puntaje(d)] as const).sort((a, b) => b[1] - a[1]).map(([d]) => d);
+    let resto = cand.filter((d) => !usados.has(d.id)).map((d) => [d, puntaje(d)] as const).sort((a, b) => b[1] - a[1]).map(([d]) => d);
+    // Varios gustos: se van turnando (sushi, pizza, sushi, pizza…) en vez de que gane siempre el que tiene más platos.
+    if (muroGustos && gk.length > 1) {
+      const cs: MkPlato[][] = gk.map(() => []);
+      for (const d of resto) cs[bucket(d)].push(d);
+      const rr: MkPlato[] = [];
+      for (let i = 0; rr.length < resto.length; i++) for (const c of cs) if (c[i]) rr.push(c[i]);
+      resto = rr;
+    }
     const out = [...fijo];
     // Variedad en las primeras ~600 tarjetas (nadie baja más que eso); el resto va por puntaje.
     while (resto.length && out.length < 600) {
       const ls = new Set(out.slice(-5).map((d) => d.l)), as = out.slice(-6).map(antDe);
-      const okA = (d: MkPlato) => { const a = antDe(d); return a < 0 || as.filter((y) => y === a).length < 2; };
-      const lim = Math.min(resto.length, 40);
+      // Con gustos, el tipo de comida ya va turnado; solo se cuida que no se repita el local.
+      const okA = (d: MkPlato) => { const a = antDe(d); return !!muroGustos || a < 0 || as.filter((y) => y === a).length < 2; };
+      const lim = Math.min(resto.length, muroGustos ? 8 : 40);
       let i = -1;
       for (let j = 0; j < lim && i < 0; j++) if (!ls.has(resto[j].l) && okA(resto[j])) i = j;
       for (let j = 0; j < lim && i < 0; j++) if (!ls.has(resto[j].l)) i = j;
@@ -1625,7 +1695,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     for (const d of resto) { const k = norm(d.n); if (!nombres.has(k)) { nombres.add(k); out.push(d); } }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, L, mode, place, porId, antIdx, senal, abiertos, impVis, hist, antToques, semilla, secciones.arriba, cols, ajusteG]);
+  }, [data, L, mode, place, porId, antIdx, senal, abiertos, impVis, hist, antToques, semilla, secciones.arriba, cols, ajusteG, muroGustos, tgs]);
   useEffect(() => { feedPrev.current = feed; feedPos.current = new Map(feed.map((d, i) => [d.id, i])); }, [feed]);
   // Ranking de lo más pedido (pedidos reales de la tienda online), de más a menos, por zona.
   // Las sucursales de una marca con la misma carta no repiten el mismo plato.
@@ -1669,7 +1739,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   const feedCols = useMemo(() => {
     if (!cols) return [] as PinIt[][];
     const its: PinIt[] = feed.slice(0, nFeed);
-    const ants = antojos.filter((a) => a.im && a.c >= 6 && a.k !== "cafe");
+    const ants = antojos.filter((a) => a.im && a.c >= 6 && a.k !== "cafe" && (!muroGustos || muroGustos.tipos.includes(a.k)));
     for (let k = 0, pos = 11; pos < its.length && k < ants.length; k++, pos += 17) its.splice(pos, 0, { ant: ants[k] });
     const cs: PinIt[][] = Array.from({ length: cols }, () => []), h = new Array(cols).fill(0);
     for (const it of its) {
@@ -1677,7 +1747,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
       cs[j].push(it); h[j] += ("ant" in it ? 1 : pinR(it.id)) + 0.55;
     }
     return cs;
-  }, [cols, nFeed, feed, antojos]);
+  }, [cols, nFeed, feed, antojos, muroGustos]);
   const feedFin = nFeed >= feed.length;
   useEffect(() => {
     const el = feedEnd.current;
@@ -1808,11 +1878,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   };
   const platoDeFicha = (id: string, lid: string) => porId.get(id) ?? platosDe(lid).find((x) => x.id === id);
   const esVegD = (d: MkPlato) => d.dt === "VEGAN" || d.dt === "VEGETARIAN";
-  const hoja = (d: MkPlato) => {
-    if (!esVegD(d)) return null;
-    const t = d.dt === "VEGAN" ? "Vegano" : "Vegetariano";
-    return <span className="hv" title={t} aria-label={t} role="img"><Leaf /></span>;
-  };
+  const hoja = (d: MkPlato) => marcas(d);
   // «Más de este local»: primero lo que la gente pide junto con este plato, después lo más pedido del local.
   const masDelLocal = (d: MkPlato) => {
     const co = (data.co || {})[d.id] || [], pop = data.pop || {}, c = norm(d.cat);
@@ -1991,8 +2057,8 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
         else if (!metodoOk(l)) act = <button className="btn" disabled style={{ opacity: 0.5 }}>{mode === "retiro" ? "Sin retiro hoy" : "Sin despacho hoy"}</button>;
         else if (q0 && d.oq === 0) { conPrecio = false; act = <>{stepper(d, "fz-st")}<button className="btn" onClick={() => setModal({ k: "cart" })}><Ic n="cart" s={16} c="#fff" w={2.4} /> Ver carrito</button></>; }
         else act = <button className="btn" onClick={() => inc(d)}><Ic n="plus" s={16} c="#fff" w={2.8} /> {d.oq === 0 ? "Agregar" : "Elegir y agregar"}</button>;
-        const nTodo = cartIds.reduce((a, k) => a + carts[k].reduce((b, it) => b + it.quantity, 0), 0);
-        const verCarro = nTodo && mode !== "local" ? <button className="btn fz-vc" onClick={() => setModal({ k: "cart" })}><Ic n="cart" s={16} c="#fff" w={2.4} /> Ver carrito · {nTodo} plato{nTodo > 1 ? "s" : ""} · {$$(total)}</button> : null;
+        // Sin botón «Ver carrito» en la ficha del plato (dueño, dic 2026): el carrito queda arriba, en el ícono con contador.
+        const verCarro: React.ReactNode = null;
         if (act || verCarro) bar = <div className={`fz-bar fz-bpl${verCarro ? "" : " sinvc"}${act ? "" : " sinag"}`}>{act ? <div className="fz-ag">{conPrecio ? <div className="fz-bp">{precio(d)}</div> : null}{act}</div> : null}{verCarro}</div>;
         const mas = masDelLocal(d);
         cuerpo = (
@@ -2205,11 +2271,11 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   // Texto de las tarjetas de la portada (opción A, dueño dic 2026): el local en gris claro, el nombre del plato en negrita
   // y el precio en letra normal (con el precio de antes tachado si es oferta y, si se pide, la distancia).
   const cuerpo = (d: MkPlato, conKm = false) => {
-    const l = loc(d.l), pc = pct(d), veg = d.dt === "VEGAN" ? "Vegano" : d.dt === "VEGETARIAN" ? "Vegetariano" : "";
+    const l = loc(d.l), pc = pct(d);
     return (
       <div className="kv">
         <span className="kl">{l.n}</span>
-        <h4 className="kn">{conHoja(d.n, veg ? <span className="hv" title={veg} aria-label={veg} role="img"><Leaf /></span> : null)}</h4>
+        <h4 className="kn">{conHoja(d.n, marcas(d))}</h4>
         <div className="kp"><b>{$$(d.p)}</b>{pc >= 5 && d.op ? <s>{$$(d.op)}</s> : null}{d.so ? <span className="kd">Agotado</span> : conKm && l.km != null ? <span className="kd">{kmTxt(l.km)}</span> : null}</div>
       </div>
     );
@@ -2554,11 +2620,12 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
               : null
             ))}
 
-            {feedCols.length ? (
+            {feedCols.length || (cols && muroGustos) ? (
               <div className="sec feed" id="mk-feed">
                 <div className="sh"><h2>Sigue descubriendo</h2></div>
-                <div className="fcols" ref={fcolsRef}>{feedCols.map((c, i) => <div className="fcol" key={i}>{c.map((x) => pin(x))}</div>)}</div>
-                {feedFin ? null : <div ref={feedEnd} className="fload" aria-hidden="true"><i /><i /><i /></div>}
+                {feedCols.length ? <div className="fcols" ref={fcolsRef}>{feedCols.map((c, i) => <div className="fcol" key={i}>{c.map((x) => pin(x))}</div>)}</div> : null}
+                {!feedFin ? <div ref={feedEnd} className="fload" aria-hidden="true"><i /><i /><i /></div>
+                  : muroGustos ? <div className="fin-g"><b>{feed.length ? "Eso es todo de tus gustos por ahora" : "No encontramos platos de tus gustos cerca"}</b>Suma otros gustos y te mostramos más.<br /><button type="button" onClick={abrirGustos}>Editar mis gustos</button></div> : null}
               </div>
             ) : null}
           </div>
@@ -2635,7 +2702,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
       {view === "mapa" ? mapaVista() : null}
       {base === "inicio" && view !== "mapa" && (mapaF || subir) ? (
         <div className="flt">
-          <button type="button" className="btn vmp" onClick={() => go("", "mapa")}><Ic n="map" s={18} c="#fff" w={2.2} />Ver mapa</button>
+          <button type="button" className="vmp" onClick={() => go("", "mapa")}><Ic n="map" s={17} c="#57534E" w={2} />Ver mapa</button>
           {subir ? <button type="button" className="vup2" onClick={() => scrollTo({ top: 0, behavior: "smooth" })} aria-label="Volver arriba" title="Volver arriba"><Ic n="up" s={18} w={2.4} /></button> : null}
         </div>
       ) : null}
