@@ -1566,16 +1566,41 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ideas, ronda]);
   // «Lugares para ir a comer»: locales cerca con foto de portada (una sucursal por marca).
+  // «Dónde tomar desayuno / almorzar / cenar…» (dueño, dic 2026): el local tiene que calzar con la hora según su carta.
+  // Se cuenta, por local, cuántos platos calzan con el momento (tipo de comida o palabras como huevo, tostada…) y
+  // cuántos son de lo que no va a esa hora (sushi, pizza, hamburguesa en la mañana; café y postres en la cena).
+  // Desayuno y once: al menos 3 platos que calcen, un cuarto de la carta, y poco de lo que no va. Si no hay 3
+  // locales así, la fila se llama «Locales cerca de ti» y no promete la hora.
   const lugares = useMemo(() => {
+    const M = MOMENTO[momento];
+    const idx = (k: string) => ANTOJOS.findIndex(([, kk]) => kk === k);
+    const si = new Set(M.si.map(idx)), no = new Set(M.no.map(idx));
+    const cnt = new Map<string, [number, number, number]>();
+    for (const d of data.platos) {
+      if (NO_IDEA.test(norm(d.cat + " " + d.n))) continue;
+      const a = antIdx.get(d.id) ?? -1, c = cnt.get(d.l) || [0, 0, 0];
+      const ok = (M.re && M.re.test(norm(d.n + " " + d.cat))) || si.has(a);
+      c[0]++; if (ok) c[1]++; else if (no.has(a)) c[2]++;
+      cnt.set(d.l, c);
+    }
+    const calza = (id: string) => {
+      const [t, s, n] = cnt.get(id) || [0, 0, 0];
+      if (!t) return -1;
+      return M.estricto ? (s >= 3 && s / t >= 0.25 && n / t < 0.4 ? s / t : -1) : (s >= 2 && n / t < 0.6 ? s / t : -1);
+    };
     const dia = Math.floor(new Date(data.generado).getTime() / 864e5), R = azar(dia * 13 + 5);
-    const ls = [...L.values()].filter((l) => l.cover && l.km != null && l.km < 8 && !fotoMala.includes(l.id))
-      .map((l) => [l, (l.open ? 1 : 0) - (l.km ?? 8) * 0.25 + (l.qv ? l.qv[0] - 4 : 0) + (l.cli ? 0.3 : 0) + R.rnd() * 0.8] as const)
-      .sort((a, b) => b[1] - a[1]).map(([l]) => l);
-    const out: typeof ls = [], ms = new Set<string>();
-    for (const l of ls) { const mk = marca(l.n); if (ms.has(mk)) continue; ms.add(mk); out.push(l); if (out.length >= 12) break; }
-    return out;
+    const base = [...L.values()].filter((l) => l.cover && l.km != null && l.km < 8 && !fotoMala.includes(l.id));
+    const arma = (ls: typeof base, f: (id: string) => number) => {
+      const or = ls.map((l) => [l, (l.open ? 1 : 0) - (l.km ?? 8) * 0.25 + (l.qv ? l.qv[0] - 4 : 0) + (l.cli ? 0.3 : 0) + Math.max(0, f(l.id)) * 2 + R.rnd() * 0.8] as const)
+        .sort((a, b) => b[1] - a[1]).map(([l]) => l);
+      const out: typeof ls = [], ms = new Set<string>();
+      for (const l of or) { const mk = marca(l.n); if (ms.has(mk)) continue; ms.add(mk); out.push(l); if (out.length >= 12) break; }
+      return out;
+    };
+    const buenos = arma(base.filter((l) => calza(l.id) >= 0), calza);
+    return buenos.length >= 3 ? { ls: buenos, t: M.lug } : { ls: arma(base, () => 0), t: "Locales cerca de ti" };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [L, data.generado, fotoMala]);
+  }, [L, data.generado, fotoMala, momento, antIdx]);
 
   // ── «Sigue descubriendo»: el algoritmo del muro (dueño, dic 2026) ──
   // Cada plato recibe un puntaje con cuatro partes y después se ordena cuidando la variedad:
@@ -2316,10 +2341,10 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
       <div className="lug-m">{[l.com, kmTxt(l.km), l.open ? "" : "Cerrado"].filter(Boolean).join(" · ")}</div>
     </div>
   );
-  const lugaresSec = () => (lugares.length >= 3 ? (
+  const lugaresSec = () => (lugares.ls.length >= 3 ? (
     <div className="sec" id="mk-lugares">
-      <div className="sh"><h2>{MOMENTO[momento].lug}</h2><button type="button" className="vmap" onClick={() => go("", "mapa")}><Ic n="map" s={17} /> Ver mapa <Ic n="arr" s={15} w={2.2} /></button></div>
-      <Carrusel cls="rail lugr" n={lugares.length} foto>{lugares.map(lugarCard)}</Carrusel>
+      <div className="sh"><h2>{lugares.t}</h2><button type="button" className="vmap" onClick={() => go("", "mapa")}><Ic n="map" s={17} /> Ver mapa <Ic n="arr" s={15} w={2.2} /></button></div>
+      <Carrusel cls="rail lugr" n={lugares.ls.length} foto>{lugares.ls.map(lugarCard)}</Carrusel>
     </div>
   ) : null);
   // Tarjeta simple de las secciones de la portada: foto, nombre y «$precio · Local» (o el precio de antes si es oferta).
