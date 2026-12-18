@@ -1584,7 +1584,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
       if (palabras.length) { const t = norm(d.n + " " + d.cat); let m = 0; for (const w of palabras) if (t.includes(w)) m++; x += Math.min(m * 2, 3); }
       if (pMed && d.p > 0) { const z = Math.log(d.p / pMed); x += 0.8 * Math.exp(-(z * z) / 0.18); }
       if (veg && esVeg(d)) x += 1.2;
-      if (ajusteG) x += ajusteG(d) * 1.4;
+      if (ajusteG) x += ajusteG(d) * 2;
       // 2) Lo que hace la gente (clics por vista con muestreo de Thompson; sin datos, ni sube ni baja)
       const [v = 0, c = 0, o = 0, ag = 0] = st[d.id] || [];
       const al = 1 + c + ag * 0.5, be = 14 + Math.max(0, v - c);
