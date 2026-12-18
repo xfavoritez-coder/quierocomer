@@ -29,7 +29,7 @@ type Modo = "receta" | "tal_cual" | "no_descontar" | "combo";
 type ParteCombo = { dishId: string; cantidad: number };
 type Receta = { dishId: string; modo: Modo; insumoId: string | null; costoEstimado: number | null; lineas: Linea[]; modificadores: Mod[] };
 type Prep = { id: string; insumoId: string; rinde: number; lineas: Linea[] };
-type Plato = { id: string; nombre: string; precio: number; foto: string | null; activo: boolean; categoriaId: string; categoria: string; catPos: number; pos: number; opciones: { id: string; nombre: string }[] };
+type Plato = { id: string; nombre: string; precio: number; foto: string | null; activo: boolean; categoriaId: string; categoria: string; catPos: number; pos: number; opciones: { id: string; nombre: string; precioExtra: number }[] };
 type Data = { platos: Plato[]; recetas: Receta[]; combos?: Record<string, ParteCombo[]>; preparaciones: Prep[]; insumos: Ins[]; descuentoActivo: boolean };
 type Pestana = "platos" | "preparaciones" | "por-revisar";
 type Calc = ReturnType<typeof crearCalculadora>;
@@ -498,9 +498,11 @@ function PanelPlato({ restaurantId, plato, receta, insumos, prepByIns, calc, onC
             const i = insById.get(x.insumoId);
             const cl = calc.costoLinea({ insumoId: x.insumoId, cantidad: Math.abs(x.cantidad), unidad: x.unidad });
             const s = x.cantidad < 0 ? "−" : "+";
-            // Costo de la receta base ± lo que suma/resta esta opción, y su % de costo.
+            // Costo de la receta base ± lo que suma/resta esta opción, y su % de costo
+            // sobre el precio de ESA opción (precio del plato + recargo del modificador).
+            const precioExtra = plato.opciones.find((o) => o.id === x.optionId)?.precioExtra || 0;
             const totalMod = costo != null && cl != null ? costo + (x.cantidad < 0 ? -cl : cl) : null;
-            const mMod = totalMod != null ? margen(plato.precio, totalMod) : null;
+            const mMod = totalMod != null ? margen(plato.precio + precioExtra, totalMod) : null;
             return (
               <div key={x.optionId + x.insumoId} className="rc2-mblk">
                 <div className="rc2-r2 rc2-r2nb">
@@ -510,7 +512,7 @@ function PanelPlato({ restaurantId, plato, receta, insumos, prepByIns, calc, onC
                 </div>
                 {totalMod != null && (
                   <div className="rc2-pmg rc2-msum">
-                    <span>Costo con esta opción</span>
+                    <span>Costo con esta opción{precioExtra ? <> · cobras {precioExtra > 0 ? "+" : ""}{fmt(precioExtra)}</> : ""}</span>
                     <span className="rc2-msumr"><b className="rc2-mono">{fmt(totalMod)}</b>{mMod != null && <MgPill m={mMod} />}</span>
                   </div>
                 )}
