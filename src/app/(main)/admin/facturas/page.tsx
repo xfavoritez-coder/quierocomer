@@ -36,6 +36,7 @@ interface RestaurantRow {
   plan: string;
   amountNet: number;
   amountGross: number;
+  cobroAt: string | null;
   payment: PaymentInfo | null;
   invoice: InvoiceInfo | null;
 }
@@ -67,6 +68,15 @@ function fmt(n: number): string {
 
 function fmtDay(iso: string): string {
   return new Date(iso).toLocaleDateString("es-CL", { day: "2-digit", month: "short", timeZone: "America/Santiago" });
+}
+
+function fmtFecha(iso: string): string {
+  return new Date(iso).toLocaleDateString("es-CL", { day: "2-digit", month: "short", year: "numeric", timeZone: "America/Santiago" });
+}
+
+/** Día del mes en que se le cobra (del fin de período de la suscripción). */
+function diaCobro(iso: string): string {
+  return new Intl.DateTimeFormat("es-CL", { day: "numeric", timeZone: "America/Santiago" }).format(new Date(iso));
 }
 
 /** Badge de pago del período: verde si pagó (con fecha), gris si no hay pago registrado. */
@@ -344,6 +354,9 @@ export default function FacturasPage() {
                       {r.sucursal && (
                         <div style={{ fontSize: 11, color: "var(--adm-text3)", marginTop: 1, fontWeight: 500 }}>📍 {r.sucursal}</div>
                       )}
+                      {r.cobroAt && (
+                        <div title={`Próximo cobro: ${fmtFecha(r.cobroAt)}`} style={{ fontSize: 11, color: "var(--adm-text3)", marginTop: 1 }}>🗓 Cobro día {diaCobro(r.cobroAt)}</div>
+                      )}
                       {r.billingCompanyName && r.billingCompanyName !== r.name && (
                         <div style={{ fontSize: 11, color: "var(--adm-text3)", marginTop: 2 }}>{r.billingCompanyName}</div>
                       )}
@@ -442,6 +455,9 @@ export default function FacturasPage() {
                       </div>
                       {r.sucursal && (
                         <div style={{ fontSize: 11, color: "var(--adm-text3)", marginTop: 1 }}>📍 {r.sucursal}</div>
+                      )}
+                      {r.cobroAt && (
+                        <div title={`Próximo cobro: ${fmtFecha(r.cobroAt)}`} style={{ fontSize: 11, color: "var(--adm-text3)", marginTop: 1 }}>🗓 Cobro día {diaCobro(r.cobroAt)}</div>
                       )}
                       {r.ownerEmail && (
                         <div style={{ fontSize: 11, color: "var(--adm-text3)", marginTop: 1 }}>{r.ownerEmail}</div>

@@ -60,6 +60,7 @@ export async function GET(req: NextRequest) {
       billingCompanyName: true,
       plan: true,
       customPlanPriceNet: true,
+      currentPeriodEnd: true,
       commune: true,
       address: true,
       ecommerceStoreConfig: true,
@@ -125,6 +126,7 @@ export async function GET(req: NextRequest) {
       plan: planLabel,
       amountNet,
       amountGross,
+      cobroAt: r.currentPeriodEnd?.toISOString() ?? null,
       payment: pagoMap.get(r.id) ?? null,
       invoice: invoice ? {
         id: invoice.id,
