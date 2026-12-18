@@ -240,6 +240,8 @@ export default function FacturasPage() {
 
   const sumGross = (arr: RestaurantRow[]) => arr.reduce((a, r) => a + (r.amountGross || 0), 0);
   const sumNet = (arr: RestaurantRow[]) => arr.reduce((a, r) => a + (r.amountNet || 0), 0);
+  const pagados = rows.filter(r => r.payment);
+  const sumPagado = pagados.reduce((a, r) => a + (r.payment?.monto || 0), 0);
   const nLoc = (n: number) => `${n} ${n === 1 ? "local" : "locales"}`;
 
   return (
@@ -316,6 +318,7 @@ export default function FacturasPage() {
       {!loading && (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10, marginBottom: 24 }}>
           <StatCard label="Total c/IVA" value={fmt(sumGross(rows))} color="var(--adm-text)" sub={`${nLoc(rows.length)} · neto ${fmt(sumNet(rows))}`} />
+          <StatCard label="Pagado este mes" value={fmt(sumPagado)} color="#16a34a" sub={`${pagados.length} de ${rows.length} locales`} />
           <StatCard label="Facturado" value={fmt(sumGross(facturadas))} color="#4ade80" sub={`${nLoc(facturadas.length)} · neto ${fmt(sumNet(facturadas))}`} />
           <StatCard label="Por facturar" value={fmt(sumGross(pendientes))} color={GOLD} sub={`${nLoc(pendientes.length)} · neto ${fmt(sumNet(pendientes))}`} />
         </div>
