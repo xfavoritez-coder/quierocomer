@@ -29,6 +29,24 @@ export async function recalcularCostos(tx: Tx, bodegaId: string) {
   }
 }
 
+/**
+ * Libera un nombre ocupado por un insumo DESACTIVADO (activo=false). Al borrar una
+ * preparación (o un insumo) se deja su insumo como activo=false para conservar el
+ * historial de stock, pero sigue ocupando el @@unique([bodegaId, nombre]) y bloquea
+ * crear otro con el mismo nombre (P2002). Lo renombramos de forma única (queda
+ * oculto) para liberar el nombre. No toca insumos activos: un nombre activo repetido
+ * sí es un conflicto real.
+ */
+async function liberarNombreBorrado(tx: Tx, bodegaId: string, nombre: string, exceptoId?: string) {
+  const previo = await tx.insumo.findFirst({
+    where: { bodegaId, nombre, activo: false, ...(exceptoId ? { id: { not: exceptoId } } : {}) },
+    select: { id: true },
+  });
+  if (previo) {
+    await tx.insumo.update({ where: { id: previo.id }, data: { nombre: `${nombre} (eliminado · ${previo.id})` } });
+  }
+}
+
 /** Crea (id = null) o actualiza una preparación. Devuelve su id. */
 export async function guardarPreparacion(
   tx: Tx,
@@ -69,10 +87,15 @@ export async function guardarPreparacion(
 
   try {
     if (id) {
+      // Si el nuevo nombre lo ocupa un insumo borrado (activo=false), libéralo antes.
+      await liberarNombreBorrado(tx, bodegaId, d.nombre, insumoId);
       await tx.insumo.update({ where: { id: insumoId }, data: { nombre: d.nombre, unidadBase: d.unidad, activo: true, ...(d.fotoUrl !== undefined ? { fotoUrl: d.fotoUrl } : {}) } });
       await tx.preparacion.update({ where: { id }, data: { rinde: d.rinde } });
       await tx.recetaLinea.deleteMany({ where: { preparacionId: id } });
     } else {
+      // Una preparación/insumo borrado antes dejó su insumo como activo=false con este
+      // nombre → libéralo para no chocar con el @@unique.
+      await liberarNombreBorrado(tx, bodegaId, d.nombre);
       const ins = await tx.insumo.create({
         data: { bodegaId, nombre: d.nombre, categoria: "OTRO", unidadBase: d.unidad, familia: FAMILIA_PREPARACIONES, rendimiento: 100, stockActual: 0, fotoUrl: d.fotoUrl ?? null },
         select: { id: true },
