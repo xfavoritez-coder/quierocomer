@@ -6,6 +6,7 @@ import { sendAdminEmail, facturaEmailHtml } from "@/lib/email/sendAdminEmail";
 import { grossOf, type PlanKey } from "@/lib/billing/plans-central";
 import { planNetAmount, isValidRut, formatRut } from "@/lib/billing/plans-config";
 import { calculateMonthlyTotal } from "@/lib/billing/subscription-helpers";
+import { pctMultisucursal } from "@/lib/billing/multisucursal";
 import { comunaDe } from "@/lib/communeUtils";
 
 function getCurrentPeriodo(): string {
@@ -27,6 +28,25 @@ async function montoFor(r: { id: string; plan: string; customPlanPriceNet: numbe
     if (t.items.length) return { net: t.totalNet, gross: t.totalGross };
   } catch { /* se usa el plan antiguo */ }
   const net = r.customPlanPriceNet ?? planNetAmount(r.plan as PlanKey);
+  return { net, gross: grossOf(net) };
+}
+
+/**
+ * Monto a facturar del período: si ya pagó, lo que EFECTIVAMENTE pagó (ya trae el
+ * descuento multisucursal y ajustes del día del cobro); si está pendiente, el precio
+ * de hoy (montoFor) con el descuento multisucursal vigente aplicado.
+ */
+async function montoFacturar(
+  r: { id: string; plan: string; customPlanPriceNet: number | null },
+  pago: { monto: number | null; montoNet: number | null } | null,
+): Promise<{ net: number; gross: number }> {
+  if (pago && pago.monto != null) {
+    return { gross: pago.monto, net: pago.montoNet ?? Math.round(pago.monto / 1.19) };
+  }
+  const base = await montoFor(r);
+  let pct = 0;
+  try { pct = (await pctMultisucursal([r.id])).pct; } catch { /* sin descuento si falla */ }
+  const net = Math.round(base.net * (1 - pct / 100));
   return { net, gross: grossOf(net) };
 }
 
@@ -96,23 +116,26 @@ export async function GET(req: NextRequest) {
     select: { restaurantId: true, action: true, details: true, createdAt: true },
     orderBy: { createdAt: "desc" },
   });
-  const pagoMap = new Map<string, { at: string; monto: number | null; method: string | null }>();
+  const pagoMap = new Map<string, { at: string; monto: number | null; montoNet: number | null; method: string | null }>();
   for (const p of pagosLog) {
     if (pagoMap.has(p.restaurantId)) continue; // el más reciente (orderBy desc)
     const d = (p.details || {}) as Record<string, unknown>;
     const monto = Number(d.amountGross ?? d.amount ?? d.monto ?? NaN);
+    const montoNet = Number(d.amountNet ?? NaN);
     // Medio de pago: el label del método (ej. "Pago online", "Transferencia"); si falta,
     // genérico según el tipo de pago. NO usamos `plan` (eso es la mensualidad, no el medio).
     const metodo = (d.methodLabel || d.method) as string | undefined;
     pagoMap.set(p.restaurantId, {
       at: p.createdAt.toISOString(),
       monto: Number.isFinite(monto) ? Math.round(monto) : null,
+      montoNet: Number.isFinite(montoNet) ? Math.round(montoNet) : (Number.isFinite(monto) ? Math.round(monto / 1.19) : null),
       method: metodo || (p.action === "manual_payment" ? "Manual" : "Pago online"),
     });
   }
 
   const result = await Promise.all(restaurants.map(async r => {
-    const { net: amountNet, gross: amountGross } = await montoFor(r);
+    const pago = pagoMap.get(r.id) ?? null;
+    const { net: amountNet, gross: amountGross } = await montoFacturar(r, pago);
     const invoice = r.invoices[0] ?? null;
     // Badge: el campo `plan` es legado y queda en FREE aunque paguen por ítems de
     // suscripción. Si paga, mostramos "Suscripción" en vez del engañoso FREE.
@@ -139,7 +162,7 @@ export async function GET(req: NextRequest) {
       amountNet,
       amountGross,
       cobroAt: r.currentPeriodEnd?.toISOString() ?? null,
-      payment: pagoMap.get(r.id) ?? null,
+      payment: pago ? { at: pago.at, monto: pago.monto, method: pago.method } : null,
       invoice: invoice ? {
         id: invoice.id,
         pdfUrl: invoice.pdfUrl,
@@ -238,7 +261,22 @@ export async function POST(req: NextRequest) {
     const ownerEmail = restaurant.owner?.email;
     let emailSentAt: Date | null = null;
     if (ownerEmail) {
-      const { net: amountNet, gross: amountGross } = await montoFor(restaurant);
+      // Mismo criterio que la lista: si pagó este período, el monto pagado; si no, con descuento multisucursal.
+      const [py, pm] = periodo.split("-").map(Number);
+      const pStart = new Date(`${periodo}-01T00:00:00-03:00`);
+      const pEnd = new Date(`${pm === 12 ? py + 1 : py}-${String(pm === 12 ? 1 : pm + 1).padStart(2, "0")}-01T00:00:00-03:00`);
+      const payLog = await prisma.panelActivity.findFirst({
+        where: { restaurantId, action: { in: ["payment_received", "manual_payment"] }, createdAt: { gte: pStart, lt: pEnd } },
+        select: { details: true }, orderBy: { createdAt: "desc" },
+      });
+      let pago: { monto: number | null; montoNet: number | null } | null = null;
+      if (payLog) {
+        const d = (payLog.details || {}) as Record<string, unknown>;
+        const g = Number(d.amountGross ?? d.amount ?? d.monto ?? NaN);
+        const n = Number(d.amountNet ?? NaN);
+        if (Number.isFinite(g)) pago = { monto: Math.round(g), montoNet: Number.isFinite(n) ? Math.round(n) : Math.round(g / 1.19) };
+      }
+      const { net: amountNet, gross: amountGross } = await montoFacturar(restaurant, pago);
 
       const [year, month] = periodo.split("-");
       const MONTHS = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
