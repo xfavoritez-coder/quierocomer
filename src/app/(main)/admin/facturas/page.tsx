@@ -22,6 +22,7 @@ interface RestaurantRow {
   id: string;
   name: string;
   slug: string;
+  sucursal: string | null;
   billingRut: string | null;
   billingCompanyName: string | null;
   ownerName: string | null;
@@ -61,6 +62,7 @@ const PLAN_COLORS: Record<string, { text: string; bg: string; border: string }> 
   SILVER:  { text: "#94a3b8", bg: "rgba(148,163,184,0.12)", border: "rgba(148,163,184,0.3)" },
   GOLD:    { text: GOLD,      bg: "rgba(244,166,35,0.12)",  border: "rgba(244,166,35,0.3)" },
   PREMIUM: { text: "#c4b5fd", bg: "rgba(196,181,253,0.12)", border: "rgba(196,181,253,0.3)" },
+  "Suscripción": { text: "#16a34a", bg: "rgba(74,222,128,0.12)", border: "rgba(74,222,128,0.35)" },
 };
 
 function PlanBadge({ plan }: { plan: string }) {
@@ -295,6 +297,9 @@ export default function FacturasPage() {
                   >
                     <td style={{ padding: "13px 16px" }}>
                       <div style={{ fontWeight: 600, color: "var(--adm-text)", fontFamily: F }}>{r.name}</div>
+                      {r.sucursal && (
+                        <div style={{ fontSize: 11, color: "var(--adm-text3)", marginTop: 1, fontWeight: 500 }}>📍 {r.sucursal}</div>
+                      )}
                       {r.billingCompanyName && r.billingCompanyName !== r.name && (
                         <div style={{ fontSize: 11, color: "var(--adm-text3)", marginTop: 2 }}>{r.billingCompanyName}</div>
                       )}
@@ -380,6 +385,9 @@ export default function FacturasPage() {
                       <div style={{ fontWeight: 600, color: "var(--adm-text2)", fontFamily: F, textDecoration: "line-through", textDecorationColor: "var(--adm-card-border)" }}>
                         {r.name}
                       </div>
+                      {r.sucursal && (
+                        <div style={{ fontSize: 11, color: "var(--adm-text3)", marginTop: 1 }}>📍 {r.sucursal}</div>
+                      )}
                       {r.ownerEmail && (
                         <div style={{ fontSize: 11, color: "var(--adm-text3)", marginTop: 1 }}>{r.ownerEmail}</div>
                       )}

@@ -6,6 +6,7 @@ import { sendAdminEmail, facturaEmailHtml } from "@/lib/email/sendAdminEmail";
 import { grossOf, type PlanKey } from "@/lib/billing/plans-central";
 import { planNetAmount } from "@/lib/billing/plans-config";
 import { calculateMonthlyTotal } from "@/lib/billing/subscription-helpers";
+import { comunaDe } from "@/lib/communeUtils";
 
 function getCurrentPeriodo(): string {
   const now = new Date();
@@ -59,6 +60,9 @@ export async function GET(req: NextRequest) {
       billingCompanyName: true,
       plan: true,
       customPlanPriceNet: true,
+      commune: true,
+      address: true,
+      ecommerceStoreConfig: true,
       owner: { select: { name: true, email: true } },
       invoices: {
         where: { periodo },
@@ -72,15 +76,22 @@ export async function GET(req: NextRequest) {
   const result = await Promise.all(restaurants.map(async r => {
     const { net: amountNet, gross: amountGross } = await montoFor(r);
     const invoice = r.invoices[0] ?? null;
+    // Badge: el campo `plan` es legado y queda en FREE aunque paguen por ítems de
+    // suscripción. Si paga, mostramos "Suscripción" en vez del engañoso FREE.
+    const planLabel = r.plan === "FREE" && amountNet > 0 ? "Suscripción" : r.plan;
+    // Sucursal: nombre de la tienda online o, si no, la comuna (igual que el dashboard).
+    const sc = (r.ecommerceStoreConfig || {}) as { branchName?: string | null };
+    const sucursal = sc.branchName || comunaDe(r.commune, r.address) || null;
     return {
       id: r.id,
       name: r.name,
       slug: r.slug,
+      sucursal,
       billingRut: r.billingRut,
       billingCompanyName: r.billingCompanyName,
       ownerName: r.owner?.name ?? null,
       ownerEmail: r.owner?.email ?? null,
-      plan: r.plan,
+      plan: planLabel,
       amountNet,
       amountGross,
       invoice: invoice ? {
