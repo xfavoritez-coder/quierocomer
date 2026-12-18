@@ -37,11 +37,18 @@ export async function POST(req: Request) {
 
     // Upsert: el auto-save desde el email crea el registro con estrellas sin comentario;
     // cuando el usuario luego ajusta y escribe un comentario, se actualiza en vez de rechazar.
-    await prisma.ecommerceSurveyResponse.upsert({
-      where: { orderId },
-      create: { restaurantId: order.restaurantId, orderId: order.id, customerName: order.customerName, ratings, comment: comment || null },
-      update: { ratings, ...(comment ? { comment } : {}) },
-    });
+    const update = { ratings, ...(comment ? { comment } : {}) };
+    try {
+      await prisma.ecommerceSurveyResponse.upsert({
+        where: { orderId },
+        create: { restaurantId: order.restaurantId, orderId: order.id, customerName: order.customerName, ratings, comment: comment || null },
+        update,
+      });
+    } catch (e) {
+      // Dos envíos casi juntos (la nota del correo y el comentario): el segundo choca al crear. Se actualiza.
+      if ((e as { code?: string })?.code !== "P2002") throw e;
+      await prisma.ecommerceSurveyResponse.update({ where: { orderId }, data: update });
+    }
     return NextResponse.json({ ok: true });
   } catch (e) {
     console.error("survey respond error:", e);

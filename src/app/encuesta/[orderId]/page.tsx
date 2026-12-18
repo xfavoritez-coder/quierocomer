@@ -22,6 +22,7 @@ export default async function EncuestaPage({ params, searchParams }: { params: P
   let customerName: string | null = null;
   let realOrderId: string | null = null;
   let alreadyAnswered = false;
+  let savedRatings: Record<string, number> | undefined;
 
   if (preview) {
     restaurant = await prisma.restaurant.findUnique({ where: { id: orderId.slice("preview_".length) }, select: REST_SELECT });
@@ -34,8 +35,16 @@ export default async function EncuestaPage({ params, searchParams }: { params: P
     restaurant = order.restaurant;
     customerName = order.customerName;
     realOrderId = order.id;
-    const existing = await prisma.ecommerceSurveyResponse.findUnique({ where: { orderId }, select: { id: true } });
-    alreadyAnswered = !!existing;
+    // Solo cuenta como «ya respondida» si dejó comentario. Si al tocar la estrella del correo se guardó
+    // solo la nota, al volver a abrir el link puede agregar su comentario (antes veía «Gracias» y no podía).
+    const existing = await prisma.ecommerceSurveyResponse.findUnique({ where: { orderId }, select: { comment: true, ratings: true } });
+    alreadyAnswered = !!existing?.comment?.trim();
+    if (existing && !alreadyAnswered && existing.ratings && typeof existing.ratings === "object") {
+      savedRatings = {};
+      for (const [k, v] of Object.entries(existing.ratings as Record<string, { v?: number }>)) {
+        const n = Number(v?.v); if (n >= 1 && n <= 5) savedRatings[k] = n;
+      }
+    }
   }
   if (!restaurant) return notFound();
 
@@ -55,6 +64,7 @@ export default async function EncuestaPage({ params, searchParams }: { params: P
       customerName={customerName}
       alreadyAnswered={alreadyAnswered}
       preselectedStars={preselectedStars}
+      savedRatings={savedRatings}
     />
   );
 }
