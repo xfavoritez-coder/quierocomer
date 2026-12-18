@@ -2,7 +2,7 @@
 // «Mis gustos» de /demo (dueño, dic 2026): un cuestionario corto tipo Pinterest para armar el inicio de cada persona.
 //  1. ¿Qué te gusta comer? Fotos de comidas reales de QuieroComer; elige las que quieras (con una basta).
 //  2. ¿Tienes alguna dieta? Pastillas con ícono (opción C aprobada, dic 2026): como de todo, vegetariano o vegano
-//     (una de las tres), y aparte celíaco (sin gluten) y sin picante.
+//     (una de las tres), y aparte celíaco (sin gluten). Lo picante no se pregunta: se aprende con el uso.
 // Lo dulce y lo picante ya no se preguntan (dueño, dic 2026): se aprenden de lo que abre y agrega (MarketplaceDemo).
 // Se guarda en el navegador y, si inició sesión, en su cuenta (lo maneja MarketplaceDemo). Se puede cambiar cuando
 // quiera desde «Mis gustos» (menú y cuenta).
@@ -30,9 +30,6 @@ const IcoDieta = ({ v }: { v: Dieta }) => {
 const IcoSg = () => (
   <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 21V9M12 9c-2-1-3-3-3-5 2 0 3 2 3 5zM12 9c2-1 3-3 3-5-2 0-3 2-3 5zM12 14c-2-1-3-3-3-5 2 0 3 2 3 5zM12 14c2-1 3-3 3-5-2 0-3 2-3 5z" /><path d="M4 4l16 16" /></svg>
 );
-const IcoSinPic = () => (
-  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M17 4c-1 0-2 1-2 2M15 6c3 0 4 2 4 4 0 5-6 10-12 10-1 0-2-1-1-2 4-1 6-5 6-9 0-2 1-3 3-3z" /><path d="M4 4l16 16" /></svg>
-);
 
 export default function GustosDemo({ opciones, inicial, onListo, onOmitir }: {
   opciones: OpcionGusto[];
@@ -45,11 +42,9 @@ export default function GustosDemo({ opciones, inicial, onListo, onOmitir }: {
   const [tipos, setTipos] = useState<string[]>(() => (inicial?.tipos || []).filter((k) => opciones.some((o) => o.k === k)));
   const [dieta, setDieta] = useState<Dieta>(inicial?.dieta ?? "todo");
   const [sg, setSg] = useState(!!inicial?.sg);
-  const [sinPic, setSinPic] = useState(inicial?.picante === 0);
   const tog = (k: string) => setTipos((t) => (t.includes(k) ? t.filter((x) => x !== k) : [...t, k]));
-  // Lo dulce se mantiene como estaba (lo aprende el inicio con el uso). «Sin picante» lo deja en nada; si lo saca,
-  // vuelve al término medio y el inicio lo sigue aprendiendo.
-  const picante = sinPic ? 0 : inicial?.picante === 0 ? 1 : inicial?.picante ?? 1;
+  // Lo dulce y lo picante se mantienen como estaban (los aprende el inicio con el uso).
+  const picante = inicial?.picante ?? 1;
   const listo = () => onListo({ v: 1, tipos, platos: [], dulce: inicial?.dulce ?? 1, picante, dieta, ...(sg ? { sg: true } : {}), t: Date.now() });
 
   return (
@@ -75,7 +70,7 @@ export default function GustosDemo({ opciones, inicial, onListo, onOmitir }: {
       ) : (
         <>
           <h2>¿Tienes alguna dieta?</h2>
-          <p>Toca las que apliquen. Te mostramos primero lo que puedes comer.</p>
+          <p>Te mostramos primero lo que puedes comer.</p>
           <div className="gu-pl">
             {DIETAS.map(([v, t]) => (
               <button type="button" key={v} aria-pressed={dieta === v} className={dieta === v ? "on" : ""} onClick={() => setDieta(v)}>
@@ -83,9 +78,7 @@ export default function GustosDemo({ opciones, inicial, onListo, onOmitir }: {
               </button>
             ))}
             <button type="button" aria-pressed={sg} className={sg ? "on" : ""} onClick={() => setSg((x) => !x)}><IcoSg />Celíaco</button>
-            <button type="button" aria-pressed={sinPic} className={sinPic ? "on" : ""} onClick={() => setSinPic((x) => !x)}><IcoSinPic />Sin picante</button>
           </div>
-          <p className="gu-nt">Celíaco y sin picante se suman a tu dieta. Lo cambias cuando quieras.</p>
         </>
       )}
       <div className="gu-ft">
