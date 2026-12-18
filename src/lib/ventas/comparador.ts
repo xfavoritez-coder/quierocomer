@@ -45,6 +45,11 @@ export const SETTING_COMPARADOR = "ventas_comparador";
 // Mercat suma su tienda online en UF, APARTE. Mercat (NO es caja ni emite boletas): Estándar UF 1,5/mes + 3,9%,
 // Pro UF 2,5/mes + 2,9%. Dejamos el plan más caro, Pro = UF 2,5 fijo (tiendaUf), sin sumar su % ni la pasarela
 // (2,5%/transacción): el único % por venta es el 0,5% de Toteat sobre el total. Se cambia en Editar precios.
+//
+// Justo (getjusto.com/planes, Chile): precios FIJOS en UF/mes por local, sin % por venta (pagos/entregas aparte).
+// Planes: Inicia 0,5 · Apps 1 · Ecom 2 (tienda online) · PDV 3 (caja/POS) · 360 4 (ecommerce + POS) · Élite 7.
+// Para el paquete caja + tienda online usamos el bundle 360 = UF 4 (comprar Ecom+PDV por separado sería UF 5).
+// Boletas: no está claro que emita boletas SII (queda sin precio). plan=4 cubre caja y tienda (tienda=0 incluida).
 export const CMP_DEFAULT: ConfigCmp = {
   uf: 41566,
   ticket: 15000,
@@ -53,7 +58,7 @@ export const CMP_DEFAULT: ConfigCmp = {
   proveedores: [
     { k: "fudo", n: "Fudo", plan: 34500, tienda: 0, boletas: 0, pv: 0, po: 1.9 },
     { k: "toteat", n: "Toteat + Mercat", plan: 0, tienda: null, tiendaUf: 2.5, boletas: 0, pv: 0.5, po: 0, min: 69900 },
-    { k: "justo", n: "Justo", uf: true, plan: 3, tienda: 2, boletas: null, pv: 0, po: 0 },
+    { k: "justo", n: "Justo", uf: true, plan: 4, tienda: 0, boletas: null, pv: 0, po: 0 },
   ],
 };
 
