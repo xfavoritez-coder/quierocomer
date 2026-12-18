@@ -43,7 +43,7 @@ export const CMP_DEFAULT: ConfigCmp = {
   online: 30,
   apps: 25,
   proveedores: [
-    { k: "fudo", n: "Fudo", plan: 34500, tienda: 0, boletas: 0, pv: 0, po: 1.19 },
+    { k: "fudo", n: "Fudo", plan: 34500, tienda: 0, boletas: 0, pv: 0, po: 1.9 },
     { k: "toteat", n: "Toteat", plan: 0, tienda: null, boletas: 0, pv: 0.5, po: 0, min: 69900 },
     { k: "justo", n: "Justo", uf: true, plan: 3, tienda: 2, boletas: null, pv: 0, po: 0 },
     { k: "mercat", n: "Mercat", plan: null, tienda: null, boletas: null, pv: null, po: null },
