@@ -1998,22 +1998,17 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     const full = l.cli ? tiendas.current[l.slug]?.products.find((p) => p.id === d.id)?.description : null;
     const ds = (full || d.ds || "").trim();
     const largo = ds.length > 200 || ds.split("\n").length > 4, abierto = dsMas === d.id;
-    const sub = [l.qv ? `★ ${l.qv[0].toFixed(1).replace(".", ",")}` : "", l.com, l.km != null ? kmTxt(l.km) : ""].filter(Boolean).join(" · ");
     const cerrado = l.cli && mode !== "local" && !l.open && metodoOk(l);
     return (
       <article className="fp">
         <div className="fp-ph">{d.im ? <img src={img(d.im, 828)} alt={d.n} /> : <span className="fp-noim"><Ic n="cub" s={44} w={1.6} /></span>}{pc >= 5 ? <span className="dsc">-{pc}%</span> : null}</div>
         <div className="fp-bd">
-          {desdeCarta ? null : <button type="button" className="fp-de ell" onClick={() => openLocal(l.id)}>{l.n}</button>}
+          {/* El local va arriba del nombre, en pastilla con su logo (dueño, dic 2026, opción C): se toca para ir a su carta. */}
+          {desdeCarta ? null : <button type="button" className="fp-de" onClick={() => openLocal(l.id)} aria-label={`Ver la carta de ${l.n}`}>{logo(l, 28)}<b className="ell">{l.n}</b><Ic n="right" s={15} c="#A8A29E" w={2.6} /></button>}
           <h1 className="fp-n">{conHoja(d.n, hoja(d))}</h1>
           <div className="fp-pr">{precio(d)}</div>
           {ds ? <p className={`fp-ds${largo && !abierto ? " cl" : ""}`}>{ds}</p> : null}
           {largo ? <button type="button" className="fp-mas" onClick={() => setDsMas(abierto ? null : d.id)}>{abierto ? "Ver menos" : "Ver más"}</button> : null}
-          {desdeCarta ? null : <div className="fp-lc" role="button" tabIndex={0} onClick={() => openLocal(l.id)} onKeyDown={(e) => { if (e.key === "Enter") openLocal(l.id); }}>
-            {logo(l, 44)}
-            <span className="fp-lt"><b className="ell">{l.n}</b>{sub ? <span className="ell">{sub}</span> : null}</span>
-            <span className="fp-vl" aria-label="Ver carta"><Ic n="right" s={17} c="#57534E" w={2.4} /></span>
-          </div>}
           {cerrado ? <div className="fp-nt"><Ic n="clock" s={15} c="#A8A29E" w={2.4} /><span>{estadoTxt(l) || "Cerrado ahora"}. {l.prog ? "Puedes agregarlo y elegir la hora al pagar." : "Puedes agregarlo; te guardamos el carrito para cuando abra."}</span></div> : null}
           {!l.cli && mode !== "local" ? (
             <>
