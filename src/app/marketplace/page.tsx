@@ -1,13 +1,11 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import { inter } from "@/lib/fonts";
 import MarketplaceLanding from "@/components/marketplace/MarketplaceLanding";
 import "./landing.css";
 
 // Landing «Marketplace QuieroComer · Muy pronto» (dic 2026). Página fija: no consulta la base de datos.
 // Fuera de Google (noindex): es para mostrarla a los locales, no para que la encuentre la competencia.
 export const dynamic = "force-static";
-
-const inter = Inter({ subsets: ["latin"], display: "swap", variable: "--f-inter", weight: ["400", "500", "600", "700", "800", "900"] });
 
 export const metadata: Metadata = {
   title: "Marketplace QuieroComer · Muy pronto",

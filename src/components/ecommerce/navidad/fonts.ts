@@ -1,19 +1,5 @@
-// Loaders de next/font/google en un módulo dedicado (NO "use client").
-// Cargarlos dentro de NavidadLanding.tsx (que es "use client") dispara de forma
-// intermitente el bug de Turbopack "next/font/google queries have exactly one entry"
-// al restaurar el caché de build en Vercel. El patrón recomendado por Next es
-// definir las fuentes en un módulo aparte y reutilizar los objetos exportados.
-import { Fraunces, DM_Sans } from "next/font/google";
-
-export const serif = Fraunces({
-  subsets: ["latin"],
-  weight: ["600", "700"],
-  style: ["normal", "italic"],
-  display: "swap",
-});
-
-export const sans = DM_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
-  display: "swap",
-});
+// Fuentes de la landing de Navidad. Se auto-alojan con next/font/local en el módulo
+// central (@/lib/fonts) para no depender del módulo interno de next/font/google de
+// Turbopack, que fallaba de forma intermitente al restaurar el caché de build en Vercel.
+// Se definen en un módulo aparte (NO "use client") y se reutilizan los objetos exportados.
+export { serif, sans } from "@/lib/fonts";

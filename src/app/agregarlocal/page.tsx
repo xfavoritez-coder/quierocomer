@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import { inter } from "@/lib/fonts";
 import { PublicarLocalForm } from "@/components/marketplace/MarketplaceLanding";
 import "../marketplace/landing.css";
 
@@ -8,8 +8,6 @@ import "../marketplace/landing.css";
 // «Sube tu carta». La herramienta antigua (leer carta y crear el local al tiro) quedó en /agregarlocal/interno,
 // solo para superadmin.
 export const dynamic = "force-static";
-
-const inter = Inter({ subsets: ["latin"], display: "swap", variable: "--f-inter", weight: ["400", "500", "600", "700", "800", "900"] });
 
 export const metadata: Metadata = {
   title: "Agrega tu local · QuieroComer",

@@ -1,12 +1,10 @@
 // Sitio comercial de quierocomer.com (portada, precios y, más adelante, páginas de producto).
 // Todo el CSS va bajo .qs para no tocar el panel, la carta ni las tiendas.
-import { Inter } from "next/font/google";
+import { inter } from "@/lib/fonts";
 import Encabezado from "@/components/sitio/Encabezado";
 import Pie from "@/components/sitio/Pie";
 import ModalPrueba from "@/components/sitio/ModalPrueba";
 import "@/components/sitio/sitio.css";
-
-const inter = Inter({ subsets: ["latin"], display: "swap", variable: "--f-inter" });
 
 export default function SitioLayout({ children }: { children: React.ReactNode }) {
   return (

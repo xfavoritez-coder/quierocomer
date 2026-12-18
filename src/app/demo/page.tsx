@@ -1,13 +1,11 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import { inter } from "@/lib/fonts";
 import MarketplaceDemo from "@/components/marketplace/MarketplaceDemo";
 import { cargarMarketplace } from "@/lib/marketplace/demo";
 import "./demo.css";
 
 // Datos reales cacheados 60 s (abierto/cerrado se refresca cada minuto).
 export const revalidate = 60;
-
-const inter = Inter({ subsets: ["latin"], display: "swap", variable: "--f-inter", weight: ["400", "500", "600", "700", "800", "900"] });
 
 export const metadata: Metadata = {
   title: "QuieroComer · Descubre qué y dónde comer",

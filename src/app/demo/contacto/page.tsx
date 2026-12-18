@@ -1,8 +1,6 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import { inter } from "@/lib/fonts";
 import ContactoMk from "@/components/marketplace/ContactoMk";
-
-const inter = Inter({ subsets: ["latin"], display: "swap", variable: "--f-inter", weight: ["400", "500", "600", "700", "800"] });
 
 export const metadata: Metadata = {
   title: "Contacto · QuieroComer",
