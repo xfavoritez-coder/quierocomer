@@ -210,7 +210,7 @@ const CSS = `
 .cr-flow>span{flex:1 1 150px;min-width:0;padding:4px 2px}
 .cr-flow b{display:block;font-size:13.5px}.cr-flow small{display:block;font-size:12px;color:var(--ink3);margin-top:1px}
 .cr-flow>i{font-style:normal;color:#C9C4B8;align-self:center;font-size:16px}
-.cr-back{width:34px;height:34px;border-radius:10px!important;border:1px solid var(--line)!important;background:#fff!important;display:grid;place-items:center;cursor:pointer;padding:0!important;color:#57534E;box-shadow:none!important;flex:none}.cr-back svg{width:18px;height:18px}.cr-back:hover{background:#FAF8F4!important}
+.cr-back{width:38px;height:38px;border-radius:10px!important;border:1px solid var(--line)!important;background:#fff!important;display:grid;place-items:center;cursor:pointer;padding:0!important;color:#57534E;box-shadow:none!important;flex:none}.cr-back svg{width:18px;height:18px}.cr-back:hover{background:#FAF8F4!important}
 .cr-nav{display:grid;border:1px solid var(--line,#ECEAE5);border-radius:14px;overflow:hidden;background:#fff}
 .cr-nav button{display:flex!important;align-items:center;gap:12px;width:100%;text-align:left;border:0!important;border-radius:0!important;background:#fff!important;padding:13px 14px!important;cursor:pointer;font:inherit;color:inherit;box-shadow:none!important;transition:background .15s;-webkit-tap-highlight-color:transparent}
 .cr-nav button+button{border-top:1px solid var(--line,#ECEAE5)!important}
