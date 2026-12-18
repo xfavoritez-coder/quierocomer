@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { supabase } from "@/lib/supabase";
 import { sendAdminEmail, facturaEmailHtml } from "@/lib/email/sendAdminEmail";
 import { grossOf, type PlanKey } from "@/lib/billing/plans-central";
-import { planNetAmount } from "@/lib/billing/plans-config";
+import { planNetAmount, isValidRut, formatRut } from "@/lib/billing/plans-config";
 import { calculateMonthlyTotal } from "@/lib/billing/subscription-helpers";
 import { comunaDe } from "@/lib/communeUtils";
 
@@ -58,6 +58,12 @@ export async function GET(req: NextRequest) {
       slug: true,
       billingRut: true,
       billingCompanyName: true,
+      billingGiro: true,
+      billingAddress: true,
+      billingCity: true,
+      billingEmail: true,
+      billingContactName: true,
+      billingPhone: true,
       plan: true,
       customPlanPriceNet: true,
       currentPeriodEnd: true,
@@ -121,6 +127,12 @@ export async function GET(req: NextRequest) {
       sucursal,
       billingRut: r.billingRut,
       billingCompanyName: r.billingCompanyName,
+      billingGiro: r.billingGiro,
+      billingAddress: r.billingAddress,
+      billingCity: r.billingCity,
+      billingEmail: r.billingEmail,
+      billingContactName: r.billingContactName,
+      billingPhone: r.billingPhone,
       ownerName: r.owner?.name ?? null,
       ownerEmail: r.owner?.email ?? null,
       plan: planLabel,
@@ -289,4 +301,55 @@ export async function DELETE(req: NextRequest) {
   await prisma.invoice.delete({ where: { id: invoiceId } });
 
   return NextResponse.json({ ok: true });
+}
+
+/**
+ * PATCH /api/admin/facturas
+ * Edita los datos de facturación (fiscales) de un local desde el panel admin.
+ * Body: { restaurantId, billingCompanyName?, billingRut?, billingGiro?, billingAddress?,
+ *         billingCity?, billingEmail?, billingContactName?, billingPhone? }
+ */
+const BILLING_FIELDS = [
+  "billingCompanyName", "billingRut", "billingGiro", "billingAddress",
+  "billingCity", "billingEmail", "billingContactName", "billingPhone",
+] as const;
+
+export async function PATCH(req: NextRequest) {
+  const authErr = checkAdminAuth(req);
+  if (authErr) return authErr;
+
+  const body = await req.json().catch(() => null);
+  const restaurantId = body?.restaurantId;
+  if (!restaurantId) return NextResponse.json({ error: "Falta restaurantId" }, { status: 400 });
+
+  const data: Record<string, string | null> = {};
+  for (const f of BILLING_FIELDS) {
+    if (body[f] === undefined) continue;
+    const v = body[f];
+    data[f] = v === null || String(v).trim() === "" ? null : String(v).trim();
+  }
+
+  if (data.billingRut) {
+    if (!isValidRut(data.billingRut)) return NextResponse.json({ error: "RUT inválido" }, { status: 400 });
+    data.billingRut = formatRut(data.billingRut);
+  }
+  if (data.billingEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.billingEmail)) {
+    return NextResponse.json({ error: "Email inválido" }, { status: 400 });
+  }
+
+  if (Object.keys(data).length === 0) return NextResponse.json({ error: "Nada que actualizar" }, { status: 400 });
+
+  const r = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { id: true } });
+  if (!r) return NextResponse.json({ error: "Local no encontrado" }, { status: 404 });
+
+  const updated = await prisma.restaurant.update({
+    where: { id: restaurantId },
+    data,
+    select: {
+      billingCompanyName: true, billingRut: true, billingGiro: true, billingAddress: true,
+      billingCity: true, billingEmail: true, billingContactName: true, billingPhone: true,
+    },
+  });
+
+  return NextResponse.json({ ok: true, ...updated });
 }

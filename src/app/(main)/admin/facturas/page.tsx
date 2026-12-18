@@ -31,6 +31,12 @@ interface RestaurantRow {
   sucursal: string | null;
   billingRut: string | null;
   billingCompanyName: string | null;
+  billingGiro: string | null;
+  billingAddress: string | null;
+  billingCity: string | null;
+  billingEmail: string | null;
+  billingContactName: string | null;
+  billingPhone: string | null;
   ownerName: string | null;
   ownerEmail: string | null;
   plan: string;
@@ -163,6 +169,7 @@ export default function FacturasPage() {
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState<string | null>(null);
   const [toast, setToast] = useState<{ msg: string; type: "ok" | "err" } | null>(null);
+  const [editRow, setEditRow] = useState<RestaurantRow | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const uploadTargetRef = useRef<string | null>(null);
 
@@ -237,6 +244,14 @@ export default function FacturasPage() {
 
   return (
     <div style={{ padding: "0 0 60px", color: "var(--adm-text)" }}>
+      {editRow && (
+        <BillingEditor
+          row={editRow}
+          onClose={() => setEditRow(null)}
+          onSaved={() => { setEditRow(null); showToast("Datos de facturación guardados", "ok"); load(periodo); }}
+          onError={(m) => showToast(m, "err")}
+        />
+      )}
       {/* Toast */}
       {toast && (
         <div style={{
@@ -371,8 +386,11 @@ export default function FacturasPage() {
                           <CopyBtn text={cleanRut(r.billingRut)} />
                         </span>
                       ) : (
-                        <span style={{ color: "var(--adm-text3)", fontSize: 12 }}>—</span>
+                        <span style={{ color: GOLD, fontSize: 12, fontWeight: 600 }}>Faltan datos</span>
                       )}
+                      <div style={{ marginTop: 4 }}>
+                        <EditBtn onClick={() => setEditRow(r)} label={r.billingRut ? "✏️ Editar datos" : "+ Completar datos"} />
+                      </div>
                     </td>
                     <td style={{ padding: "13px 16px", textAlign: "center" }}>
                       <PlanBadge plan={r.plan} />
@@ -470,8 +488,11 @@ export default function FacturasPage() {
                           <CopyBtn text={r.billingRut} />
                         </span>
                       ) : (
-                        <span style={{ color: "var(--adm-text3)", fontSize: 12 }}>—</span>
+                        <span style={{ color: GOLD, fontSize: 12, fontWeight: 600 }}>Faltan datos</span>
                       )}
+                      <div style={{ marginTop: 4 }}>
+                        <EditBtn onClick={() => setEditRow(r)} label={r.billingRut ? "✏️ Editar datos" : "+ Completar datos"} />
+                      </div>
                     </td>
                     <td style={{ padding: "12px 16px", textAlign: "center" }}>
                       <PlanBadge plan={r.plan} />
@@ -552,6 +573,103 @@ function StatCard({ label, value, color, sub }: { label: string; value: string |
       <div style={{ fontSize: 22, fontWeight: 700, color, fontFamily: "var(--font-display)", fontVariantNumeric: "tabular-nums" }}>{value}</div>
       <div style={{ fontSize: 11, color: "var(--adm-text3)", marginTop: 3 }}>{label}</div>
       {sub && <div style={{ fontSize: 10.5, color: "var(--adm-text3)", marginTop: 2, opacity: 0.85 }}>{sub}</div>}
+    </div>
+  );
+}
+
+function EditBtn({ onClick, label }: { onClick: () => void; label: string }) {
+  return (
+    <button onClick={onClick} style={{
+      border: "none", background: "none", cursor: "pointer", padding: 0,
+      fontSize: 11, fontWeight: 600, color: "var(--adm-text3)", fontFamily: F,
+      textDecoration: "underline", textUnderlineOffset: 2,
+    }}>{label}</button>
+  );
+}
+
+/** Modal para editar los datos de facturación (fiscales) de un local. */
+function BillingEditor({ row, onClose, onSaved, onError }: {
+  row: RestaurantRow; onClose: () => void; onSaved: () => void; onError: (m: string) => void;
+}) {
+  const [form, setForm] = useState({
+    billingCompanyName: row.billingCompanyName ?? "",
+    billingRut: row.billingRut ?? "",
+    billingGiro: row.billingGiro ?? "",
+    billingAddress: row.billingAddress ?? "",
+    billingCity: row.billingCity ?? "",
+    billingEmail: row.billingEmail ?? "",
+    billingContactName: row.billingContactName ?? "",
+    billingPhone: row.billingPhone ?? "",
+  });
+  const [saving, setSaving] = useState(false);
+  const set = (k: keyof typeof form, v: string) => setForm(f => ({ ...f, [k]: v }));
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      const res = await fetch("/api/admin/facturas", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ restaurantId: row.id, ...form }),
+      });
+      const data = await res.json();
+      if (!res.ok || data.error) { onError(data.error || "No se pudo guardar"); setSaving(false); return; }
+      onSaved();
+    } catch (e: any) {
+      onError(e?.message || "Error de red"); setSaving(false);
+    }
+  };
+
+  const inputStyle: React.CSSProperties = {
+    width: "100%", padding: "8px 10px", borderRadius: 8, fontSize: 13,
+    border: "1px solid var(--adm-card-border)", background: "var(--adm-card)",
+    color: "var(--adm-text)", fontFamily: F, boxSizing: "border-box",
+  };
+  const fld = (label: string, k: keyof typeof form, ph?: string, wide?: boolean) => (
+    <label key={k} style={{ display: "block", gridColumn: wide ? "1 / -1" : undefined }}>
+      <span style={{ display: "block", fontSize: 11, fontWeight: 600, color: "var(--adm-text3)", marginBottom: 4, fontFamily: F }}>{label}</span>
+      <input value={form[k]} onChange={e => set(k, e.target.value)} placeholder={ph} style={inputStyle} />
+    </label>
+  );
+
+  return (
+    <div onClick={onClose} style={{
+      position: "fixed", inset: 0, zIndex: 10000, background: "rgba(0,0,0,0.45)",
+      display: "flex", alignItems: "center", justifyContent: "center", padding: 20,
+    }}>
+      <div onClick={e => e.stopPropagation()} style={{
+        background: "var(--adm-bg, #fff)", border: "1px solid var(--adm-card-border)",
+        borderRadius: 16, padding: 24, width: "min(560px, 100%)", maxHeight: "90vh", overflowY: "auto",
+        boxShadow: "0 20px 60px rgba(0,0,0,0.3)",
+      }}>
+        <div style={{ marginBottom: 4, fontSize: 16, fontWeight: 800, fontFamily: F, color: "var(--adm-text)" }}>
+          Datos de facturación
+        </div>
+        <div style={{ marginBottom: 18, fontSize: 12, color: "var(--adm-text3)" }}>
+          {row.name}{row.sucursal ? ` · ${row.sucursal}` : ""}
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+          {fld("Razón social", "billingCompanyName", "EMPRESA SPA", true)}
+          {fld("RUT", "billingRut", "76.543.210-K")}
+          {fld("Giro", "billingGiro", "Restaurante")}
+          {fld("Dirección", "billingAddress", "Calle 123", true)}
+          {fld("Ciudad / Comuna", "billingCity", "Santiago")}
+          {fld("Email de factura", "billingEmail", "pagos@empresa.cl")}
+          {fld("Nombre de contacto", "billingContactName", "Juan Pérez")}
+          {fld("Teléfono", "billingPhone", "+56 9 ...")}
+        </div>
+        <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 20 }}>
+          <button onClick={onClose} disabled={saving} style={{
+            padding: "8px 16px", borderRadius: 8, fontSize: 13, fontWeight: 600, fontFamily: F,
+            border: "1px solid var(--adm-card-border)", background: "var(--adm-card)", color: "var(--adm-text2)",
+            cursor: saving ? "default" : "pointer",
+          }}>Cancelar</button>
+          <button onClick={save} disabled={saving} style={{
+            padding: "8px 18px", borderRadius: 8, fontSize: 13, fontWeight: 700, fontFamily: F,
+            border: "none", background: GOLD, color: "#fff", cursor: saving ? "default" : "pointer", opacity: saving ? 0.7 : 1,
+          }}>{saving ? "Guardando…" : "Guardar"}</button>
+        </div>
+      </div>
     </div>
   );
 }
