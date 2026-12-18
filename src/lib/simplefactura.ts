@@ -106,9 +106,19 @@ function todayChile(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-function formatRut(rut: string): string {
-  return rut.replace(/\./g, "").replace(/\s/g, "").toUpperCase();
+/**
+ * Normaliza un RUT al formato EXACTO que exige el SII en el XML del DTE (RUTRecep/RUTEmisor):
+ * cuerpo sin puntos + guion + dígito verificador en mayúscula → "76192083-9" / "76192083-K".
+ * Acepta cualquier formato de entrada (con/sin puntos, con/sin guion, con espacios): quita todo
+ * separador y reinserta el guion antes del DV. NO valida; usar isValidRut antes de emitir.
+ */
+export function rutSII(rut: string): string {
+  const clean = String(rut || "").replace(/[.\s-]/g, "").toUpperCase();
+  if (clean.length < 2) return clean; // vacío o solo DV → se deja pasar; la validación lo atrapa
+  return `${clean.slice(0, -1)}-${clean.slice(-1)}`;
 }
+// Alias interno (compat con llamadas previas).
+const formatRut = rutSII;
 
 // ── Boleta Electrónica (DTE 39) ──
 

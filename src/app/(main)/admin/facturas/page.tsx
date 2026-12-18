@@ -23,6 +23,7 @@ interface InvoiceInfo {
 interface EmitPreview {
   emisor: { rut: string; razonSocial: string };
   receptor: { rut: string; razonSocial: string; giro: string; direccion: string; comuna: string; email?: string | null };
+  receptorRutSII: string;
   items: { nombre: string; cantidad: number; precioUnitarioNeto: number; descripcion?: string }[];
   montoNeto: number;
   iva: number;
@@ -753,7 +754,9 @@ function EmitPreviewModal({ data, localName, emitiendo, onConfirm, onCancel, onE
         {/* Receptor */}
         <div style={{ fontSize: 11, fontWeight: 700, color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: 0.4, margin: "14px 0 2px" }}>Receptor (cliente)</div>
         {row("Razón social", data.receptor.razonSocial)}
-        {row("RUT", data.receptor.rut)}
+        {row("RUT", <span>{data.receptor.rut}{data.receptorRutSII && data.receptorRutSII !== data.receptor.rut && (
+          <span style={{ display: "block", fontSize: 10.5, color: "var(--adm-text3)", fontWeight: 400 }}>→ al SII: {data.receptorRutSII}</span>
+        )}</span>)}
         {row("Giro", data.receptor.giro)}
         {row("Dirección", data.receptor.direccion)}
         {row("Comuna", data.receptor.comuna)}

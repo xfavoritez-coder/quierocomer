@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { supabase } from "@/lib/supabase";
 import { isValidRut, formatRut } from "@/lib/billing/plans-config";
 import { montoFacturar, pagoDelPeriodo } from "@/lib/billing/facturas-amount";
-import { emitirFactura, descargarPDF, enviarPorEmail, siiAmbiente, EMISOR_INFO } from "@/lib/simplefactura";
+import { emitirFactura, descargarPDF, enviarPorEmail, siiAmbiente, EMISOR_INFO, rutSII } from "@/lib/simplefactura";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -100,6 +100,7 @@ export async function GET(req: NextRequest) {
       ok: true,
       emisor: EMISOR_INFO,       // { rut, razonSocial }
       receptor: prep.receptor,
+      receptorRutSII: rutSII(prep.receptor.rut), // formato exacto enviado al SII (sin puntos, con guion)
       items: prep.items,
       montoNeto: prep.montoNeto,
       iva: prep.iva,
