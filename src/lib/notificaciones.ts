@@ -109,9 +109,9 @@ export async function avisosDe(restaurantId: string): Promise<Aviso[]> {
         const p = promedio(v.ratings); if (p == null) continue;
         const nombre = v.customerName?.split(" ").slice(0, 2).join(" ");
         add({ id: `val-${v.id}`, nivel: p <= 2 ? "urgente" : "info", icono: p <= 2 ? "⭐" : "💬", at: v.createdAt,
-          titulo: nombre ? `Nueva encuesta de ${nombre}` : "Nueva encuesta", estrellas: p,
+          titulo: v.comment ? (nombre ? `Nuevo comentario de ${nombre}` : "Nuevo comentario") : (nombre ? `Nueva valoración de ${nombre}` : "Nueva valoración"), estrellas: p,
           cuerpo: v.comment ? `«${v.comment.slice(0, 140)}»` : "Sin comentario.",
-          href: "/panel/ecommerce/encuesta", cta: "Ver encuesta" });
+          href: "/panel/ecommerce/encuesta", cta: "Ver comentarios" });
       }
     }),
 

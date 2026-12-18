@@ -29,7 +29,8 @@ export default function ValoracionQC() {
     fetch(`/api/panel/valoracion-qc?${q}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((x) => { if (vivo) setD(x); }).catch(() => {});
     return () => { vivo = false; };
   }, [q]);
-  if (!d) return null;
+  // Mientras no haya opiniones por QuieroComer, no se muestra nada (dueño, dic 2026). Aparece sola con la primera.
+  if (!d || !d.total) return null;
   const conCom = d.lista.filter((o) => o.comentario);
   return (
     <section className="vqc">
@@ -57,11 +58,8 @@ export default function ValoracionQC() {
 .vqc-m{margin-top:10px;background:none;border:0;color:#A86E00;font:inherit;font-weight:700;font-size:13.5px;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:4px 0}
 .vqc-v{margin-top:14px;padding:14px;border-radius:14px;background:#FAFAF9;font-size:13.5px;color:#78716C;line-height:1.5}
 `}</style>
-      <div className="vqc-h"><h2>Valoración QuieroComer</h2><span className="vqc-tg">Pedidos desde QuieroComer</span></div>
-      <p className="vqc-p">Es la nota que te dan los clientes que piden por QuieroComer, en una encuesta que les mandamos nosotros. Es aparte de tu encuesta. En QuieroComer el público ve solo tus estrellas (desde {d.minimo} opiniones); los comentarios los ves tú.</p>
-      {!d.total ? (
-        <div className="vqc-v">Todavía no tienes opiniones. Llegan cuando alguien pide en tu tienda desde QuieroComer y responde «¿Cómo salió tu pedido?».</div>
-      ) : (
+      <div className="vqc-h"><h2>Valoración QuieroComer</h2></div>
+      {(
         <>
           <div className="vqc-g">
             <div className="vqc-n">{(d.promedio ?? 0).toFixed(1).replace(".", ",")}<div style={{ marginTop: 6 }}><Est n={d.promedio ?? 0} s={16} /></div>
