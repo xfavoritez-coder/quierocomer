@@ -20,6 +20,19 @@ interface InvoiceInfo {
   tipoDTE: number | null;
 }
 
+interface EmitPreview {
+  emisor: { rut: string; razonSocial: string };
+  receptor: { rut: string; razonSocial: string; giro: string; direccion: string; comuna: string; email?: string | null };
+  items: { nombre: string; cantidad: number; precioUnitarioNeto: number; descripcion?: string }[];
+  montoNeto: number;
+  iva: number;
+  total: number;
+  periodo: string;
+  tipoDTE: number;
+  ambiente: number;
+  yaEmitida: { folio: number | null; tipoDTE: number | null } | null;
+}
+
 interface PaymentInfo {
   at: string;
   monto: number | null;
@@ -174,6 +187,9 @@ export default function FacturasPage() {
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState<string | null>(null);
   const [emitiendo, setEmitiendo] = useState<string | null>(null);
+  const [emitRow, setEmitRow] = useState<RestaurantRow | null>(null);
+  const [emitData, setEmitData] = useState<EmitPreview | null>(null);
+  const [emitLoading, setEmitLoading] = useState(false);
   const [toast, setToast] = useState<{ msg: string; type: "ok" | "err" } | null>(null);
   const [editRow, setEditRow] = useState<RestaurantRow | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -234,25 +250,41 @@ export default function FacturasPage() {
     }
   };
 
-  const emitirFactura = async (r: RestaurantRow) => {
+  // Paso 1: abrir la vista previa (trae del servidor el receptor + detalle + montos exactos).
+  const openEmitPreview = async (r: RestaurantRow) => {
     if (!r.billingRut) {
       showToast(`${r.name}: faltan datos de facturación. Complétalos primero.`, "err");
       return;
     }
-    const monto = fmt(r.amountGross);
-    if (!confirm(
-      `Emitir FACTURA ELECTRÓNICA (SII) para:\n\n` +
-      `${r.billingCompanyName || r.name}\nRUT ${r.billingRut}\n\n` +
-      `Monto: ${monto} (IVA incluido)\nPeríodo: ${periodo}\n\n` +
-      `⚠️ Es un documento tributario real. Para anularlo se necesita una nota de crédito.\n\n¿Emitir ahora?`
-    )) return;
+    setEmitRow(r);
+    setEmitData(null);
+    setEmitLoading(true);
+    try {
+      const res = await fetch(`/api/admin/facturas/emitir?restaurantId=${r.id}&periodo=${periodo}`);
+      const data = await res.json();
+      if (!res.ok || data.error) {
+        showToast(data.error || "No se pudo preparar la vista previa", "err");
+        setEmitRow(null);
+        return;
+      }
+      setEmitData(data);
+    } catch (err: any) {
+      showToast(err?.message || "Error al preparar la vista previa", "err");
+      setEmitRow(null);
+    } finally {
+      setEmitLoading(false);
+    }
+  };
 
-    setEmitiendo(r.id);
+  // Paso 2: confirmar en el modal → emite de verdad.
+  const confirmEmit = async () => {
+    if (!emitRow) return;
+    setEmitiendo(emitRow.id);
     try {
       const res = await fetch("/api/admin/facturas/emitir", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ restaurantId: r.id, periodo }),
+        body: JSON.stringify({ restaurantId: emitRow.id, periodo }),
       });
       const data = await res.json();
       if (!res.ok || data.error) {
@@ -261,6 +293,8 @@ export default function FacturasPage() {
       }
       const amb = data.ambiente === 1 ? "" : " (certificación)";
       showToast(`Factura folio ${data.folio} emitida${amb}${data.emailSent ? " y enviada" : ""}`, "ok");
+      setEmitRow(null);
+      setEmitData(null);
       await load(periodo);
     } catch (err: any) {
       showToast(err?.message || "Error desconocido", "err");
@@ -295,6 +329,16 @@ export default function FacturasPage() {
           onClose={() => setEditRow(null)}
           onSaved={() => { setEditRow(null); showToast("Datos de facturación guardados", "ok"); load(periodo); }}
           onError={(m) => showToast(m, "err")}
+        />
+      )}
+      {emitRow && emitData && (
+        <EmitPreviewModal
+          data={emitData}
+          localName={emitRow.name}
+          emitiendo={emitiendo === emitRow.id}
+          onConfirm={confirmEmit}
+          onCancel={() => { setEmitRow(null); setEmitData(null); }}
+          onEdit={() => { const r = emitRow; setEmitRow(null); setEmitData(null); setEditRow(r); }}
         />
       )}
       {/* Toast */}
@@ -465,8 +509,8 @@ export default function FacturasPage() {
                             </span>
                           ) : (
                             <button
-                              onClick={() => emitirFactura(r)}
-                              disabled={emitiendo === r.id || !r.billingRut}
+                              onClick={() => openEmitPreview(r)}
+                              disabled={emitiendo === r.id || (emitLoading && emitRow?.id === r.id) || !r.billingRut}
                               title={r.billingRut ? "Emitir factura electrónica (SII) con SimpleFactura" : "Faltan datos de facturación — complétalos primero"}
                               style={{
                                 padding: "6px 14px", borderRadius: 8, fontSize: 12, fontWeight: 700, border: "none",
@@ -476,7 +520,7 @@ export default function FacturasPage() {
                                 fontFamily: F, whiteSpace: "nowrap",
                               }}
                             >
-                              {emitiendo === r.id ? "Emitiendo…" : "🧾 Emitir factura"}
+                              {emitiendo === r.id ? "Emitiendo…" : (emitLoading && emitRow?.id === r.id) ? "Cargando…" : "🧾 Emitir factura"}
                             </button>
                           )}
                           <button
@@ -652,6 +696,125 @@ function StatCard({ label, value, color, sub }: { label: string; value: string |
       <div style={{ fontSize: 22, fontWeight: 700, color, fontFamily: "var(--font-display)", fontVariantNumeric: "tabular-nums" }}>{value}</div>
       <div style={{ fontSize: 11, color: "var(--adm-text3)", marginTop: 3 }}>{label}</div>
       {sub && <div style={{ fontSize: 10.5, color: "var(--adm-text3)", marginTop: 2, opacity: 0.85 }}>{sub}</div>}
+    </div>
+  );
+}
+
+function EmitPreviewModal({ data, localName, emitiendo, onConfirm, onCancel, onEdit }: {
+  data: EmitPreview; localName: string; emitiendo: boolean;
+  onConfirm: () => void; onCancel: () => void; onEdit: () => void;
+}) {
+  const prod = data.ambiente === 1;
+  const row = (label: string, value: React.ReactNode) => (
+    <div style={{ display: "flex", justifyContent: "space-between", gap: 12, padding: "5px 0", fontSize: 13 }}>
+      <span style={{ color: "var(--adm-text3)", flexShrink: 0 }}>{label}</span>
+      <span style={{ color: "var(--adm-text)", textAlign: "right", fontWeight: 500 }}>{value}</span>
+    </div>
+  );
+
+  return (
+    <div onClick={emitiendo ? undefined : onCancel} style={{
+      position: "fixed", inset: 0, zIndex: 10000, background: "rgba(0,0,0,0.45)",
+      display: "flex", alignItems: "center", justifyContent: "center", padding: 20,
+    }}>
+      <div onClick={e => e.stopPropagation()} style={{
+        background: "var(--adm-bg, #fff)", border: "1px solid var(--adm-card-border)",
+        borderRadius: 16, padding: 24, width: "min(520px, 100%)", maxHeight: "90vh", overflowY: "auto",
+        boxShadow: "0 20px 60px rgba(0,0,0,0.3)", fontFamily: F,
+      }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 2 }}>
+          <span style={{ fontSize: 16, fontWeight: 800, color: "var(--adm-text)" }}>Vista previa de factura</span>
+          <span style={{
+            fontSize: 10, fontWeight: 700, padding: "2px 7px", borderRadius: 20,
+            background: prod ? "rgba(74,222,128,0.15)" : "rgba(244,166,35,0.18)",
+            color: prod ? "#16a34a" : GOLD,
+          }}>
+            {prod ? "SII · Producción" : "Certificación"}
+          </span>
+        </div>
+        <div style={{ marginBottom: 16, fontSize: 12, color: "var(--adm-text3)" }}>
+          Factura electrónica (DTE 33) · período {data.periodo} · {localName}
+        </div>
+
+        {data.yaEmitida?.folio && (
+          <div style={{
+            marginBottom: 14, padding: "8px 12px", borderRadius: 10, fontSize: 12.5,
+            background: "rgba(248,113,113,0.12)", color: "#f87171", border: "1px solid rgba(248,113,113,0.35)",
+          }}>
+            ⚠️ Ya existe una factura emitida (folio {data.yaEmitida.folio}) para este período. No se puede emitir otra.
+          </div>
+        )}
+
+        {/* Emisor */}
+        <div style={{ fontSize: 11, fontWeight: 700, color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: 0.4, margin: "6px 0 2px" }}>Emisor</div>
+        {row("Empresa", data.emisor.razonSocial)}
+        {row("RUT", data.emisor.rut)}
+
+        {/* Receptor */}
+        <div style={{ fontSize: 11, fontWeight: 700, color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: 0.4, margin: "14px 0 2px" }}>Receptor (cliente)</div>
+        {row("Razón social", data.receptor.razonSocial)}
+        {row("RUT", data.receptor.rut)}
+        {row("Giro", data.receptor.giro)}
+        {row("Dirección", data.receptor.direccion)}
+        {row("Comuna", data.receptor.comuna)}
+        {row("Correo", data.receptor.email || <span style={{ color: GOLD }}>sin correo</span>)}
+
+        {/* Detalle */}
+        <div style={{ fontSize: 11, fontWeight: 700, color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: 0.4, margin: "14px 0 6px" }}>Detalle</div>
+        {data.items.map((it, i) => (
+          <div key={i} style={{ padding: "6px 10px", borderRadius: 8, background: "var(--adm-hover,#f6f7f9)", marginBottom: 6 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, fontWeight: 600, color: "var(--adm-text)" }}>
+              <span>{it.nombre} × {it.cantidad}</span>
+              <span style={{ fontVariantNumeric: "tabular-nums" }}>{fmt(it.cantidad * it.precioUnitarioNeto)}</span>
+            </div>
+            {it.descripcion && <div style={{ fontSize: 11, color: "var(--adm-text3)", marginTop: 2 }}>{it.descripcion}</div>}
+          </div>
+        ))}
+
+        {/* Totales */}
+        <div style={{ borderTop: "1px solid var(--adm-card-border)", marginTop: 10, paddingTop: 8 }}>
+          {row("Neto", <span style={{ fontVariantNumeric: "tabular-nums" }}>{fmt(data.montoNeto)}</span>)}
+          {row("IVA (19%)", <span style={{ fontVariantNumeric: "tabular-nums" }}>{fmt(data.iva)}</span>)}
+          <div style={{ display: "flex", justifyContent: "space-between", padding: "8px 0 0", fontSize: 16, fontWeight: 800, color: "var(--adm-text)" }}>
+            <span>Total</span>
+            <span style={{ fontVariantNumeric: "tabular-nums" }}>{fmt(data.total)}</span>
+          </div>
+        </div>
+
+        <div style={{ marginTop: 14, fontSize: 11.5, color: "var(--adm-text3)", lineHeight: 1.4 }}>
+          ⚠️ Al confirmar se emite un documento tributario real{prod ? " ante el SII" : " en ambiente de certificación"} y se consume un folio. Para anularlo se necesita una nota de crédito.
+        </div>
+
+        {/* Botones */}
+        <div style={{ display: "flex", gap: 10, marginTop: 18, flexWrap: "wrap" }}>
+          <button onClick={onConfirm} disabled={emitiendo || !!data.yaEmitida?.folio}
+            style={{
+              flex: 1, minWidth: 160, padding: "10px 16px", borderRadius: 10, fontSize: 13.5, fontWeight: 800,
+              border: "none", fontFamily: F,
+              background: emitiendo || data.yaEmitida?.folio ? "var(--adm-hover,#f4f5f7)" : "#2563eb",
+              color: emitiendo || data.yaEmitida?.folio ? "var(--adm-text3)" : "#fff",
+              cursor: emitiendo || data.yaEmitida?.folio ? "default" : "pointer",
+            }}>
+            {emitiendo ? "Emitiendo…" : "🧾 Confirmar y emitir"}
+          </button>
+          <button onClick={onEdit} disabled={emitiendo}
+            style={{
+              padding: "10px 14px", borderRadius: 10, fontSize: 13, fontWeight: 700, fontFamily: F,
+              border: "1px solid var(--adm-card-border)", background: "var(--adm-card)", color: "var(--adm-text)",
+              cursor: emitiendo ? "default" : "pointer",
+            }}>
+            Editar datos
+          </button>
+          <button onClick={onCancel} disabled={emitiendo}
+            style={{
+              padding: "10px 14px", borderRadius: 10, fontSize: 13, fontWeight: 700, fontFamily: F,
+              border: "1px solid var(--adm-card-border)", background: "transparent", color: "var(--adm-text3)",
+              cursor: emitiendo ? "default" : "pointer",
+            }}>
+            Cancelar
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
