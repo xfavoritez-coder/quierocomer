@@ -20,7 +20,7 @@ const RMIN = 1e6, RMAX = 60e6;
 /** Tope de pedidos al mes de cada plan de tienda (el último no tiene tope). */
 const TOPE_TIENDA: Record<string, number> = { "tienda-pequeno": 100, "tienda-crecer": 500 };
 
-type Fila = { k: string; n: string; esQc: boolean; total: number; fijo: number; cv: number; co: number; lineaFija: string; falta: string[]; pv: number; po: number };
+type Fila = { k: string; n: string; esQc: boolean; total: number; fijo: number; cv: number; co: number; minimo: number; bruto: number; lineaFija: string; falta: string[]; pv: number; po: number };
 
 /** Nuestro costo por el paquete: plan Avanzado (trae boletas) + el plan de tienda que corresponde a los pedidos. */
 function costoQc(ventas: number, cfg: ConfigCmp) {
@@ -36,7 +36,9 @@ function costoProv(p: ProveedorCmp, ventas: number, cfg: ConfigCmp) {
   const m = p.uf ? cfg.uf : 1, online = (ventas * cfg.online) / 100;
   const fijo = ((p.plan ?? 0) + (p.tienda ?? 0) + (p.boletas ?? 0)) * m;
   const cv = (ventas * (p.pv ?? 0)) / 100, co = (online * (p.po ?? 0)) / 100;
-  return { fijo, cv, co, total: fijo + cv + co };
+  // Si el porcentaje no alcanza el mínimo del mes, se cobra el mínimo.
+  const minimo = p.min != null && cv + co < p.min ? p.min : 0;
+  return { fijo, cv: minimo ? 0 : cv, co: minimo ? 0 : co, minimo, bruto: cv + co, total: fijo + (minimo || cv + co) };
 }
 const tienePrecio = (p: ProveedorCmp) => p.plan != null || p.tienda != null;
 
@@ -52,7 +54,7 @@ export default function Comparador({ inicial, esAdmin }: { inicial: ConfigCmp; e
   const filas = useMemo<Fila[]>(() => {
     void vp;
     const q = costoQc(ventas, cfg);
-    const qc: Fila = { k: "qc", n: "QuieroComer", esQc: true, total: q.total, fijo: q.total, cv: 0, co: 0, lineaFija: `Plan ${q.pos.n}${q.bol ? "" : " (con boletas)"} + ${q.tienda.n}`, falta: [], pv: 0, po: 0 };
+    const qc: Fila = { k: "qc", n: "QuieroComer", esQc: true, total: q.total, fijo: q.total, cv: 0, co: 0, minimo: 0, bruto: 0, lineaFija: `Plan ${q.pos.n}${q.bol ? "" : " (con boletas)"} + ${q.tienda.n}`, falta: [], pv: 0, po: 0 };
     const otros = activos.map((p): Fila => {
       const c = costoProv(p, ventas, cfg);
       const falta = [p.tienda == null ? "tienda online" : "", p.boletas == null ? "boletas" : ""].filter(Boolean);
@@ -70,7 +72,7 @@ export default function Comparador({ inicial, esAdmin }: { inicial: ConfigCmp; e
     const t = [
       `Comparación para un local que vende ${clp(ventas)} al mes (caja, tienda online y boletas, valores netos):`, "",
       `QuieroComer: ${clp(qc.total)} al mes, sin comisión por venta`,
-      ...otros.map((x) => `${x.n}: ${clp(x.total)} al mes${x.cv + x.co ? ` (incluye ${clp(x.cv + x.co)} de comisión)` : ""}`), "",
+      ...otros.map((x) => `${x.n}: ${clp(x.total)} al mes${x.cv + x.co + x.minimo ? ` (incluye ${clp(x.cv + x.co + x.minimo)} de comisión)` : ""}`), "",
       ...otros.filter((x) => x.total > qc.total).map((x) => `Ahorro al año con QuieroComer vs ${x.n}: ${clp((x.total - qc.total) * 12)}`),
     ].join("\n");
     window.open("https://wa.me/?text=" + encodeURIComponent(t), "_blank", "noopener");
@@ -147,10 +149,11 @@ export default function Comparador({ inicial, esAdmin }: { inicial: ConfigCmp; e
                   </div>
                   <div className="pr">{clp(x.total)}<small>/mes</small></div>
                   <div className="ln">
-                    <div><span>{x.lineaFija}</span><span>{clp(x.fijo)}</span></div>
+                    {(x.esQc || x.fijo > 0) && <div><span>{x.lineaFija}</span><span>{clp(x.fijo)}</span></div>}
                     {x.cv > 0 && <div className="c"><span>{pc(x.pv)} de toda la venta</span><span>{clp(x.cv)}</span></div>}
                     {x.co > 0 && <div className="c"><span>{pc(x.po)} de la venta online</span><span>{clp(x.co)}</span></div>}
-                    {x.cv + x.co === 0 && <div className="ok"><span>Comisión por venta</span><span>$0</span></div>}
+                    {x.minimo > 0 && <div className="c"><span>Mínimo mensual (el {[x.pv ? pc(x.pv) : "", x.po ? `${pc(x.po)} online` : ""].filter(Boolean).join(" + ")} daría {clp(x.bruto)})</span><span>{clp(x.minimo)}</span></div>}
+                    {x.cv + x.co + x.minimo === 0 && <div className="ok"><span>Comisión por venta</span><span>$0</span></div>}
                     {x.falta.length > 0 && <div className="z"><span>Sin precio de {lista(x.falta)}</span></div>}
                   </div>
                 </article>
@@ -243,8 +246,8 @@ function Grafico({ cfg, activos, ventas, onVentas, vp }: { cfg: ConfigCmp; activ
   );
 }
 
-const CAMPOS: { f: "plan" | "tienda" | "boletas" | "pv" | "po"; n: string }[] = [
-  { f: "plan", n: "Plan caja" }, { f: "tienda", n: "Tienda online" }, { f: "boletas", n: "Boletas" }, { f: "pv", n: "% de toda la venta" }, { f: "po", n: "% venta online" },
+const CAMPOS: { f: "plan" | "tienda" | "boletas" | "pv" | "po" | "min"; n: string }[] = [
+  { f: "plan", n: "Plan caja" }, { f: "tienda", n: "Tienda online" }, { f: "boletas", n: "Boletas" }, { f: "pv", n: "% de toda la venta" }, { f: "po", n: "% venta online" }, { f: "min", n: "Mínimo del %" },
 ];
 const txt = (v: number | null, dec: boolean) => (v == null ? "" : dec ? String(v).replace(".", ",") : v.toLocaleString("es-CL"));
 
@@ -281,7 +284,7 @@ function HojaPrecios({ cfg, esAdmin, onCambio, onCerrar }: { cfg: ConfigCmp; esA
         <h4 id="cp-sh-t">Precios para comparar</h4>
         <p className="s">
           {esAdmin ? "Al guardar quedan para todo el equipo." : "Puedes cambiarlos para probar. Solo un administrador los guarda para todo el equipo."}
-          {" "}Deja vacío lo que un sistema no ofrece o no sabemos. Valores netos, al mes.
+          {" "}Deja vacío lo que un sistema no ofrece o no sabemos. Valores netos, al mes. «Mínimo del %»: si el porcentaje da menos, se cobra ese mínimo (en pesos).
         </p>
         <div className="gen">
           <label>Valor UF<input inputMode="decimal" defaultValue={txt(cfg.uf, false)} onChange={(e) => gen("uf", e.target.value)} /></label>
@@ -297,7 +300,7 @@ function HojaPrecios({ cfg, esAdmin, onCambio, onCerrar }: { cfg: ConfigCmp; esA
                 <tr key={p.k}>
                   <td>{p.n}{p.uf && <small> UF</small>}</td>
                   {CAMPOS.map((c) => (
-                    <td key={c.f}><input inputMode="decimal" placeholder="—" aria-label={`${p.n} ${c.n}`} defaultValue={txt(p[c.f], !!p.uf || c.f === "pv" || c.f === "po")} onChange={(e) => prov(p.k, c.f, e.target.value)} /></td>
+                    <td key={c.f}><input inputMode="decimal" placeholder="—" aria-label={`${p.n} ${c.n}`} defaultValue={txt(p[c.f] ?? null, (!!p.uf && c.f !== "min") || c.f === "pv" || c.f === "po")} onChange={(e) => prov(p.k, c.f, e.target.value)} /></td>
                   ))}
                 </tr>
               ))}

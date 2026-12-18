@@ -16,6 +16,8 @@ export type ProveedorCmp = {
   pv: number | null;
   /** % que cobra sobre la venta online. */
   po: number | null;
+  /** Mínimo al mes de lo que cobra por porcentaje (si el % da menos, cobra este mínimo). */
+  min?: number | null;
 };
 
 export type ConfigCmp = {
@@ -32,7 +34,9 @@ export type ConfigCmp = {
 
 export const SETTING_COMPARADOR = "ventas_comparador";
 
-// Planilla del equipo (dic 2026) + toteat.com/precios (plan Avanzado $69.900 + IVA y 0,5% de la venta neta).
+// Planilla del equipo (dic 2026) + toteat.com/precios: plan Avanzado «desde $69.900/mes, 0,5% venta neta mensual + IVA»,
+// con boletas incluidas. Lo tomamos como 0,5% de la venta con mínimo de $69.900 (lo más prudente: no inflar su precio);
+// si en una factura real es cuota fija + 0,5%, se cambia en Editar precios (Plan caja 69.900 y Mínimo vacío).
 export const CMP_DEFAULT: ConfigCmp = {
   uf: 41566,
   ticket: 15000,
@@ -40,7 +44,7 @@ export const CMP_DEFAULT: ConfigCmp = {
   apps: 25,
   proveedores: [
     { k: "fudo", n: "Fudo", plan: 34500, tienda: 0, boletas: 0, pv: 0, po: 1.19 },
-    { k: "toteat", n: "Toteat", plan: 69900, tienda: null, boletas: null, pv: 0.5, po: 0 },
+    { k: "toteat", n: "Toteat", plan: 0, tienda: null, boletas: 0, pv: 0.5, po: 0, min: 69900 },
     { k: "justo", n: "Justo", uf: true, plan: 3, tienda: 2, boletas: null, pv: 0, po: 0 },
     { k: "mercat", n: "Mercat", plan: null, tienda: null, boletas: null, pv: null, po: null },
   ],
@@ -66,7 +70,7 @@ export function limpiarCmp(raw: unknown): ConfigCmp {
       const g = lista.find((p) => p && typeof p === "object" && (p as ProveedorCmp).k === d.k) as Partial<ProveedorCmp> | undefined;
       if (!g) return { ...d };
       const tope = d.uf ? 1000 : 100_000_000;
-      return { ...d, plan: numOrNull(g.plan, tope), tienda: numOrNull(g.tienda, tope), boletas: numOrNull(g.boletas, tope), pv: numOrNull(g.pv, 100), po: numOrNull(g.po, 100) };
+      return { ...d, plan: numOrNull(g.plan, tope), tienda: numOrNull(g.tienda, tope), boletas: numOrNull(g.boletas, tope), pv: numOrNull(g.pv, 100), po: numOrNull(g.po, 100), min: numOrNull(g.min, 100_000_000) };
     }),
   };
 }

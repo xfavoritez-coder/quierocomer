@@ -554,7 +554,7 @@ img.cf-av{background:#fff;border-color:var(--line)}
 .cp-sh input{width:100%;height:40px;border:1px solid #ECE8E1;border-radius:11px;padding:0 10px;font:600 14px 'Inter',sans-serif;font-variant-numeric:tabular-nums;color:#57534E;outline:none;background:#fff;margin-top:4px;box-sizing:border-box}
 .cp-sh input:focus{border-color:#FEAC01;box-shadow:0 0 0 4px #FFF8E8}
 .cp-sh .tw{overflow-x:auto;margin:0 -4px}
-.cp-sh table{width:100%;min-width:560px;border-collapse:collapse;font-size:13.5px}
+.cp-sh table{width:100%;min-width:640px;border-collapse:collapse;font-size:13.5px}
 .cp-sh th{text-align:left;font-weight:600;color:#78716C;padding:4px;font-size:12px}
 .cp-sh td{padding:3px 4px}.cp-sh td input{margin:0}
 .cp-sh td:first-child{font-weight:700;white-space:nowrap}.cp-sh td small{color:#A8A29E;font-weight:600}
