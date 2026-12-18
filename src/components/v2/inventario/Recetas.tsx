@@ -498,11 +498,22 @@ function PanelPlato({ restaurantId, plato, receta, insumos, prepByIns, calc, onC
             const i = insById.get(x.insumoId);
             const cl = calc.costoLinea({ insumoId: x.insumoId, cantidad: Math.abs(x.cantidad), unidad: x.unidad });
             const s = x.cantidad < 0 ? "−" : "+";
+            // Costo de la receta base ± lo que suma/resta esta opción, y su % de costo.
+            const totalMod = costo != null && cl != null ? costo + (x.cantidad < 0 ? -cl : cl) : null;
+            const mMod = totalMod != null ? margen(plato.precio, totalMod) : null;
             return (
-              <div key={x.optionId + x.insumoId} className="rc2-r2">
-                <span><b>{opcion(x.optionId)}</b></span>
-                <small>{s}{fq(Math.abs(x.cantidad), x.unidad)} {i?.nombre || ""}{cl != null && <> · <span className="rc2-mono">{s}{fmt(cl)}</span></>}</small>
-                <button type="button" className="rc2-x" aria-label="Quitar" onClick={() => setMods(mods.filter((_, k) => k !== j))}>✕</button>
+              <div key={x.optionId + x.insumoId} className="rc2-mblk">
+                <div className="rc2-r2 rc2-r2nb">
+                  <span><b>{opcion(x.optionId)}</b></span>
+                  <small>{s}{fq(Math.abs(x.cantidad), x.unidad)} {i?.nombre || ""}{cl != null && <> · <span className="rc2-mono">{s}{fmt(cl)}</span></>}</small>
+                  <button type="button" className="rc2-x" aria-label="Quitar" onClick={() => setMods(mods.filter((_, k) => k !== j))}>✕</button>
+                </div>
+                {totalMod != null && (
+                  <div className="rc2-pmg rc2-msum">
+                    <span>Costo con esta opción</span>
+                    <span className="rc2-msumr"><b className="rc2-mono">{fmt(totalMod)}</b>{mMod != null && <MgPill m={mMod} />}</span>
+                  </div>
+                )}
               </div>
             );
           })}
@@ -917,7 +928,11 @@ function RecetasStyles() {
 .rc2-none{display:block;padding:8px 10px;color:var(--ink3);font-size:12.5px}
 .rc2-pmg{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;font-size:13px;color:var(--ink2)}
 .rc2-cb{display:grid;grid-template-columns:minmax(0,1fr) 92px auto;align-items:center;gap:8px;padding:8px 0;border-bottom:1px dashed #EFEDE8}
+.rc2-mblk{border-bottom:1px dashed #EFEDE8}
+.rc2-msum{margin-top:0;padding-bottom:9px;font-size:12px;color:var(--ink3)}
+.rc2-msumr{display:flex;align-items:center;gap:8px}
 .rc2-r2{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px dashed #EFEDE8;font-size:13.5px}
+.rc2-r2nb{border-bottom:0;padding-bottom:2px}
 .rc2-r2>span{min-width:0}.rc2-r2 b{font-weight:600}
 .rc2-r2>small{font-size:12px;color:var(--ink3);text-align:right;margin-left:auto}
 .rc2-r2 small small{font-size:11.5px}
