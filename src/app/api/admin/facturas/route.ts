@@ -3,7 +3,9 @@ import { checkAdminAuth } from "@/lib/adminAuth";
 import { prisma } from "@/lib/prisma";
 import { supabase } from "@/lib/supabase";
 import { sendAdminEmail, facturaEmailHtml } from "@/lib/email/sendAdminEmail";
-import { PLANS, grossOf, type PlanKey } from "@/lib/billing/plans-central";
+import { grossOf, type PlanKey } from "@/lib/billing/plans-central";
+import { planNetAmount } from "@/lib/billing/plans-config";
+import { calculateMonthlyTotal } from "@/lib/billing/subscription-helpers";
 
 function getCurrentPeriodo(): string {
   const now = new Date();
@@ -12,10 +14,19 @@ function getCurrentPeriodo(): string {
   return `${y}-${m}`;
 }
 
-function netForRestaurant(plan: string, customPlanPriceNet: number | null): number {
-  if (customPlanPriceNet && customPlanPriceNet > 0) return customPlanPriceNet;
-  const p = PLANS[plan as PlanKey];
-  return p?.priceMonthly ?? 0;
+/**
+ * Lo que paga hoy al mes el local, igual que el dashboard /admin: el total real de
+ * la suscripción (módulos + add-ons − descuentos − bonos, o billingCustomPrice) vía
+ * calculateMonthlyTotal; solo si no tiene ítems cae al precio de lista del plan
+ * (customPlanPriceNet, o la tarifa del plan).
+ */
+async function montoFor(r: { id: string; plan: string; customPlanPriceNet: number | null }): Promise<{ net: number; gross: number }> {
+  try {
+    const t = await calculateMonthlyTotal(r.id);
+    if (t.items.length) return { net: t.totalNet, gross: t.totalGross };
+  } catch { /* se usa el plan antiguo */ }
+  const net = r.customPlanPriceNet ?? planNetAmount(r.plan as PlanKey);
+  return { net, gross: grossOf(net) };
 }
 
 /**
@@ -52,8 +63,8 @@ export async function GET(req: NextRequest) {
     orderBy: { name: "asc" },
   });
 
-  const result = restaurants.map(r => {
-    const amountNet = netForRestaurant(r.plan, r.customPlanPriceNet);
+  const result = await Promise.all(restaurants.map(async r => {
+    const { net: amountNet, gross: amountGross } = await montoFor(r);
     const invoice = r.invoices[0] ?? null;
     return {
       id: r.id,
@@ -65,7 +76,7 @@ export async function GET(req: NextRequest) {
       ownerEmail: r.owner?.email ?? null,
       plan: r.plan,
       amountNet,
-      amountGross: grossOf(amountNet),
+      amountGross,
       invoice: invoice ? {
         id: invoice.id,
         pdfUrl: invoice.pdfUrl,
@@ -73,7 +84,7 @@ export async function GET(req: NextRequest) {
         emailSentAt: invoice.emailSentAt,
       } : null,
     };
-  });
+  }));
 
   return NextResponse.json({ restaurants: result, periodo });
 }
@@ -161,8 +172,7 @@ export async function POST(req: NextRequest) {
     const ownerEmail = restaurant.owner?.email;
     let emailSentAt: Date | null = null;
     if (ownerEmail) {
-      const amountNet = netForRestaurant(restaurant.plan, restaurant.customPlanPriceNet);
-      const amountGross = grossOf(amountNet);
+      const { net: amountNet, gross: amountGross } = await montoFor(restaurant);
 
       const [year, month] = periodo.split("-");
       const MONTHS = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
