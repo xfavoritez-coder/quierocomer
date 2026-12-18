@@ -1671,3 +1671,8 @@
 .mk .ct-pg em{font-style:normal;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mk .ct-pg span{flex:none;font-weight:700;opacity:.95}
 @media (prefers-reduced-motion:reduce){ .mk .mod.mcart .mbox{animation:none} }
+/* Tarjeta «Tu gusto» en el muro (dic 2026): más alta y con letra más grande que el resto, para que destaque. */
+.mk .mant.mgu .ph{aspect-ratio:3/5}
+.mk .mant.mgu .mant-o{padding:70px 16px 18px}
+.mk .mant.mgu .mant-o b{font-size:clamp(28px,7.5vw,38px);letter-spacing:-.02em}
+.mk .mant.mgu .mant-b{height:38px;padding:0 15px;font-size:14px;margin-top:12px}

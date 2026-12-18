@@ -1763,16 +1763,19 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   // ── Muro infinito al final del inicio (tipo Mercado Libre / Pinterest) ──
   // Tarjetas blancas sobre fondo gris; cada tanto, una tarjeta de antojo (como «Mundo gamer» en Mercado Libre).
   type Antojo = (typeof antojos)[number];
-  type PinIt = MkPlato | { ant: Antojo };
+  type PinIt = MkPlato | { ant: Antojo; g?: number };
   const feedCols = useMemo(() => {
     if (!cols) return [] as PinIt[][];
     const its: PinIt[] = feed.slice(0, nFeed);
     const ants = antojos.filter((a) => a.im && a.c >= 6 && a.k !== "cafe" && (!muroGustos || muroGustos.tipos.includes(a.k)));
-    for (let k = 0, pos = 11; pos < its.length && k < ants.length; k++, pos += 17) its.splice(pos, 0, { ant: ants[k] });
+    // Con «Mis gustos» (dueño, dic 2026): las tarjetas «Explora» son de lo que eligió, más grandes y más seguido
+    // (cada 10 tarjetas, turnando sus gustos). Sin gustos, como antes: cada 17 y sin repetir.
+    if (muroGustos && ants.length) for (let k = 0, pos = 5; pos < its.length; k++, pos += 11) its.splice(pos, 0, { ant: ants[k % ants.length], g: k });
+    else for (let k = 0, pos = 11; pos < its.length && k < ants.length; k++, pos += 17) its.splice(pos, 0, { ant: ants[k] });
     const cs: PinIt[][] = Array.from({ length: cols }, () => []), h = new Array(cols).fill(0);
     for (const it of its) {
       let j = 0; for (let k = 1; k < cols; k++) if (h[k] < h[j] - 0.01) j = k;
-      cs[j].push(it); h[j] += ("ant" in it ? 1 : pinR(it.id)) + 0.55;
+      cs[j].push(it); h[j] += ("ant" in it ? (it.g != null ? 1.6 : 1) : pinR(it.id)) + 0.55;
     }
     return cs;
   }, [cols, nFeed, feed, antojos, muroGustos]);
@@ -1823,11 +1826,11 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   const fotoLista = (e: React.SyntheticEvent<HTMLImageElement>) => { e.currentTarget.dataset.ok = "1"; };
   const pin = (it: PinIt, de: "muro" | "fz" = "muro") => {
     if ("ant" in it) {
-      const a = it.ant;
+      const a = it.ant, gu = it.g != null;
       return (
-        <div key={"a-" + a.k} className="mur mant" role="button" tabIndex={0} aria-label={`Ver ${a.c} platos de ${a.n}`} onClick={() => go(a.k)} onKeyDown={(e) => { if (e.key === "Enter") go(a.k); }}>
+        <div key={"a-" + a.k + (gu ? "-" + it.g : "")} className={`mur mant${gu ? " mgu" : ""}`} role="button" tabIndex={0} aria-label={`Ver ${a.c} platos de ${a.n}`} onClick={() => go(a.k)} onKeyDown={(e) => { if (e.key === "Enter") go(a.k); }}>
           <div className="ph"><img ref={fotoOk} src={img(a.im, 640)} alt="" loading="lazy" onLoad={fotoLista} onError={sinFoto} />
-            <div className="mant-o"><small>Explora</small><b>{a.n}</b><span className="mant-b">Ver {a.c} platos <Ic n="arr" s={14} w={2.4} /></span></div>
+            <div className="mant-o"><small>{gu ? "Tu gusto" : "Explora"}</small><b>{a.n}</b><span className="mant-b">Ver {a.c} platos <Ic n="arr" s={14} w={2.4} /></span></div>
           </div>
         </div>
       );
