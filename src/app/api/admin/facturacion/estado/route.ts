@@ -3,6 +3,7 @@ import { checkAdminAuth, isSuperAdmin } from "@/lib/adminAuth";
 import {
   consultarFoliosDisponibles,
   consultarFoliosSinUso,
+  consultarFoliosRaw,
   siiAmbiente,
   enProduccion,
   EMISOR_INFO,
@@ -28,6 +29,8 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Solo superadmin" }, { status: 403 });
   }
 
+  const debug = req.nextUrl.searchParams.get("debug") === "1";
+
   type Celda = { sinUso: number | null; disponiblesSII: number | null; error?: string };
   const ambientes: { amb: 0 | 1; label: string; tipos: Record<number, Celda> }[] = [];
   const pausa = () => new Promise((r) => setTimeout(r, 600));
@@ -35,7 +38,7 @@ export async function GET(req: NextRequest) {
   // Certificación primero: si hay límite de llamadas, que no sacrifique el dato útil.
   for (const amb of [0, 1] as const) {
     const tipos: Record<number, Celda> = {};
-    for (const tipo of [33, 39]) {
+    for (const tipo of [33, 39, 61]) {
       const celda: Celda = { sinUso: null, disponiblesSII: null };
       try {
         celda.sinUso = await consultarFoliosSinUso(tipo, amb);
@@ -58,6 +61,17 @@ export async function GET(req: NextRequest) {
   const prod = ambientes.find((a) => a.amb === 1);
   const facturaProdOk = (prod?.tipos[33]?.sinUso ?? 0) > 0;
 
+  // Modo debug: respuesta cruda de SimpleFactura para ver la forma real del payload.
+  let rawDebug: unknown = undefined;
+  if (debug) {
+    const safe = async (fn: () => Promise<unknown>) => { try { return await fn(); } catch (e) { return { error: e instanceof Error ? e.message : String(e) }; } };
+    rawDebug = {
+      prod33_sinUso: await safe(() => consultarFoliosRaw("/folios/consultar/sin-uso", 33, 1)),
+      prod33_disponibles: await safe(() => consultarFoliosRaw("/folios/consultar/disponibles", 33, 1)),
+      prod61_sinUso: await safe(() => consultarFoliosRaw("/folios/consultar/sin-uso", 61, 1)),
+    };
+  }
+
   return NextResponse.json({
     ambienteActual,
     ambienteActualLabel: ambienteActual === 1 ? "producción" : "certificación",
@@ -68,5 +82,6 @@ export async function GET(req: NextRequest) {
     listoParaProduccion: enProduccion() && facturaProdOk,
     // Puede pasarse a producción (ya hay folios) aunque el env aún esté en 0.
     folios33ProduccionCargados: facturaProdOk,
+    ...(debug ? { rawDebug } : {}),
   });
 }

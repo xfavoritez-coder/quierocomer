@@ -436,6 +436,25 @@ export async function emitirFacturaSuscripcion(input: SuscripcionInput & {
 
 // ── Consulta de folios CAF disponibles (diagnóstico) ──
 
+// Extrae un conteo de folios desde respuestas de SimpleFactura con formas variadas:
+// número directo, { cantidad }, { foliosDisponibles }, o un arreglo de rangos CAF
+// (cada uno con desde/hasta/cantidad/disponibles) que se suma.
+function contarFolios(data: unknown): number {
+  if (typeof data === "number") return data;
+  if (Array.isArray(data)) return data.reduce((s, d) => s + contarFolios(d), 0);
+  if (data && typeof data === "object") {
+    const o = data as Record<string, unknown>;
+    for (const k of ["disponibles", "foliosDisponibles", "cantidad", "cantidadFolios", "foliosRestantes", "total"]) {
+      if (typeof o[k] === "number") return o[k] as number;
+    }
+    // Rango CAF { desde, hasta } → cantidad de folios en el rango.
+    if (typeof o.desde === "number" && typeof o.hasta === "number") {
+      return Math.max(0, (o.hasta as number) - (o.desde as number) + 1);
+    }
+  }
+  return 0;
+}
+
 async function consultarFolios(
   path: "/folios/consultar/disponibles" | "/folios/consultar/sin-uso",
   tipoDTE: number,
@@ -446,7 +465,16 @@ async function consultarFolios(
     tipoDTE,
     ambiente,
   });
-  return typeof result?.data === "number" ? result.data : 0;
+  return contarFolios(result?.data);
+}
+
+/** Igual que consultarFolios pero devuelve la respuesta cruda (diagnóstico). */
+export async function consultarFoliosRaw(
+  path: "/folios/consultar/disponibles" | "/folios/consultar/sin-uso",
+  tipoDTE: number,
+  ambiente: 0 | 1 = AMBIENTE,
+): Promise<unknown> {
+  return sfFetch(path, { rutEmpresa: EMISOR.RUTEmisor, tipoDTE, ambiente });
 }
 
 /**
