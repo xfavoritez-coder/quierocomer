@@ -6,12 +6,22 @@ import { useAdminSession } from "@/lib/admin/useAdminSession";
 const F = "var(--font-display)";
 const GOLD = "#F4A623";
 
+type TipoDoc = "factura" | "nota_credito";
 type Item = { nombre: string; descripcion: string; cantidad: number; precioUnitarioNeto: number };
 type Receptor = { rut: string; razonSocial: string; giro: string; direccion: string; comuna: string; ciudad: string; email: string };
-type Resultado = { folio: number; montoNeto: number; iva: number; total: number; fecha: string; emailSent: boolean; pdfBase64: string | null };
+type Referencia = { folioFactura: string; fechaFactura: string; codigo: 1 | 2 | 3; razon: string };
+type Resultado = { tipoDTE?: number; folio: number; montoNeto: number; iva: number; total: number; fecha: string; emailSent: boolean; pdfBase64: string | null };
 
 const RECEPTOR_VACIO: Receptor = { rut: "", razonSocial: "", giro: "", direccion: "", comuna: "", ciudad: "", email: "" };
 const ITEM_VACIO: Item = { nombre: "", descripcion: "", cantidad: 1, precioUnitarioNeto: 0 };
+const REFERENCIA_VACIA: Referencia = { folioFactura: "", fechaFactura: "", codigo: 1, razon: "" };
+
+// Motivos de NC (CodRef del SII): 1=anula, 2=corrige texto, 3=corrige montos.
+const MOTIVOS_NC: { codigo: 1 | 2 | 3; label: string }[] = [
+  { codigo: 1, label: "Anular la factura (devuelve el total)" },
+  { codigo: 3, label: "Corregir montos (rebaja)" },
+  { codigo: 2, label: "Corregir texto (sin cambiar montos)" },
+];
 
 function clp(n: number): string {
   return `$${Math.round(n).toLocaleString("es-CL")}`;
@@ -38,12 +48,17 @@ function Campo({ label, value, onChange, placeholder, type = "text", required }:
 export default function FacturacionManualPage() {
   useAdminSession();
 
+  const [tipoDoc, setTipoDoc] = useState<TipoDoc>("factura");
   const [receptor, setReceptor] = useState<Receptor>(RECEPTOR_VACIO);
+  const [referencia, setReferencia] = useState<Referencia>(REFERENCIA_VACIA);
   const [items, setItems] = useState<Item[]>([{ ...ITEM_VACIO }]);
   const [enviarEmail, setEnviarEmail] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [resultado, setResultado] = useState<Resultado | null>(null);
+
+  const esNC = tipoDoc === "nota_credito";
+  const setRef = <K extends keyof Referencia>(k: K) => (v: Referencia[K]) => setReferencia((r) => ({ ...r, [k]: v }));
 
   const setR = (k: keyof Receptor) => (v: string) => setReceptor((r) => ({ ...r, [k]: v }));
   const setItem = (i: number, k: keyof Item, v: string | number) =>
@@ -59,12 +74,28 @@ export default function FacturacionManualPage() {
 
   const emitir = async () => {
     setError(null); setResultado(null);
+    if (esNC && (!referencia.folioFactura.trim() || !referencia.fechaFactura.trim() || !referencia.razon.trim())) {
+      setError("Para la nota de crédito indica el folio, la fecha y el motivo del documento que se corrige/anula.");
+      return;
+    }
     setLoading(true);
     try {
       const res = await fetch("/api/admin/facturacion/manual", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ receptor, items, enviarEmail }),
+        body: JSON.stringify({
+          tipo: tipoDoc,
+          receptor,
+          items,
+          enviarEmail,
+          ...(esNC ? { referencia: {
+            folioFactura: Number(referencia.folioFactura),
+            fechaFactura: referencia.fechaFactura,
+            tipoDocRef: 33,
+            codigo: referencia.codigo,
+            razon: referencia.razon,
+          } } : {}),
+        }),
       });
       const data = await res.json();
       if (!res.ok) { setError(data?.error || "No se pudo emitir la factura."); return; }
@@ -81,14 +112,14 @@ export default function FacturacionManualPage() {
     const bytes = Uint8Array.from(atob(r.pdfBase64), (c) => c.charCodeAt(0));
     const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
     const a = document.createElement("a");
-    a.href = url; a.download = `factura-${r.folio}.pdf`;
+    a.href = url; a.download = `${r.tipoDTE === 61 ? "nota-credito" : "factura"}-${r.folio}.pdf`;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
   };
 
   const nuevaFactura = () => {
     setResultado(null); setError(null);
-    setReceptor(RECEPTOR_VACIO); setItems([{ ...ITEM_VACIO }]);
+    setReceptor(RECEPTOR_VACIO); setItems([{ ...ITEM_VACIO }]); setReferencia(REFERENCIA_VACIA);
   };
 
   const CARD: React.CSSProperties = {
@@ -102,7 +133,7 @@ export default function FacturacionManualPage() {
           Factura manual
         </h1>
         <p style={{ color: "var(--adm-text3)", fontSize: 13, margin: 0 }}>
-          Emite una Factura Electrónica (DTE 33) para cualquier producto o servicio, sin que sea una suscripción de QuieroComer.
+          Emite una Factura (DTE 33) o una Nota de crédito (DTE 61) para cualquier producto o servicio, sin que sea una suscripción de QuieroComer.
           Emisor: <b>Evolución Gastronómica SPA</b>.
         </p>
       </div>
@@ -111,7 +142,7 @@ export default function FacturacionManualPage() {
         /* ─── Resultado ─── */
         <div style={{ ...CARD, borderColor: "rgba(74,222,128,0.4)", background: "rgba(74,222,128,0.06)" }}>
           <div style={{ fontSize: 15, fontWeight: 800, color: "#16a34a", fontFamily: F, marginBottom: 6 }}>
-            ✓ Factura emitida · Folio #{resultado.folio}
+            ✓ {resultado.tipoDTE === 61 ? "Nota de crédito emitida" : "Factura emitida"} · Folio #{resultado.folio}
           </div>
           <div style={{ fontSize: 13, color: "var(--adm-text3)", marginBottom: 2 }}>
             Neto {clp(resultado.montoNeto)} · IVA {clp(resultado.iva)} · <b style={{ color: "var(--adm-text)" }}>Total {clp(resultado.total)}</b>
@@ -141,6 +172,39 @@ export default function FacturacionManualPage() {
       ) : (
         /* ─── Formulario ─── */
         <>
+          {/* Tipo de documento */}
+          <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
+            {([["factura", "Factura"], ["nota_credito", "Nota de crédito"]] as [TipoDoc, string][]).map(([v, label]) => (
+              <button key={v} onClick={() => setTipoDoc(v)} style={{
+                flex: 1, padding: "11px 14px", borderRadius: 11, cursor: "pointer", fontFamily: F, fontSize: 14,
+                fontWeight: tipoDoc === v ? 800 : 600,
+                border: `1px solid ${tipoDoc === v ? GOLD : "var(--adm-card-border)"}`,
+                background: tipoDoc === v ? "rgba(244,166,35,0.12)" : "var(--adm-card)",
+                color: tipoDoc === v ? "var(--adm-text)" : "var(--adm-text3)",
+              }}>{label}</button>
+            ))}
+          </div>
+
+          {esNC && (
+            <div style={{ ...CARD, borderColor: "rgba(244,166,35,0.4)" }}>
+              <div style={{ fontSize: 13, fontWeight: 700, color: "var(--adm-text)", fontFamily: F, marginBottom: 4 }}>Documento de referencia</div>
+              <div style={{ fontSize: 12, color: "var(--adm-text3)", marginBottom: 14 }}>
+                La nota de crédito debe apuntar a la factura que corrige o anula (lo exige el SII). El receptor y los ítems de abajo deben coincidir con esa factura.
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
+                <Campo label="Folio de la factura" value={referencia.folioFactura} onChange={setRef("folioFactura")} placeholder="30" type="number" required />
+                <Campo label="Fecha de la factura" value={referencia.fechaFactura} onChange={setRef("fechaFactura")} type="date" required />
+                <div>
+                  <label style={LABEL}>Motivo<span style={{ color: "#ef4444" }}> *</span></label>
+                  <select style={INPUT} value={referencia.codigo} onChange={(e) => setRef("codigo")(Number(e.target.value) as 1 | 2 | 3)}>
+                    {MOTIVOS_NC.map((m) => <option key={m.codigo} value={m.codigo}>{m.label}</option>)}
+                  </select>
+                </div>
+                <Campo label="Razón / glosa" value={referencia.razon} onChange={setRef("razon")} placeholder="Anula factura N° 30" required />
+              </div>
+            </div>
+          )}
+
           <div style={CARD}>
             <div style={{ fontSize: 13, fontWeight: 700, color: "var(--adm-text)", fontFamily: F, marginBottom: 14 }}>Receptor</div>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
@@ -215,7 +279,7 @@ export default function FacturacionManualPage() {
             padding: "13px 26px", borderRadius: 11, border: "none", cursor: loading ? "wait" : "pointer",
             background: loading ? "var(--adm-card-border)" : GOLD, color: "#1a1206", fontWeight: 800, fontFamily: F, fontSize: 15,
           }}>
-            {loading ? "Emitiendo…" : `Emitir factura · ${clp(total)}`}
+            {loading ? "Emitiendo…" : `Emitir ${esNC ? "nota de crédito" : "factura"} · ${clp(total)}`}
           </button>
         </>
       )}

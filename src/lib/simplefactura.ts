@@ -245,6 +245,98 @@ export async function emitirFactura(input: FacturaInput) {
   };
 }
 
+// ── Nota de Crédito Electrónica (DTE 61) ──
+
+export interface NotaCreditoInput {
+  /** Documento que se corrige/anula (normalmente una factura 33). */
+  referencia: {
+    folioFactura: number;   // folio del documento referenciado
+    fechaFactura: string;   // fecha de emisión del documento referenciado (YYYY-MM-DD)
+    tipoDocRef?: number;    // tipo del doc referenciado (default 33 = factura afecta)
+    /** 1 = anula · 2 = corrige texto · 3 = corrige montos (CodRef del SII). */
+    codigo: 1 | 2 | 3;
+    razon: string;          // motivo (RazonRef)
+  };
+  /** Receptor (debe coincidir con el de la factura referenciada). */
+  receptor: {
+    rut: string; razonSocial: string; giro: string; direccion: string; comuna: string; ciudad?: string; email?: string;
+  };
+  /** Monto neto a acreditar (para anulación = neto de la factura; para rebaja = monto rebajado). */
+  montoNeto: number;
+  items: { nombre: string; cantidad: number; precioUnitarioNeto: number; descripcion?: string }[];
+  fecha?: string;           // fecha de emisión de la NC (default hoy Chile)
+}
+
+/**
+ * Emite una Nota de Crédito Electrónica (DTE 61) referenciando un documento previo.
+ * El SII EXIGE la referencia (tipo + folio + fecha del documento original) y un CodRef
+ * coherente con el monto. Misma estructura JSON que emitirFactura + bloque Referencia.
+ */
+export async function emitirNotaCredito(input: NotaCreditoInput) {
+  const fecha = input.fecha || todayChile();
+  const iva = Math.round(input.montoNeto * 0.19);
+  const total = input.montoNeto + iva;
+  const tpoDocRef = input.referencia.tipoDocRef ?? 33;
+
+  const body = {
+    Documento: {
+      Encabezado: {
+        IdDoc: {
+          TipoDTE: 61,
+          FchEmis: fecha,
+        },
+        Emisor: EMISOR,
+        Receptor: {
+          RUTRecep: formatRut(input.receptor.rut),
+          RznSocRecep: input.receptor.razonSocial,
+          GiroRecep: input.receptor.giro,
+          DirRecep: input.receptor.direccion,
+          CmnaRecep: input.receptor.comuna,
+          CiudadRecep: input.receptor.ciudad || input.receptor.comuna,
+          CorreoRecep: input.receptor.email || undefined,
+        },
+        Totales: {
+          MntNeto: input.montoNeto,
+          TasaIVA: 19,
+          IVA: iva,
+          MntTotal: total,
+        },
+      },
+      Detalle: input.items.map((item, i) => ({
+        NroLinDet: i + 1,
+        NmbItem: item.nombre.slice(0, 80),
+        DscItem: item.descripcion?.slice(0, 1000) || undefined,
+        QtyItem: item.cantidad,
+        PrcItem: item.precioUnitarioNeto,
+        MontoItem: item.cantidad * item.precioUnitarioNeto,
+      })),
+      // Referencia obligatoria al documento que se corrige/anula.
+      Referencia: [
+        {
+          NroLinRef: 1,
+          TpoDocRef: String(tpoDocRef),
+          FolioRef: String(input.referencia.folioFactura),
+          FchRef: input.referencia.fechaFactura,
+          CodRef: input.referencia.codigo,
+          RazonRef: input.referencia.razon.slice(0, 90),
+        },
+      ],
+    },
+    Observaciones: "Documento emitido por QuieroComer.cl",
+  };
+
+  const result = await sfFetch(`/invoiceV2/${SUCURSAL}`, body);
+  return {
+    folio: result.data?.folio,
+    tipoDTE: 61,
+    montoNeto: input.montoNeto,
+    iva,
+    total,
+    fecha,
+    raw: result,
+  };
+}
+
 // ── Descargar PDF ──
 
 export async function descargarPDF(folio: number, tipoDTE: number): Promise<Buffer> {
