@@ -17,6 +17,8 @@ const lista = (a: string[]) => (a.length < 2 ? a.join("") : a.slice(0, -1).join(
 const COL: Record<string, string> = { qc: "#FEAC01", fudo: "#57534E", toteat: "#0E7490", justo: "#7E5BA6", mercat: "#A8A29E" };
 const PRESETS = [5e6, 10e6, 20e6, 40e6];
 const RMIN = 1e6, RMAX = 60e6;
+const PRESETS_ON = [1e6, 3e6, 6e6, 12e6];
+const RO_MIN = 0, RO_MAX = 30e6;
 /** Tope de pedidos al mes de cada plan de tienda (el último no tiene tope). */
 const TOPE_TIENDA: Record<string, number> = { "tienda-pequeno": 100, "tienda-crecer": 500 };
 
@@ -74,6 +76,7 @@ export default function Comparador({ inicial, esAdmin }: { inicial: ConfigCmp; e
   const apps = (online * cfg.apps) / 100;
 
   const setV = (v: number) => { const n = Math.max(0, Math.round(v)); setVentas(n); setTexto(n ? n.toLocaleString("es-CL") : ""); };
+  const setO = (v: number) => { const n = Math.max(0, Math.round(v)); setOnlineV(n); setTextoOnline(n ? n.toLocaleString("es-CL") : ""); };
 
   function enviarWsp() {
     const t = [
@@ -86,6 +89,7 @@ export default function Comparador({ inicial, esAdmin }: { inicial: ConfigCmp; e
   }
 
   const pct = ((Math.min(RMAX, Math.max(RMIN, ventas)) - RMIN) / (RMAX - RMIN)) * 100;
+  const pctO = ((Math.min(RO_MAX, Math.max(RO_MIN, online)) - RO_MIN) / (RO_MAX - RO_MIN)) * 100;
 
   return (
     <div className="vx cp">
@@ -119,6 +123,12 @@ export default function Comparador({ inicial, esAdmin }: { inicial: ConfigCmp; e
               <span>$</span>
               <input id="cp-o" inputMode="numeric" autoComplete="off" value={textoOnline}
                 onChange={(e) => { const n = num(e.target.value); setTextoOnline(n ? n.toLocaleString("es-CL") : ""); setOnlineV(n); }} />
+            </div>
+            <input className="cp-rng" type="range" min={RO_MIN} max={RO_MAX} step={250000} aria-label="Ajustar venta online"
+              value={Math.min(RO_MAX, Math.max(RO_MIN, online))} style={{ ["--p" as string]: pctO + "%" }}
+              onChange={(e) => setO(+e.target.value)} />
+            <div className="cp-chips">
+              {PRESETS_ON.map((v) => <button key={v} type="button" className="cp-chip" aria-pressed={v === online} onClick={() => setO(v)}>{corto(v)}</button>)}
             </div>
             <p className="cp-subhint">Lo que entra por internet (su tienda y/o las apps). Dato aparte del total: los sistemas con comisión online la cobran sobre este monto.</p>
           </div>
