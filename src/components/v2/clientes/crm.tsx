@@ -211,12 +211,14 @@ const CSS = `
 .cr-flow b{display:block;font-size:13.5px}.cr-flow small{display:block;font-size:12px;color:var(--ink3);margin-top:1px}
 .cr-flow>i{font-style:normal;color:#C9C4B8;align-self:center;font-size:16px}
 .cr-back{width:34px;height:34px;border-radius:10px!important;border:1px solid var(--line)!important;background:#fff!important;display:grid;place-items:center;cursor:pointer;padding:0!important;color:#57534E;box-shadow:none!important;flex:none}.cr-back svg{width:18px;height:18px}.cr-back:hover{background:#FAF8F4!important}
-.cr-nav{display:grid;gap:8px}
-.cr-nav button{display:flex!important;align-items:center;gap:12px;width:100%;text-align:left;border:1px solid var(--line)!important;background:#fff!important;border-radius:14px!important;padding:12px 14px!important;cursor:pointer;font:inherit;color:inherit;box-shadow:none!important;transition:border-color .15s,background .15s}
-.cr-nav button:hover{border-color:#FED680!important;background:#FFFCF3!important}
+.cr-nav{display:grid;border:1px solid var(--line,#ECEAE5);border-radius:14px;overflow:hidden;background:#fff}
+.cr-nav button{display:flex!important;align-items:center;gap:12px;width:100%;text-align:left;border:0!important;border-radius:0!important;background:#fff!important;padding:13px 14px!important;cursor:pointer;font:inherit;color:inherit;box-shadow:none!important;transition:background .15s;-webkit-tap-highlight-color:transparent}
+.cr-nav button+button{border-top:1px solid var(--line,#ECEAE5)!important}
+@media (hover:hover){.cr-nav button:hover{background:#FAFAF9!important}}
+.cr-nav button:active{background:#F5F5F4!important}
 .cr-nav button>svg{width:18px;height:18px;color:#A8A29E;flex:none}
-.cr-nav-i{width:36px;height:36px;border-radius:10px;background:#FFF4D6;display:grid;place-items:center;font-size:17px;flex:none}
-.cr-nav-t{flex:1;min-width:0}.cr-nav-t b{display:block;font-size:14.5px}.cr-nav-t small{display:block;font-size:12.5px;color:var(--ink3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cr-nav-i{width:20px;display:grid;place-items:center;flex:none;color:#78716C}.cr-nav-i svg{width:18px;height:18px}
+.cr-nav-t{flex:1;min-width:0}.cr-nav-t b{display:block;font-size:14.5px;font-weight:600;color:#44403C}.cr-nav-t small{display:block;font-size:12.5px;color:#A8A29E;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:1px}
 .cr-mf-h{display:flex;align-items:center;gap:10px;margin-bottom:10px}.cr-mf-s{font-weight:700;color:#A86E00;font-size:13.5px}.cr-mf-s small{color:var(--ink3);font-weight:500}
 .cr-mf-c{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13.5px;color:var(--ink2);margin-bottom:14px}.cr-mf-c span{display:inline-flex;align-items:center;gap:6px}.cr-mf-c svg{width:14px;height:14px;color:var(--ink3)}.cr-mf-c a{color:inherit}
 .cr-mf-k{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.cr-mf-k div{background:#FAF8F4;border-radius:12px;padding:10px 12px}.cr-mf-k small{display:block;font-size:11.5px;color:var(--ink3)}.cr-mf-k b{font-size:15px}

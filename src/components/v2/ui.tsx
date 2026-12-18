@@ -4,6 +4,7 @@
 // Reglas: nada negro (#57534E), fondo ámbar = texto blanco, poca info por pantalla,
 // panel lateral solo para detalle/edición.
 import { useEffect } from "react";
+import { createPortal } from "react-dom";
 import { X, ChevronRight, ArrowRight } from "lucide-react";
 import CargaQC from "./CargaQC";
 
@@ -74,14 +75,16 @@ export function Field({ label, opt, children, hint }: { label: string; opt?: boo
 }
 
 /** Panel lateral (detalle o edición). */
-export function Panel({ open, onClose, title, lead, children, footer }: { open: boolean; onClose: () => void; title: React.ReactNode; lead?: React.ReactNode; children: React.ReactNode; footer?: React.ReactNode }) {
+/** `portal`: se dibuja directo en <body> (dentro de un .q), por si la pantalla que lo abre tiene animación o capas
+ *  que lo dejan detrás de la barra de arriba en el celular (se perdían el título, Volver y Cerrar). */
+export function Panel({ open, onClose, title, lead, children, footer, portal }: { open: boolean; onClose: () => void; title: React.ReactNode; lead?: React.ReactNode; children: React.ReactNode; footer?: React.ReactNode; portal?: boolean | string }) {
   useEffect(() => {
     if (!open) return;
     const h = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h);
   }, [open, onClose]);
   if (!open) return null;
-  return (
+  const el = (
     <div className="q-ov" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="q-pan" role="dialog" aria-modal="true">
         <div className="q-pan-h">{lead}<h3>{title}</h3><button className="q-btn q-ghost q-ico" onClick={onClose} aria-label="Cerrar"><X /></button></div>
@@ -90,6 +93,8 @@ export function Panel({ open, onClose, title, lead, children, footer }: { open: 
       </div>
     </div>
   );
+  if (portal && typeof document !== "undefined") return createPortal(<div className={typeof portal === "string" ? `q ${portal}` : "q"}>{el}</div>, document.body);
+  return el;
 }
 
 export function Empty({ title, text, action }: { title: string; text?: string; action?: React.ReactNode }) {

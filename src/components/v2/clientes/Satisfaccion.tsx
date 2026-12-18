@@ -7,7 +7,7 @@
 // Direcciones: ?pestana=resenas · ?estrellas=1..5 · ?pagina=2 (20 por página) · ?respuesta=pedido-5397 (panel) · ?configurar=1 (panel).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, Mail, Phone, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, Mail, Phone, Plus, Receipt, UserRound } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { useVistaSucursal, tituloDeVista } from "@/components/v2/vistaSucursal";
 import { Btn, Panel, Toast, V2Styles } from "@/components/v2/ui";
@@ -223,23 +223,23 @@ function Respuesta({ r: r0, onClose, onFicha }: { r: Resp | null; onClose: () =>
   const mail = r.email && full !== null && <Btn onClick={() => irVer("correo")}><Mail />Escribirle por correo</Btn>;
   const volver = <button type="button" className="cr-back" onClick={() => irVer(null)} aria-label="Volver a la valoración"><ChevronLeft /></button>;
   if (ver === "cliente" && r.clienteId) return (
-    <Panel open onClose={onClose} lead={volver} title={r.nombre}
-      footer={<>{mail}<Btn kind="pri" onClick={() => onFicha(r.clienteId!)}>Abrir ficha completa</Btn></>}>
+    <Panel portal="cr" open onClose={onClose} lead={volver} title={r.nombre}
+      footer={<><Btn onClick={() => irVer(null)}><ChevronLeft />Volver</Btn><Btn kind="pri" onClick={() => onFicha(r.clienteId!)}>Abrir ficha completa</Btn></>}>
       <MiniFicha id={r.clienteId} rid={full?.restaurantId || null} />
     </Panel>
   );
   if (ver === "correo" && r.email && full) return <Correo r={r} volver={volver} onClose={onClose} onListo={() => irVer(null)} />;
   if (ver === "correo" && r.email && cargando) return (
-    <Panel open onClose={onClose} lead={volver} title="Escribirle por correo"><CargaQC enLinea /></Panel>
+    <Panel portal="cr" open onClose={onClose} lead={volver} title="Escribirle por correo"><CargaQC enLinea /></Panel>
   );
   if (ver === "pedido" && r.pedido) return (
-    <Panel open onClose={onClose} lead={volver} title={r.pedido.numero ? `Pedido #${r.pedido.numero}` : "Pedido"}
-      footer={<>{mail}<Btn kind="pri" onClick={() => irVer(null)}>Volver</Btn></>}>
+    <Panel portal="cr" open onClose={onClose} lead={volver} title={r.pedido.numero ? `Pedido #${r.pedido.numero}` : "Pedido"}
+      footer={<><Btn onClick={() => irVer(null)}><ChevronLeft />Volver</Btn>{mail}</>}>
       <div className="cr-pes"><Pedido r={r} d={d} /></div>
     </Panel>
   );
   return (
-    <Panel open onClose={onClose} lead={<SNum n={r.nota} />} title={r.nombre}
+    <Panel portal="cr" open onClose={onClose} lead={<SNum n={r.nota} />} title={r.nombre}
       footer={<>{mail}<Btn kind="pri" onClick={onClose}>Listo</Btn></>}>
       {r.comentario && <div className="cr-pes"><div className="cr-quote">«{r.comentario}»</div></div>}
       <div className="cr-pes">
@@ -252,12 +252,12 @@ function Respuesta({ r: r0, onClose, onFicha }: { r: Resp | null; onClose: () =>
           <h4>Más detalle</h4>
           <div className="cr-nav">
             {r.pedido && <button type="button" onClick={() => irVer("pedido")}>
-              <span className="cr-nav-i">🧾</span>
+              <span className="cr-nav-i"><Receipt /></span>
               <span className="cr-nav-t"><b>Ver pedido{r.pedido.numero ? ` #${r.pedido.numero}` : ""}</b><small>{[d?.tipo || r.pedido.tipo, d ? peso(d.total) : null, cuando(d?.fecha || r.fecha)].filter(Boolean).join(" · ")}</small></span>
               <ChevronRight />
             </button>}
             {r.clienteId && <button type="button" onClick={() => irVer("cliente")}>
-              <span className="cr-nav-i">👤</span>
+              <span className="cr-nav-i"><UserRound /></span>
               <span className="cr-nav-t"><b>Ver ficha del cliente</b><small>{r.email || r.nombre}</small></span>
               <ChevronRight />
             </button>}
@@ -636,7 +636,7 @@ function Correo({ r, volver, onClose, onListo }: { r: RespFull; volver: React.Re
     setHecho({ to: d.to, codigo: d.codigo, vence: d.vence });
   };
   if (hecho) return (
-    <Panel open onClose={onClose} lead={volver} title="Correo enviado" footer={<Btn kind="pri" onClick={onListo}>Listo</Btn>}>
+    <Panel portal="cr" open onClose={onClose} lead={volver} title="Correo enviado" footer={<Btn kind="pri" onClick={onListo}>Listo</Btn>}>
       <div className="cr-pes"><div className="cm-ok"><span>✓</span><div><b>Le enviamos el correo a {hecho.to}</b>
         {hecho.codigo ? <p>Con el cupón <b className="cr-cod">{hecho.codigo}</b> de {pctEf}% para la tienda online, de un solo uso{hecho.vence ? `, válido hasta el ${hecho.vence}` : ""}. Lo ves en tus cupones.</p> : <p>Si responde, la respuesta llega al correo de QuieroComer del local.</p>}
       </div></div></div>
@@ -645,7 +645,7 @@ function Correo({ r, volver, onClose, onListo }: { r: RespFull; volver: React.Re
   const libre = tipo === "libre";
   const puede = libre ? !!asunto.trim() && !!cuerpo.trim() && (!btTexto.trim() || btDestino === "tienda" || !!btLink.trim()) : true;
   return (
-    <Panel open onClose={onClose} lead={volver} title={`Escribirle a ${r.nombre.split(" ")[0]}`}
+    <Panel portal="cr" open onClose={onClose} lead={volver} title={`Escribirle a ${r.nombre.split(" ")[0]}`}
       footer={<><Btn onClick={onListo}>Cancelar</Btn><Btn kind="pri" onClick={enviar} disabled={busy || !puede}><Mail />{busy ? "Enviando…" : "Enviar correo"}</Btn></>}>
       <div className="cr-pes">
         {previos.length > 0 && <p className="cm-prev">Ya le escribiste {previos.length === 1 ? "una vez" : `${previos.length} veces`} desde esta valoración (la última, {cuando(previos[0].at)}).</p>}
