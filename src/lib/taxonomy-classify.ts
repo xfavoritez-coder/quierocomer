@@ -1,7 +1,10 @@
 /**
  * Módulo compartido de clasificación taxonómica de platos.
- * Usado por: /api/pruebanuevo/classify, pipeline de importación, /api/mapalocales/carta/taxonomy
+ * Usado por: el barrido de src/lib/taxonomia/barrido.ts (único automático) y las herramientas de superadmin
+ * /api/pruebanuevo/classify y /api/mapalocales/carta/taxonomy. Solo servidor.
  */
+
+import { logClaudeUsage } from "@/lib/costTracker";
 
 export type DishTaxonomyInput = {
   id: string;
@@ -238,6 +241,8 @@ export async function classifyDishes(
     }
 
     const data = await response.json();
+    // Queda anotado en ApiUsage (dic 2026): antes este gasto no se veía en ninguna parte.
+    void logClaudeUsage({ model: "claude-sonnet-4-6", inputTokens: data.usage?.input_tokens ?? 0, outputTokens: data.usage?.output_tokens ?? 0, action: "etiquetar_platos", meta: { platos: dishes.length } });
     const text: string = data.content?.[0]?.text ?? "";
 
     const jsonMatch = text.match(/\{[\s\S]*\}/);

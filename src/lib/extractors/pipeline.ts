@@ -27,7 +27,7 @@ import { extractShowspace } from "./showspace";
 import { detectDishFlags } from "@/lib/utils/detectDishFlags";
 import { inferFlavorTags, detectCuisineTag, inferPrimaryCategory } from "@/app/a/lib/categories";
 import { logClaudeUsage } from "@/lib/costTracker";
-import { classifyDishesBatched, type DishTaxonomyInput, type DishTaxonomy } from "@/lib/taxonomy-classify";
+import { type DishTaxonomyInput } from "@/lib/taxonomy-classify";
 import type { ExtractionResult, ExtractedDish } from "./types"
 import { findPlaceInfo, fetchPlacePhone } from "@/lib/google-places";
 import { capiCartaReady } from "@/lib/fbCapi";
@@ -909,49 +909,10 @@ export async function processLead(leadId: string): Promise<{ slug: string; url: 
       }
     }
 
-    // Taxonomy classification — corre DESPUÉS de READY en el mismo pipeline
-    // El usuario ya ve el restaurante como importado; reporta progreso por batch
-    if (taxonomyInputs.length > 0) {
-      try {
-        const BATCH = 30;
-        const batches: typeof taxonomyInputs[] = [];
-        for (let i = 0; i < taxonomyInputs.length; i += BATCH) batches.push(taxonomyInputs.slice(i, i + BATCH));
-        const CONCURRENCY = 4;
-        const allTaxonomy: Record<string, import("@/lib/taxonomy-classify").DishTaxonomy> = {};
-        let classified = 0;
-
-        console.log(`[Pipeline] Taxonomy: clasificando ${taxonomyInputs.length} platos...`);
-
-        for (let i = 0; i < batches.length; i += CONCURRENCY) {
-          const group = batches.slice(i, i + CONCURRENCY);
-          const results = await Promise.all(group.map(b => classifyDishesBatched(b, b.length, 1, cleanedName)));
-          for (const r of results) Object.assign(allTaxonomy, r);
-          classified += group.reduce((s, b) => s + b.length, 0);
-        }
-
-        const entries = Object.entries(allTaxonomy);
-        if (entries.length > 0) {
-          await prisma.$transaction(
-            entries.map(([dishId, dims]) =>
-              prisma.dish.update({
-                where: { id: dishId },
-                data: {
-                  txDishType:   dims.dishType       ?? [],
-                  txCuisine:    dims.cuisine        ?? [],
-                  txMealSlot:   dims.mealSlot       ?? [],
-                  txIngredient: dims.mainIngredient ?? [],
-                  txEstilo:     dims.estilo         ?? [],
-                  ...(dims.flavor?.length ? { flavorTags: dims.flavor } : {}),
-                },
-              })
-            )
-          );
-        }
-        console.log(`[Pipeline] Taxonomy: ${entries.length}/${taxonomyInputs.length} platos clasificados`);
-      } catch (e) {
-        console.error("[Pipeline] Taxonomy failed (non-fatal):", e);
-      }
-    }
+    // Etiquetado de platos (taxonomía con IA): ya NO corre aquí (dueño, dic 2026). Leer una carta no etiqueta sus
+    // platos: lo hace solo el barrido (src/lib/taxonomia/barrido.ts), y solo para clientes que pagan plan y locales
+    // aprobados para /demo. Así no se gasta IA en prospectos que quizás nunca serán clientes.
+    void taxonomyInputs;
 
     // Run Unsplash photo fill + translations in parallel (independent: photos→dish.photos, translations→dishTranslation)
     let translationOk = true;
@@ -1400,57 +1361,9 @@ export async function importFromProspecto(params: {
     data: { importedSlug: slug },
   })
 
-  // Taxonomy classification con progress streaming
-  if (allCreatedDishes.length > 0) {
-    try {
-      const taxonomyInputs: DishTaxonomyInput[] = allCreatedDishes.map((d, i) => ({
-        id: d.id,
-        name: taxInputsTemplate[i]?.name ?? '',
-        description: taxInputsTemplate[i]?.description ?? null,
-        category: taxInputsTemplate[i]?.category ?? '',
-      }))
-      const TAX_BATCH = 30
-      const batches: DishTaxonomyInput[][] = []
-      for (let i = 0; i < taxonomyInputs.length; i += TAX_BATCH) batches.push(taxonomyInputs.slice(i, i + TAX_BATCH))
-      const CONCURRENCY = 4
-      const allTaxonomy: Record<string, DishTaxonomy> = {}
-      let classified = 0
-
-      params.onProgress?.('taxonomy_start', { total: taxonomyInputs.length })
-
-      for (let i = 0; i < batches.length; i += CONCURRENCY) {
-        const group = batches.slice(i, i + CONCURRENCY)
-        const results = await Promise.all(group.map(b => classifyDishesBatched(b, b.length, 1, params.name)))
-        for (const r of results) Object.assign(allTaxonomy, r)
-        classified += group.reduce((s, b) => s + b.length, 0)
-        params.onProgress?.('taxonomy_progress', { current: Math.min(classified, taxonomyInputs.length), total: taxonomyInputs.length })
-      }
-
-      const entries = Object.entries(allTaxonomy)
-      if (entries.length > 0) {
-        await prisma.$transaction(
-          entries.map(([dishId, dims]) =>
-            prisma.dish.update({
-              where: { id: dishId },
-              data: {
-                txDishType:   dims.dishType       ?? [],
-                txCuisine:    dims.cuisine        ?? [],
-                txMealSlot:   dims.mealSlot       ?? [],
-                txIngredient: dims.mainIngredient ?? [],
-                txEstilo:     dims.estilo         ?? [],
-                ...(dims.flavor?.length ? { flavorTags: dims.flavor } : {}),
-              },
-            })
-          )
-        )
-      }
-      params.onProgress?.('taxonomy_done', { classified: entries.length, total: taxonomyInputs.length })
-      console.log(`[importFromProspecto] Taxonomy: ${entries.length}/${taxonomyInputs.length} platos`)
-    } catch (e) {
-      console.error('[importFromProspecto] Taxonomy failed (non-fatal):', e)
-      params.onProgress?.('taxonomy_error', { error: (e as any)?.message ?? 'Error' })
-    }
-  }
+  // Etiquetado de platos: ya no corre al importar (dueño, dic 2026). Lo hace solo el barrido de
+  // src/lib/taxonomia/barrido.ts para clientes que pagan plan y locales aprobados para /demo.
+  void allCreatedDishes; void taxInputsTemplate;
 
   return { slug, dishCount }
 }

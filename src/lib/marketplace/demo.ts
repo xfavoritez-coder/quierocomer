@@ -14,6 +14,7 @@ import { getEcommerceStorefront } from "@/lib/ecommerce/storefront-data";
 import { notasLocales } from "./valoraciones";
 import { statsAntojos } from "@/lib/marketplace/antojosFotos";
 import { statsMuro } from "@/lib/marketplace/muroStats";
+import { CLIENTE_PAGO, idsAprobados } from "@/lib/marketplace/aprobados";
 
 export type MkFee =
   | { mode: "zones"; min: number; zonas: { n: string; fee: number }[] }
@@ -178,8 +179,10 @@ const telDe = (t: string | null) => { const x = (t || "").replace(/[^\d+]/g, "")
 
 async function construir(): Promise<MkData> {
   // ── Locales con Tienda online ──────────────────────────────
+  // Solo clientes que pagan o locales aprobados (src/lib/marketplace/aprobados.ts): nadie aparece solo.
+  const aprobados = await idsAprobados();
   const tiendas = await prisma.restaurant.findMany({
-    where: { isActive: true, isDemo: false, isInternal: false, ecommerceEnabled: true },
+    where: { isActive: true, isDemo: false, isInternal: false, ecommerceEnabled: true, OR: [CLIENTE_PAGO, { id: { in: aprobados } }] },
     select: { slug: true, ecommerceStoreConfig: true, googleRating: true, dietType: true, phone: true },
   });
   const visibles = tiendas.filter((t) => !(t.ecommerceStoreConfig as { hiddenBranch?: boolean } | null)?.hiddenBranch);
@@ -263,13 +266,15 @@ async function construir(): Promise<MkData> {
     googleRating: true, dietType: true, ecommerceStoreConfig: true, phone: true, website: true, websiteIsOrderUrl: true, cartaProvider: true,
   } as const;
   const base = { isActive: true, isDemo: false, isInternal: false, ecommerceEnabled: false, lat: { not: null }, lng: { not: null } };
-  // Clientes con solo carta: plan pagado o suscripción al día. Sin dirección en el mapa no pueden aparecer (todo en
-  // /demo va por distancia): esos hay que completarlos en el panel.
-  const esCliente = { OR: [{ plan: { not: "FREE" as const } }, { subscriptionStatus: { in: ["ACTIVE" as const, "PAST_DUE" as const] } }] };
+  // Clientes con solo carta: los que pagan (sin los que están en prueba). Sin dirección en el mapa no pueden aparecer
+  // (todo en /demo va por distancia): esos hay que completarlos en el panel.
+  const esCliente = CLIENTE_PAGO;
   const [clientes, otros] = await Promise.all([
     prisma.restaurant.findMany({ where: { ...base, ...esCliente }, select: { ...localSel, dishes: platosSel(MAX_PLATOS_CLIENTE) }, orderBy: { googleRatingCount: "desc" } }),
     prisma.restaurant.findMany({
-      where: { ...base, NOT: esCliente, OR: [{ googleMapsUrl: { not: null }, googleRating: { not: null } }, { isShowcase: true }] },
+      // Los que no son clientes: solo los aprobados para /demo (dueño, dic 2026). Antes entraban solos por reseñas en
+      // Google y el etiquetado con IA les gastaba créditos a locales que quizás nunca serían clientes.
+      where: { ...base, NOT: esCliente, id: { in: aprobados } },
       select: { ...localSel, dishes: platosSel(MAX_PLATOS_CARTA) },
       orderBy: { googleRatingCount: "desc" },
       take: 300,
@@ -385,4 +390,4 @@ async function etiquetar(platos: MkPlato[]): Promise<void> {
 }
 
 /** Datos del marketplace, cacheados 60 s (abierto/cerrado se refresca cada minuto). */
-export const cargarMarketplace = unstable_cache(construir, ["mk-demo-v10"], { revalidate: 60, tags: ["mk-demo"] });
+export const cargarMarketplace = unstable_cache(construir, ["mk-demo-v11"], { revalidate: 60, tags: ["mk-demo"] });

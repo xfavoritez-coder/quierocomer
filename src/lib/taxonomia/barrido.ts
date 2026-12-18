@@ -1,11 +1,11 @@
 // Etiquetado de platos con IA para los gustos de /demo (dic 2026). Solo servidor.
 //
-// Qué hace: cada 15 minutos (cron /api/cron/etiquetar-platos) revisa los platos de los locales que aparecen en /demo
-// —todos los platos de los clientes con Tienda online y los que se muestran de los locales «solo carta»— y etiqueta
+// Qué hace: cada 15 minutos (cron /api/cron/etiquetar-platos) revisa los platos de los clientes que pagan (todos) y de
+// los locales aprobados para /demo (solo los que se muestran) —ver platosEnAlcance— y etiqueta
 // con el clasificador de siempre (src/lib/taxonomy-classify.ts) los que no tienen etiqueta o cambiaron desde la última
 // vez (nombre, descripción, categoría o cocina de la sección). Así no hay que tocar cada lugar donde se crea o edita
-// un plato (panel, admin, importadores, CRM): el barrido los encuentra solo. Los ~10.000 platos de cartas gratis que
-// no están en /demo no se etiquetan.
+// un plato (panel, admin, importadores, CRM): el barrido los encuentra solo. Es el ÚNICO lugar que etiqueta platos con
+// IA (dueño, dic 2026): leer una carta (pipeline de importación) ya no etiqueta. Prospectos y cartas gratis no se etiquetan.
 //
 // Dónde queda:
 //  · Tabla propia «DishTaxonomia» (aditiva, se crea sola; SQL en prisma/migrations/taxonomia.sql): la huella del
@@ -18,6 +18,7 @@
 import crypto from "crypto";
 import { prisma } from "@/lib/prisma";
 import { cargarMarketplace } from "@/lib/marketplace/demo";
+import { CLIENTE_PAGO } from "@/lib/marketplace/aprobados";
 import {
   classifyDishes, VALID_CUISINES, VALID_DISH_TYPES, VALID_ESTILOS, VALID_FLAVORS, VALID_INGREDIENTS, VALID_MEAL_SLOTS,
   type DishTaxonomy, type DishTaxonomyInput,
@@ -70,16 +71,21 @@ const limpiar = (t: DishTaxonomy) => ({
 });
 export type EtiquetasPlato = ReturnType<typeof limpiar>;
 
-/** Platos dentro del alcance: los de /demo. Clientes con tienda primero (son los que se pueden pedir). */
+/** Platos dentro del alcance (dueño, dic 2026): TODOS los platos de los clientes que pagan (también los nuevos o
+ *  editados) y, de los locales aprobados para /demo que no son clientes, solo los platos que muestra /demo. Nada más:
+ *  ni prospectos, ni cartas subidas por «Agrega tu local» o vendedores. Ver src/lib/marketplace/aprobados.ts. */
 async function platosEnAlcance(): Promise<PlatoBD[]> {
-  const mk = await cargarMarketplace();
-  const clientes = mk.locales.filter((l) => l.cli).map((l) => l.id);
-  const deCartas = mk.platos.filter((d) => !mk.locales.find((l) => l.id === d.l)?.cli).map((d) => d.id);
+  const [pagan, mk] = await Promise.all([
+    prisma.restaurant.findMany({ where: { isActive: true, isDemo: false, isInternal: false, ...CLIENTE_PAGO }, select: { id: true } }),
+    cargarMarketplace(),
+  ]);
+  const clientes = pagan.map((r) => r.id);
+  const esCliente = new Set(clientes);
+  const deDemo = mk.platos.filter((d) => !esCliente.has(d.l)).map((d) => d.id);
   const ps = await prisma.dish.findMany({
-    where: { deletedAt: null, isActive: true, OR: [{ restaurantId: { in: clientes } }, { id: { in: deCartas } }] },
+    where: { deletedAt: null, isActive: true, OR: [{ restaurantId: { in: clientes } }, { id: { in: deDemo } }] },
     select: { id: true, name: true, description: true, restaurantId: true, category: { select: { name: true, cuisineTag: true } }, restaurant: { select: { name: true } } },
   });
-  const esCliente = new Set(clientes);
   return ps.sort((a, b) => Number(esCliente.has(b.restaurantId)) - Number(esCliente.has(a.restaurantId)));
 }
 
