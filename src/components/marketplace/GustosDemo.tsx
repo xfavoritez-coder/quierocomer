@@ -85,7 +85,7 @@ export default function GustosDemo({ opciones, inicial, onListo, onOmitir }: {
             <button type="button" aria-pressed={sg} className={sg ? "on" : ""} onClick={() => setSg((x) => !x)}><IcoSg />Celíaco</button>
             <button type="button" aria-pressed={sinPic} className={sinPic ? "on" : ""} onClick={() => setSinPic((x) => !x)}><IcoSinPic />Sin picante</button>
           </div>
-          <p className="gu-nt">Como de todo, vegetariano o vegano: se elige uno. Celíaco y sin picante se suman. Lo puedes cambiar cuando quieras desde «Mis gustos».</p>
+          <p className="gu-nt">Celíaco y sin picante se suman a tu dieta. Lo cambias cuando quieras.</p>
         </>
       )}
       <div className="gu-ft">
