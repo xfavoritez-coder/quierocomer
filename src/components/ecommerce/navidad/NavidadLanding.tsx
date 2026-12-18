@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { Toaster } from "sonner";
 import { Menu as IconMenu, User as IconUser, ShoppingCart as IconCart, TreePine, UtensilsCrossed } from "lucide-react";
-import { Fraunces, DM_Sans } from "next/font/google";
+import { serif, sans } from "./fonts";
 import type { StoreProduct, StoreTenant, BrandData, BrandBranch, StorefrontData } from "@/lib/ecommerce/storefront-data";
 import type { AddressParts } from "@/lib/ecommerce/address";
 import type { NavidadFranjas } from "@/lib/ecommerce/navidad";
@@ -23,9 +23,6 @@ const MenuLocal = dynamic(() => import("@/components/ecommerce/MenuLocal"), { ss
 const CustomerMenu = dynamic(() => import("@/components/ecommerce/CustomerMenu"), { ssr: false });
 const DeliveryModal = dynamic(() => import("@/components/ecommerce/StoreFront").then((m) => m.DeliveryModal), { ssr: false });
 const BranchPicker = dynamic(() => import("@/components/ecommerce/BrandStore").then((m) => m.BranchPicker), { ssr: false });
-
-const serif = Fraunces({ subsets: ["latin"], weight: ["600", "700"], style: ["normal", "italic"], display: "swap" });
-const sans = DM_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800"], display: "swap" });
 
 export interface NavidadSucursal {
   id: string;
