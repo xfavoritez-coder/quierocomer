@@ -39,15 +39,16 @@ async function montoFor(r: { id: string; plan: string; customPlanPriceNet: numbe
 async function montoFacturar(
   r: { id: string; plan: string; customPlanPriceNet: number | null },
   pago: { monto: number | null; montoNet: number | null } | null,
-): Promise<{ net: number; gross: number }> {
-  if (pago && pago.monto != null) {
-    return { gross: pago.monto, net: pago.montoNet ?? Math.round(pago.monto / 1.19) };
-  }
+): Promise<{ net: number; gross: number; fullNet: number; fullGross: number }> {
+  // Precio "lleno": ya incluye billingDiscount/bonos/custom, pero NO el descuento multisucursal.
   const base = await montoFor(r);
+  if (pago && pago.monto != null) {
+    return { gross: pago.monto, net: pago.montoNet ?? Math.round(pago.monto / 1.19), fullNet: base.net, fullGross: base.gross };
+  }
   let pct = 0;
   try { pct = (await pctMultisucursal([r.id])).pct; } catch { /* sin descuento si falla */ }
   const net = Math.round(base.net * (1 - pct / 100));
-  return { net, gross: grossOf(net) };
+  return { net, gross: grossOf(net), fullNet: base.net, fullGross: base.gross };
 }
 
 /**
@@ -135,7 +136,11 @@ export async function GET(req: NextRequest) {
 
   const result = await Promise.all(restaurants.map(async r => {
     const pago = pagoMap.get(r.id) ?? null;
-    const { net: amountNet, gross: amountGross } = await montoFacturar(r, pago);
+    const { net: amountNet, gross: amountGross, fullNet, fullGross } = await montoFacturar(r, pago);
+    // Descuento multisucursal = precio lleno − monto a facturar (≥0). El % es el efectivo sobre el lleno.
+    const multiDescNet = Math.max(0, fullNet - amountNet);
+    const multiDescGross = Math.max(0, fullGross - amountGross);
+    const multiPct = fullGross > 0 ? Math.round((multiDescGross / fullGross) * 100) : 0;
     const invoice = r.invoices[0] ?? null;
     // Badge: el campo `plan` es legado y queda en FREE aunque paguen por ítems de
     // suscripción. Si paga, mostramos "Suscripción" en vez del engañoso FREE.
@@ -161,6 +166,9 @@ export async function GET(req: NextRequest) {
       plan: planLabel,
       amountNet,
       amountGross,
+      multiDescNet,
+      multiDescGross,
+      multiPct,
       cobroAt: r.currentPeriodEnd?.toISOString() ?? null,
       payment: pago ? { at: pago.at, monto: pago.monto, method: pago.method } : null,
       invoice: invoice ? {

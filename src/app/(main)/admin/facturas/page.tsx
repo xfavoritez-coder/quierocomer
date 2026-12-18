@@ -42,6 +42,9 @@ interface RestaurantRow {
   plan: string;
   amountNet: number;
   amountGross: number;
+  multiDescNet: number;
+  multiDescGross: number;
+  multiPct: number;
   cobroAt: string | null;
   payment: PaymentInfo | null;
   invoice: InvoiceInfo | null;
@@ -242,6 +245,8 @@ export default function FacturasPage() {
   const sumNet = (arr: RestaurantRow[]) => arr.reduce((a, r) => a + (r.amountNet || 0), 0);
   const pagados = rows.filter(r => r.payment);
   const sumPagado = pagados.reduce((a, r) => a + (r.payment?.monto || 0), 0);
+  const conMulti = rows.filter(r => (r.multiDescGross || 0) > 0);
+  const sumMultiDesc = conMulti.reduce((a, r) => a + (r.multiDescGross || 0), 0);
   const nLoc = (n: number) => `${n} ${n === 1 ? "local" : "locales"}`;
 
   return (
@@ -321,6 +326,7 @@ export default function FacturasPage() {
           <StatCard label="Pagado este mes" value={fmt(sumPagado)} color="#16a34a" sub={`${pagados.length} de ${rows.length} locales`} />
           <StatCard label="Facturado" value={fmt(sumGross(facturadas))} color="#4ade80" sub={`${nLoc(facturadas.length)} · neto ${fmt(sumNet(facturadas))}`} />
           <StatCard label="Por facturar" value={fmt(sumGross(pendientes))} color={GOLD} sub={`${nLoc(pendientes.length)} · neto ${fmt(sumNet(pendientes))}`} />
+          <StatCard label="Dcto. multi-sucursal" value={`−${fmt(sumMultiDesc)}`} color="#16a34a" sub={`${conMulti.length} ${conMulti.length === 1 ? "local" : "locales"} con descuento`} />
         </div>
       )}
 
@@ -403,6 +409,11 @@ export default function FacturasPage() {
                     </td>
                     <td style={{ padding: "13px 16px", textAlign: "right", fontVariantNumeric: "tabular-nums", color: "var(--adm-text2)" }}>
                       {fmt(r.amountGross)}
+                      {r.multiDescGross > 0 && (
+                        <div title={`Descuento multisucursal${r.multiPct ? ` (${r.multiPct}%)` : ""}: ${fmt(r.multiDescGross)}`} style={{ fontSize: 10, color: "#16a34a", fontWeight: 600, marginTop: 1 }}>
+                          −{fmt(r.multiDescGross)} multi{r.multiPct ? ` ${r.multiPct}%` : ""}
+                        </div>
+                      )}
                     </td>
                     <td style={{ padding: "13px 16px", textAlign: "center" }}>
                       <PayBadge payment={r.payment} />
@@ -505,6 +516,11 @@ export default function FacturasPage() {
                     </td>
                     <td style={{ padding: "12px 16px", textAlign: "right", fontVariantNumeric: "tabular-nums", color: "var(--adm-text3)" }}>
                       {fmt(r.amountGross)}
+                      {r.multiDescGross > 0 && (
+                        <div title={`Descuento multisucursal${r.multiPct ? ` (${r.multiPct}%)` : ""}: ${fmt(r.multiDescGross)}`} style={{ fontSize: 10, color: "#16a34a", fontWeight: 600, marginTop: 1 }}>
+                          −{fmt(r.multiDescGross)} multi{r.multiPct ? ` ${r.multiPct}%` : ""}
+                        </div>
+                      )}
                     </td>
                     <td style={{ padding: "12px 16px", textAlign: "center" }}>
                       <PayBadge payment={r.payment} />
