@@ -30,32 +30,35 @@ export async function GET(req: NextRequest) {
   }
 
   const debug = req.nextUrl.searchParams.get("debug") === "1";
+  // Por defecto solo producción + tipos con folios (33 factura, 61 nota de crédito):
+  // rápido. ?full=1 agrega certificación y boleta (39), que hoy siempre erran.
+  const full = req.nextUrl.searchParams.get("full") === "1";
+  const ambs: (0 | 1)[] = full ? [0, 1] : [1];
+  const tiposPedidos = full ? [33, 39, 61] : [33, 61];
 
   type Celda = { sinUso: number | null; disponiblesSII: number | null; error?: string };
-  const ambientes: { amb: 0 | 1; label: string; tipos: Record<number, Celda> }[] = [];
-  const pausa = () => new Promise((r) => setTimeout(r, 600));
 
-  // Certificación primero: si hay límite de llamadas, que no sacrifique el dato útil.
-  for (const amb of [0, 1] as const) {
-    const tipos: Record<number, Celda> = {};
-    for (const tipo of [33, 39, 61]) {
-      const celda: Celda = { sinUso: null, disponiblesSII: null };
-      try {
-        celda.sinUso = await consultarFoliosSinUso(tipo, amb);
-      } catch (e) {
-        celda.error = e instanceof Error ? e.message : String(e);
-      }
-      await pausa();
-      try {
-        celda.disponiblesSII = await consultarFoliosDisponibles(tipo, amb);
-      } catch (e) {
-        if (!celda.error) celda.error = e instanceof Error ? e.message : String(e);
-      }
-      await pausa();
-      tipos[tipo] = celda;
-    }
-    ambientes.push({ amb, label: amb === 1 ? "producción" : "certificación", tipos });
+  // Una celda = sinUso + disponiblesSII en paralelo (antes 12 llamadas en serie
+  // con pausas de 600ms → ~1min; ahora todas concurrentes → unos segundos).
+  async function cargarCelda(amb: 0 | 1, tipo: number): Promise<Celda> {
+    const celda: Celda = { sinUso: null, disponiblesSII: null };
+    const [su, di] = await Promise.allSettled([
+      consultarFoliosSinUso(tipo, amb),
+      consultarFoliosDisponibles(tipo, amb),
+    ]);
+    if (su.status === "fulfilled") celda.sinUso = su.value;
+    else celda.error = su.reason instanceof Error ? su.reason.message : String(su.reason);
+    if (di.status === "fulfilled") celda.disponiblesSII = di.value;
+    else if (!celda.error) celda.error = di.reason instanceof Error ? di.reason.message : String(di.reason);
+    return celda;
   }
+
+  const ambientes = await Promise.all(
+    ambs.map(async (amb) => {
+      const pares = await Promise.all(tiposPedidos.map(async (tipo) => [tipo, await cargarCelda(amb, tipo)] as const));
+      return { amb, label: amb === 1 ? "producción" : "certificación", tipos: Object.fromEntries(pares) as Record<number, Celda> };
+    }),
+  );
 
   const ambienteActual = siiAmbiente();
   const prod = ambientes.find((a) => a.amb === 1);
@@ -64,12 +67,13 @@ export async function GET(req: NextRequest) {
   // Modo debug: respuesta cruda de SimpleFactura para ver la forma real del payload.
   let rawDebug: unknown = undefined;
   if (debug) {
-    const safe = async (fn: () => Promise<unknown>) => { try { return await fn(); } catch (e) { return { error: e instanceof Error ? e.message : String(e) }; } };
-    rawDebug = {
-      prod33_sinUso: await safe(() => consultarFoliosRaw("/folios/consultar/sin-uso", 33, 1)),
-      prod33_disponibles: await safe(() => consultarFoliosRaw("/folios/consultar/disponibles", 33, 1)),
-      prod61_sinUso: await safe(() => consultarFoliosRaw("/folios/consultar/sin-uso", 61, 1)),
-    };
+    const safe = (fn: () => Promise<unknown>) => fn().catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
+    const [prod33_sinUso, prod33_disponibles, prod61_sinUso] = await Promise.all([
+      safe(() => consultarFoliosRaw("/folios/consultar/sin-uso", 33, 1)),
+      safe(() => consultarFoliosRaw("/folios/consultar/disponibles", 33, 1)),
+      safe(() => consultarFoliosRaw("/folios/consultar/sin-uso", 61, 1)),
+    ]);
+    rawDebug = { prod33_sinUso, prod33_disponibles, prod61_sinUso };
   }
 
   return NextResponse.json({
