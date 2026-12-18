@@ -309,6 +309,60 @@ export async function getBoletaTedPngBase64(dteId: string, cred?: SharkposCred):
   return buf.toString("base64");
 }
 
+// ─── Branding de los PDF (logo, mensaje, color) — se configura 1 vez por RUT ──
+// El diseño se aplica a TODOS los PDF del RUT: la boleta térmica (que imprimimos),
+// la que ve el cliente online, los documentos ya emitidos al re-descargarlos, y la
+// factura/NC carta. Usa la api_key del local (el RUT sale de la key). NO hay
+// branding a nivel plataforma: se setea con la cred de cada local.
+export interface SharkposBranding {
+  /** PNG/JPEG/WebP en base64 (o `data:image/...;base64,...`), hasta 1 MB. `null` lo quita. */
+  logo?: string | null;
+  /** Hasta 3 líneas / 200 chars, bajo el total (boleta). `""` lo quita. */
+  message?: string;
+  /** Hasta 3 líneas / 200 chars, bajo tus datos (todos los documentos). */
+  header_lines?: string;
+  /** #RRGGBB (solo carta). `""` restaura el gris por defecto. */
+  accent_color?: string;
+  print_qr?: boolean;
+  print_footer?: boolean;
+  [k: string]: unknown;
+}
+
+/** Lee el branding configurado del RUT (incluye `logo` como base64 o null). */
+export async function getBranding(cred?: SharkposCred): Promise<SharkposBranding | null> {
+  const res = await fetch(`${sharkposBaseFor(cred?.env)}/api/v1/dte/branding/`, {
+    headers: authHeaders(cred),
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (!res.ok) return null;
+  return (await res.json().catch(() => null)) as SharkposBranding | null;
+}
+
+/** Actualiza el branding del RUT. Parcial: solo cambia lo que envías. */
+export async function putBranding(
+  body: SharkposBranding,
+  cred?: SharkposCred,
+): Promise<{ ok: boolean; status: number; data: Record<string, unknown> }> {
+  const res = await fetch(`${sharkposBaseFor(cred?.env)}/api/v1/dte/branding/`, {
+    method: "PUT",
+    headers: authHeaders(cred),
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(30_000),
+  });
+  const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  return { ok: res.ok, status: res.status, data };
+}
+
+/** Quita todo el branding del RUT. */
+export async function deleteBranding(cred?: SharkposCred): Promise<boolean> {
+  const res = await fetch(`${sharkposBaseFor(cred?.env)}/api/v1/dte/branding/`, {
+    method: "DELETE",
+    headers: authHeaders(cred),
+    signal: AbortSignal.timeout(20_000),
+  });
+  return res.ok;
+}
+
 /** Consulta el estado de un documento por su dte_id (alternativa al webhook). */
 export async function getDocument(dteId: string, cred?: SharkposCred): Promise<SharkposResult> {
   const base = sharkposBaseFor(cred?.env);

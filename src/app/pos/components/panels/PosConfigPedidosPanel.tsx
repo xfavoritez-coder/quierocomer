@@ -78,6 +78,12 @@ export default function PosConfigPedidosPanel({ restaurantId, title, onBack }: {
   const [sharkposEnabled, setSharkposEnabled] = useState(false)
   const [uberEatsEnabled, setUberEatsEnabled] = useState(false)
   const [savingMethods, setSavingMethods] = useState(false)
+  // Logo/branding de la boleta (SharkPOS, se guarda 1 vez por RUT).
+  const [brandHasLogo, setBrandHasLogo] = useState(false)
+  const [brandMsg, setBrandMsg] = useState('')
+  const [restaurantLogoUrl, setRestaurantLogoUrl] = useState<string | null>(null)
+  const [savingBrand, setSavingBrand] = useState(false)
+  const [brandNote, setBrandNote] = useState('')
   // Locales del dueño (para "este local también vende la carta de…").
   const [ownerRestaurants, setOwnerRestaurants] = useState<{ id: string; name: string; branchName?: string | null }[]>([])
   useEffect(() => {
@@ -109,6 +115,49 @@ export default function PosConfigPedidosPanel({ restaurantId, title, onBack }: {
       if (r.ok && typeof d.uberEatsEnabled === 'boolean') setUberEatsEnabled(d.uberEatsEnabled)
     } catch { /* noop */ }
   }, [restaurantId])
+
+  // Carga el estado del branding solo si el local emite boletas por SharkPOS.
+  useEffect(() => {
+    if (!restaurantId || !sharkposEnabled) return
+    let alive = true
+    fetch(`/api/pos/boleta-branding?restaurantId=${restaurantId}`)
+      .then(r => r.ok ? r.json() : null)
+      .then(d => {
+        if (!alive || !d) return
+        setBrandHasLogo(!!d.hasLogo)
+        setBrandMsg(typeof d.message === 'string' ? d.message : '')
+        setRestaurantLogoUrl(d.restaurantLogoUrl || null)
+      })
+      .catch(() => {})
+    return () => { alive = false }
+  }, [restaurantId, sharkposEnabled])
+
+  const postBranding = useCallback(async (payload: Record<string, unknown>, okNote: string) => {
+    if (!restaurantId) return
+    setSavingBrand(true); setBrandNote('')
+    try {
+      const r = await fetch('/api/pos/boleta-branding', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ restaurantId, ...payload }),
+      })
+      const d = await r.json().catch(() => ({}))
+      if (!r.ok) { setBrandNote(d?.error || 'No se pudo guardar.'); return }
+      if (typeof d.hasLogo === 'boolean') setBrandHasLogo(d.hasLogo)
+      setBrandNote(okNote)
+    } catch { setBrandNote('Error de red.') }
+    finally { setSavingBrand(false) }
+  }, [restaurantId])
+
+  const onUploadLogo = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    if (file.size > 3_000_000) { setBrandNote('Imagen muy pesada (máx 3 MB).'); return }
+    const reader = new FileReader()
+    reader.onload = () => postBranding({ logoBase64: String(reader.result) }, 'Logo subido ✓')
+    reader.onerror = () => setBrandNote('No se pudo leer el archivo.')
+    reader.readAsDataURL(file)
+  }
 
   const setMethodAt = (i: number, patch: Partial<PaymentMethodConfig>) => setMethods(ms => ms.map((m, idx) => idx === i ? { ...m, ...patch } : m))
   const addMethod = () => setMethods(ms => [...ms, { key: '', label: '', emitsFiscal: false }])
@@ -357,6 +406,57 @@ export default function PosConfigPedidosPanel({ restaurantId, title, onBack }: {
               </div>
             </div>
           </div>
+
+          {/* Logo en la boleta (SharkPOS) */}
+          {sharkposEnabled && (
+            <div style={{ marginTop: 10 }}>
+              <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--ink)', marginBottom: 4 }}>Logo en la boleta</div>
+              <div style={{ fontSize: '0.76rem', color: 'var(--ink-2)', lineHeight: 1.5, marginBottom: 10 }}>
+                El logo aparece en la boleta impresa y en la que ve el cliente. Se guarda una vez; también se aplica a las boletas ya emitidas al re-descargarlas.
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12, background: 'var(--sunk)', border: '1px solid var(--line)', borderRadius: 14, padding: '12px 14px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <span style={{ fontSize: '0.82rem', fontWeight: 700, color: brandHasLogo ? '#16a34a' : 'var(--ink-2)' }}>
+                    {brandHasLogo ? '● Logo configurado' : '○ Sin logo'}
+                  </span>
+                  {restaurantLogoUrl && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={restaurantLogoUrl} alt="Logo del local" style={{ height: 34, width: 'auto', marginLeft: 'auto', borderRadius: 6, background: '#fff', padding: 2, objectFit: 'contain' }} />
+                  )}
+                </div>
+                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                  {restaurantLogoUrl && (
+                    <button type="button" disabled={savingBrand} onClick={() => postBranding({ useExistingLogo: true }, 'Logo del local aplicado ✓')}
+                      style={{ flex: 1, minWidth: 150, padding: '10px', borderRadius: 10, border: 'none', background: 'var(--amber)', color: '#fff', fontWeight: 700, fontSize: '0.85rem', cursor: savingBrand ? 'wait' : 'pointer', opacity: savingBrand ? 0.6 : 1 }}>
+                      Usar el logo del local
+                    </button>
+                  )}
+                  <label style={{ flex: 1, minWidth: 150, padding: '10px', borderRadius: 10, border: '1px dashed var(--line)', background: 'var(--surface)', color: 'var(--ink-2)', fontWeight: 700, fontSize: '0.85rem', cursor: 'pointer', textAlign: 'center' }}>
+                    Subir otro logo
+                    <input type="file" accept="image/png,image/jpeg,image/webp" onChange={onUploadLogo} style={{ display: 'none' }} />
+                  </label>
+                  {brandHasLogo && (
+                    <button type="button" disabled={savingBrand} onClick={() => postBranding({ removeLogo: true }, 'Logo quitado')}
+                      style={{ flexShrink: 0, padding: '10px 14px', borderRadius: 10, border: '1px solid var(--line)', background: 'var(--surface)', color: '#dc2626', fontWeight: 700, fontSize: '0.85rem', cursor: savingBrand ? 'wait' : 'pointer' }}>
+                      Quitar
+                    </button>
+                  )}
+                </div>
+                <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end' }}>
+                  <div style={{ flex: 1 }}>
+                    <div style={{ fontSize: '0.72rem', color: 'var(--ink-2)', fontWeight: 600, marginBottom: 4 }}>Mensaje bajo el total (opcional)</div>
+                    <input value={brandMsg} onChange={e => setBrandMsg(e.target.value)} maxLength={200} placeholder="¡Gracias por tu compra!"
+                      style={{ width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid var(--line)', background: 'var(--surface)', color: 'var(--ink)', fontSize: '0.88rem' }} />
+                  </div>
+                  <button type="button" disabled={savingBrand} onClick={() => postBranding({ message: brandMsg }, 'Mensaje guardado ✓')}
+                    style={{ flexShrink: 0, padding: '10px 14px', borderRadius: 10, border: 'none', background: 'var(--amber)', color: '#fff', fontWeight: 700, fontSize: '0.85rem', cursor: savingBrand ? 'wait' : 'pointer', opacity: savingBrand ? 0.6 : 1 }}>
+                    Guardar
+                  </button>
+                </div>
+                {brandNote && <div style={{ fontSize: '0.78rem', color: 'var(--ink-2)' }}>{brandNote}</div>}
+              </div>
+            </div>
+          )}
 
         </div>
       </div>
