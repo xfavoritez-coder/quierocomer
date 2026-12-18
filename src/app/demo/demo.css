@@ -995,6 +995,17 @@
 /* Plato */
 .mk .fp-ph{position:relative;aspect-ratio:1/1;max-height:72svh;width:100%;background:#F4F2EE;overflow:hidden;border-radius:0 0 28px 28px}
 .mk .fp-ph img{width:100%;height:100%;object-fit:cover;display:block}
+/* Esqueleto + foto chica al tiro + foto grande encima cuando carga (dic 2026) */
+.mk .fp-ph::before{content:"";position:absolute;inset:0;background:linear-gradient(100deg,#F4F2EE 30%,#FAF9F7 50%,#F4F2EE 70%);background-size:220% 100%;animation:fpSk 1.2s linear infinite}
+@keyframes fpSk{from{background-position:120% 0}to{background-position:-120% 0}}
+.mk .fp-ph.ld::before{animation:none;opacity:0}
+.mk .fp-ph .fp-lq,.mk .fp-ph .fp-hq{position:absolute;inset:0}
+.mk .fp-ph .fp-hq{opacity:0;transition:opacity .25s ease}
+.mk .fp-ph .fp-hq.ok{opacity:1}
+.mk .fp-ph .dsc{z-index:2}
+.mk .fp-fav .fav{top:auto;right:14px;bottom:14px;width:44px;height:44px}
+.mk .fp-fav .fav svg{width:21px;height:21px}
+@media (prefers-reduced-motion:reduce){.mk .fp-ph::before{animation:none}.mk .fp-ph .fp-hq{transition:none}}
 .mk .fp-ph .dsc{left:14px;top:auto;bottom:14px}
 .mk .fp-noim{width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:#CFC9C0}
 .mk .fp-bd{padding:20px var(--g) 4px}

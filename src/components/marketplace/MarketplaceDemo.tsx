@@ -2001,7 +2001,14 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     const cerrado = l.cli && mode !== "local" && !l.open && metodoOk(l);
     return (
       <article className="fp">
-        <div className="fp-ph">{d.im ? <img src={img(d.im, 828)} alt={d.n} /> : <span className="fp-noim"><Ic n="cub" s={44} w={1.6} /></span>}{pc >= 5 ? <span className="dsc">-{pc}%</span> : null}</div>
+        {/* Foto (dic 2026): debajo un esqueleto; al tiro la foto de la tarjeta (640, ya viene en el teléfono) y encima
+            la grande (828), que aparece suave cuando termina de cargar. Así nunca se ve en blanco. */}
+        <div className="fp-ph">{d.im ? (
+          <>
+            <img className="fp-lq" src={img(d.im, 640)} alt="" aria-hidden="true" ref={(el) => { if (el?.complete && el.naturalWidth) el.parentElement?.classList.add("ld"); }} onLoad={(e) => e.currentTarget.parentElement?.classList.add("ld")} />
+            <img className="fp-hq" src={img(d.im, 828)} alt={d.n} ref={(el) => { if (el?.complete && el.naturalWidth) el.classList.add("ok"); }} onLoad={(e) => e.currentTarget.classList.add("ok")} />
+          </>
+        ) : <span className="fp-noim"><Ic n="cub" s={44} w={1.6} /></span>}{pc >= 5 ? <span className="dsc">-{pc}%</span> : null}<span className="fp-fav">{favBtn(d)}</span></div>
         <div className="fp-bd">
           {/* El local va arriba del nombre, en pastilla con su logo (dueño, dic 2026, opción C): se toca para ir a su carta. */}
           {desdeCarta ? null : <button type="button" className="fp-de" onClick={() => openLocal(l.id)} aria-label={`Ver la carta de ${l.n}`}>{logo(l, 28)}<b className="ell">{l.n}</b><Ic n="right" s={15} c="#A8A29E" w={2.6} /></button>}
@@ -2073,6 +2080,39 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     );
   };
   // Vista del local: la fila de categorías se corre bajo los botones al quedar pegada y marca la sección en la que vas.
+  // Deslizar hacia abajo cierra la ficha (igual que la ficha del plato de la carta QR): solo si partes arriba del todo y
+  // el gesto es hacia abajo; mientras arrastras, la ficha baja contigo; si sueltas antes de ~110 px, vuelve a su lugar.
+  const tiro = useRef<{ x: number; y: number; on: boolean; dy: number } | null>(null);
+  const tiroIni = (e: React.TouchEvent<HTMLDivElement>) => {
+    tiro.current = e.currentTarget.scrollTop <= 0 && e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY, on: false, dy: 0 } : null;
+  };
+  const tiroMov = (e: React.TouchEvent<HTMLDivElement>) => {
+    const t = tiro.current;
+    if (!t) return;
+    const dy = e.touches[0].clientY - t.y, dx = e.touches[0].clientX - t.x;
+    if (!t.on) {
+      if (dy < -4 || Math.abs(dx) > 10 || (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 4)) { tiro.current = null; return; }
+      if (dy < 10) return;
+      t.on = true;
+    }
+    t.dy = Math.max(0, dy);
+    const el = e.currentTarget;
+    el.style.transition = "none";
+    el.style.transform = `translateY(${Math.round(t.dy * 0.6)}px)`;
+  };
+  const tiroFin = (e: React.TouchEvent<HTMLDivElement>) => {
+    const t = tiro.current, el = e.currentTarget;
+    tiro.current = null;
+    if (!t?.on) return;
+    if (t.dy > 110) {
+      el.style.transition = "transform .18s ease-in";
+      el.style.transform = "translateY(100%)";
+      window.setTimeout(() => { atras(); el.style.transition = ""; el.style.transform = ""; }, 170);
+    } else {
+      el.style.transition = "transform .2s cubic-bezier(.2,.8,.2,1)";
+      el.style.transform = "";
+    }
+  };
   const fzScroll = (box: HTMLElement) => {
     // Ficha del plato (opción A aprobada, dic 2026): la barra «precio · Agregar» es del plato de arriba. Cuando ese
     // plato sale de la pantalla (vas mirando otros), la barra se va; si hay algo en el carrito, queda «Ver carrito».
@@ -2140,7 +2180,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
       if (np && mode !== "local") bar = <div className="fz-bar fz-bc"><button className="btn" onClick={() => setModal({ k: "cart" })}><Ic n="cart" s={16} c="#fff" w={2.4} /> Ver carrito · {np} plato{np > 1 ? "s" : ""}</button></div>;
     }
     return (
-      <div className={`fz fz-${f.k}`} ref={fzRef} data-der={(nCarro ? 1 : 0) + (n > 1 ? 1 : 0)} onScroll={(e) => fzScroll(e.currentTarget)} role="dialog" aria-modal="true" aria-label={titulo || undefined}>
+      <div className={`fz fz-${f.k}`} ref={fzRef} data-der={(nCarro ? 1 : 0) + (n > 1 ? 1 : 0)} onScroll={(e) => fzScroll(e.currentTarget)} onTouchStart={tiroIni} onTouchMove={tiroMov} onTouchEnd={tiroFin} onTouchCancel={tiroFin} role="dialog" aria-modal="true" aria-label={titulo || undefined}>
         <div className="fz-nav">
           <button type="button" className="fz-b" onClick={atras} aria-label={n > 1 ? "Volver" : "Cerrar"}><Ic n="back" s={21} w={2.4} /></button>
           <span className="fz-sp" />
