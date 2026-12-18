@@ -562,7 +562,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   const [rev, setRev] = useState(0);
   useEffect(() => {
     if (!armando) return;
-    const t = setTimeout(() => { setArmando(null); setRev(Date.now()); setGusT(Date.now()); }, 1300);
+    const t = setTimeout(() => { setArmando(null); setRev(Date.now()); }, 1300);
     return () => clearTimeout(t);
   }, [armando]);
   useEffect(() => { if (!rev) return; const t = setTimeout(() => setRev(0), 1500); return () => clearTimeout(t); }, [rev]);
@@ -2793,7 +2793,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
           </div>
         </div>
       ) : null}
-      {gusT && !toast ? (
+      {/* «Guardamos tus gustos» ya no se muestra (dueño, dic 2026). */}{gusT && !toast ? (
         <div className="ftoast gtoast" role="status" key={gusT} onClick={() => setGusT(0)}>
           <span className="gti" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg></span>
           <span className="ftx"><b>Guardamos tus gustos</b><small>Tu inicio ya se ajustó a ti</small></span>
