@@ -527,6 +527,16 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   // Aviso de «Mis gustos» guardados: tarjeta blanca como la de favoritos; se va sola a los 3,5 s o al tocarla.
   const [gusT, setGusT] = useState(0);
   useEffect(() => { if (!gusT) return; const t = setTimeout(() => setGusT(0), 3500); return () => clearTimeout(t); }, [gusT]);
+  // Al guardar los gustos: «Armando tu inicio» con las fotos de lo que eligió (~1,3 s) y luego las tarjetas entran
+  // de nuevo con una animación corta, para que se note que la página cambió.
+  const [armando, setArmando] = useState<string[] | null>(null);
+  const [rev, setRev] = useState(0);
+  useEffect(() => {
+    if (!armando) return;
+    const t = setTimeout(() => { setArmando(null); setRev(Date.now()); setGusT(Date.now()); }, 1300);
+    return () => clearTimeout(t);
+  }, [armando]);
+  useEffect(() => { if (!rev) return; const t = setTimeout(() => setRev(0), 1500); return () => clearTimeout(t); }, [rev]);
 
   // Al volver a esta pestaña: si la tienda ya vació su carrito, el pedido se hizo.
   const L = useMemo(() => {
@@ -1386,9 +1396,15 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     }).catch(() => {});
   }, [ctaMail]);
   const guardarGustos = (g: Gustos) => {
+    const ops = opcionesGusto(), mias = ops.filter((o) => g.tipos.includes(o.k)).map((o) => o.im);
+    const ims = [...mias, ...ops.map((o) => o.im).filter((u) => !mias.includes(u))].slice(0, 4);
+    // El muro se arma de nuevo entero con los gustos nuevos (no deja fijo lo que ya se había visto).
+    muroMax.current = -1;
     setPerfil(g); guardar("qc-demo-perfil", g); setModal(null);
     if (cta) subirGustos(g);
-    setToast(null); setGusT(Date.now());
+    setToast(null); setGusT(0); setPila([]); setView("inicio");
+    window.scrollTo(0, 0);
+    setArmando(ims);
   };
   // Opciones del cuestionario: las comidas de «¿Qué se te antoja?» (con su foto real) y las cocinas que la IA encontró
   // en al menos 3 platos con foto (peruana, venezolana, india…).
@@ -1568,7 +1584,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
       if (palabras.length) { const t = norm(d.n + " " + d.cat); let m = 0; for (const w of palabras) if (t.includes(w)) m++; x += Math.min(m * 2, 3); }
       if (pMed && d.p > 0) { const z = Math.log(d.p / pMed); x += 0.8 * Math.exp(-(z * z) / 0.18); }
       if (veg && esVeg(d)) x += 1.2;
-      if (ajusteG) x += ajusteG(d);
+      if (ajusteG) x += ajusteG(d) * 1.4;
       // 2) Lo que hace la gente (clics por vista con muestreo de Thompson; sin datos, ni sube ni baja)
       const [v = 0, c = 0, o = 0, ag = 0] = st[d.id] || [];
       const al = 1 + c + ag * 0.5, be = 14 + Math.max(0, v - c);
@@ -2471,7 +2487,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   );
 
   return (
-    <div className="mk">
+    <div className={`mk${rev ? " rev" : ""}`}>
       {base !== "inicio" ? (
         <header className="top">
           <div className="w">
@@ -2639,6 +2655,16 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
       ) : null}
 
       {toast ? <div className="toast" role="status" onClick={() => setToast(null)}>{toast}</div> : null}
+      {armando ? (
+        <div className="arm" role="status" aria-live="polite">
+          <div className="arm-c">
+            <div className="arm-f">{armando.map((u, i) => <img key={u} src={u} alt="" style={{ animationDelay: `${i * 0.1}s` }} />)}</div>
+            <b>Armando tu inicio</b>
+            <small>Con lo que te gusta</small>
+            <span className="arm-p"><i /></span>
+          </div>
+        </div>
+      ) : null}
       {gusT && !toast ? (
         <div className="ftoast gtoast" role="status" key={gusT} onClick={() => setGusT(0)}>
           <span className="gti" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg></span>

@@ -1588,3 +1588,27 @@
 @media (min-width:700px){.mk .gu-gr{grid-template-columns:repeat(4,minmax(0,1fr))}.mk .gu h2{font-size:26px}}
 .mk .ide-gu{display:inline-flex;align-items:center;gap:6px;margin-left:auto;margin-right:4px;border:1px solid var(--sab);background:var(--sa);color:var(--sat);font:inherit;font-size:13.5px;font-weight:700;border-radius:999px;padding:7px 12px;cursor:pointer;white-space:nowrap}
 .mk .lg-gu{display:block;margin:12px auto 0;border:0;background:none;font:inherit;font-size:13.5px;font-weight:600;color:#57534E;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+
+/* ── «Mis gustos» guardados: «Armando tu inicio» y entrada de las tarjetas ── */
+.mk .arm{position:fixed;inset:0;z-index:95;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(250,249,247,.72);-webkit-backdrop-filter:blur(10px) saturate(1.2);backdrop-filter:blur(10px) saturate(1.2);animation:armIn .2s ease-out}
+.mk .arm-c{width:min(320px,100%);background:#fff;border-radius:24px;padding:26px 22px 22px;text-align:center;box-shadow:0 24px 60px -24px rgba(90,60,0,.35),0 0 0 1px rgba(68,64,60,.05);animation:armCard .35s cubic-bezier(.2,1.2,.4,1) both}
+.mk .arm-f{display:flex;justify-content:center;margin:0 0 16px;height:64px}
+.mk .arm-f img{width:60px;height:60px;border-radius:18px;object-fit:cover;border:3px solid #fff;box-shadow:0 8px 18px -8px rgba(68,64,60,.45);margin:0 -7px;background:#F5F4F1;animation:armPop .45s cubic-bezier(.2,1.4,.4,1) both}
+.mk .arm-f img:nth-child(odd){transform:rotate(-5deg)}.mk .arm-f img:nth-child(even){transform:rotate(5deg) translateY(4px)}
+.mk .arm-c b{display:block;font-size:18px;font-weight:800;letter-spacing:-.02em;color:#44403C}
+.mk .arm-c small{display:block;font-size:14px;color:#78716C;margin-top:3px}
+.mk .arm-p{display:block;height:5px;border-radius:99px;background:#F1EFEE;margin:18px 6px 0;overflow:hidden}
+.mk .arm-p i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#FFC23D,#FEAC01);animation:armBar 1.2s cubic-bezier(.4,0,.2,1) both}
+@keyframes armIn{from{opacity:0}}
+@keyframes armCard{from{opacity:0;transform:translateY(10px) scale(.96)}}
+@keyframes armPop{from{opacity:0;transform:translateY(14px) scale(.6) rotate(0)}}
+@keyframes armBar{from{width:0}to{width:100%}}
+.mk.rev .sec .sh{animation:revSh .4s ease-out both}
+.mk.rev .rail>*,.mk.rev .fcol>*{animation:revIn .55s cubic-bezier(.2,.8,.2,1) both}
+.mk.rev .rail>:nth-child(2),.mk.rev .fcol>:nth-child(2){animation-delay:.06s}
+.mk.rev .rail>:nth-child(3),.mk.rev .fcol>:nth-child(3){animation-delay:.12s}
+.mk.rev .rail>:nth-child(4),.mk.rev .fcol>:nth-child(4){animation-delay:.18s}
+.mk.rev .rail>:nth-child(n+5),.mk.rev .fcol>:nth-child(n+5){animation-delay:.24s}
+@keyframes revIn{from{opacity:0;transform:translateY(16px) scale(.95)}}
+@keyframes revSh{from{opacity:0;transform:translateY(6px)}}
+@media (prefers-reduced-motion:reduce){.mk .arm,.mk .arm-c,.mk .arm-f img,.mk.rev .rail>*,.mk.rev .fcol>*,.mk.rev .sec .sh{animation:none}}
