@@ -6,6 +6,7 @@ import { sendAdminEmail, facturaEmailHtml } from "@/lib/email/sendAdminEmail";
 import { grossOf, type PlanKey } from "@/lib/billing/plans-central";
 import { planNetAmount } from "@/lib/billing/plans-config";
 import { calculateMonthlyTotal } from "@/lib/billing/subscription-helpers";
+import { comunaDe } from "@/lib/communeUtils";
 
 function getCurrentPeriodo(): string {
   const now = new Date();
@@ -59,6 +60,9 @@ export async function GET(req: NextRequest) {
       billingCompanyName: true,
       plan: true,
       customPlanPriceNet: true,
+      commune: true,
+      address: true,
+      ecommerceStoreConfig: true,
       owner: { select: { name: true, email: true } },
       invoices: {
         where: { periodo },
@@ -69,20 +73,56 @@ export async function GET(req: NextRequest) {
     orderBy: { name: "asc" },
   });
 
+  // ¿Pagó el local en ESTE período? Pagos online (payment_received) y manuales
+  // (manual_payment) registrados en PanelActivity dentro del mes del período.
+  const [py, pm] = periodo.split("-").map(Number);
+  const periodStart = new Date(`${periodo}-01T00:00:00-03:00`);
+  const nextY = pm === 12 ? py + 1 : py;
+  const nextM = pm === 12 ? 1 : pm + 1;
+  const periodEnd = new Date(`${nextY}-${String(nextM).padStart(2, "0")}-01T00:00:00-03:00`);
+  const pagosLog = await prisma.panelActivity.findMany({
+    where: {
+      restaurantId: { in: restaurants.map(r => r.id) },
+      action: { in: ["payment_received", "manual_payment"] },
+      createdAt: { gte: periodStart, lt: periodEnd },
+    },
+    select: { restaurantId: true, details: true, createdAt: true },
+    orderBy: { createdAt: "desc" },
+  });
+  const pagoMap = new Map<string, { at: string; monto: number | null; method: string | null }>();
+  for (const p of pagosLog) {
+    if (pagoMap.has(p.restaurantId)) continue; // el más reciente (orderBy desc)
+    const d = (p.details || {}) as Record<string, unknown>;
+    const monto = Number(d.amountGross ?? d.amount ?? d.monto ?? NaN);
+    pagoMap.set(p.restaurantId, {
+      at: p.createdAt.toISOString(),
+      monto: Number.isFinite(monto) ? Math.round(monto) : null,
+      method: (d.methodLabel || d.method || d.plan || null) as string | null,
+    });
+  }
+
   const result = await Promise.all(restaurants.map(async r => {
     const { net: amountNet, gross: amountGross } = await montoFor(r);
     const invoice = r.invoices[0] ?? null;
+    // Badge: el campo `plan` es legado y queda en FREE aunque paguen por ítems de
+    // suscripción. Si paga, mostramos "Suscripción" en vez del engañoso FREE.
+    const planLabel = r.plan === "FREE" && amountNet > 0 ? "Suscripción" : r.plan;
+    // Sucursal: nombre de la tienda online o, si no, la comuna (igual que el dashboard).
+    const sc = (r.ecommerceStoreConfig || {}) as { branchName?: string | null };
+    const sucursal = sc.branchName || comunaDe(r.commune, r.address) || null;
     return {
       id: r.id,
       name: r.name,
       slug: r.slug,
+      sucursal,
       billingRut: r.billingRut,
       billingCompanyName: r.billingCompanyName,
       ownerName: r.owner?.name ?? null,
       ownerEmail: r.owner?.email ?? null,
-      plan: r.plan,
+      plan: planLabel,
       amountNet,
       amountGross,
+      payment: pagoMap.get(r.id) ?? null,
       invoice: invoice ? {
         id: invoice.id,
         pdfUrl: invoice.pdfUrl,

@@ -18,10 +18,17 @@ interface InvoiceInfo {
   emailSentAt: string | null;
 }
 
+interface PaymentInfo {
+  at: string;
+  monto: number | null;
+  method: string | null;
+}
+
 interface RestaurantRow {
   id: string;
   name: string;
   slug: string;
+  sucursal: string | null;
   billingRut: string | null;
   billingCompanyName: string | null;
   ownerName: string | null;
@@ -29,6 +36,7 @@ interface RestaurantRow {
   plan: string;
   amountNet: number;
   amountGross: number;
+  payment: PaymentInfo | null;
   invoice: InvoiceInfo | null;
 }
 
@@ -57,10 +65,40 @@ function fmt(n: number): string {
   return `$${n.toLocaleString("es-CL")}`;
 }
 
+function fmtDay(iso: string): string {
+  return new Date(iso).toLocaleDateString("es-CL", { day: "2-digit", month: "short", timeZone: "America/Santiago" });
+}
+
+/** Badge de pago del período: verde si pagó (con fecha), gris si no hay pago registrado. */
+function PayBadge({ payment }: { payment: PaymentInfo | null }) {
+  if (payment) {
+    return (
+      <span title={`Pagó el ${fmtDay(payment.at)}${payment.monto ? ` · ${fmt(payment.monto)}` : ""}${payment.method ? ` · ${payment.method}` : ""}`}
+        style={{
+          fontSize: 11, fontWeight: 700, padding: "3px 9px", borderRadius: 99,
+          background: "rgba(74,222,128,0.12)", color: "#16a34a",
+          border: "1px solid rgba(74,222,128,0.3)", whiteSpace: "nowrap", fontFamily: F,
+        }}>
+        ✓ Pagó {fmtDay(payment.at)}
+      </span>
+    );
+  }
+  return (
+    <span style={{
+      fontSize: 11, fontWeight: 600, padding: "3px 9px", borderRadius: 99,
+      background: "rgba(148,163,184,0.1)", color: "var(--adm-text3)",
+      border: "1px solid var(--adm-card-border)", whiteSpace: "nowrap", fontFamily: F,
+    }}>
+      Sin pago
+    </span>
+  );
+}
+
 const PLAN_COLORS: Record<string, { text: string; bg: string; border: string }> = {
   SILVER:  { text: "#94a3b8", bg: "rgba(148,163,184,0.12)", border: "rgba(148,163,184,0.3)" },
   GOLD:    { text: GOLD,      bg: "rgba(244,166,35,0.12)",  border: "rgba(244,166,35,0.3)" },
   PREMIUM: { text: "#c4b5fd", bg: "rgba(196,181,253,0.12)", border: "rgba(196,181,253,0.3)" },
+  "Suscripción": { text: "#16a34a", bg: "rgba(74,222,128,0.12)", border: "rgba(74,222,128,0.35)" },
 };
 
 function PlanBadge({ plan }: { plan: string }) {
@@ -180,6 +218,10 @@ export default function FacturasPage() {
   const facturadas = rows.filter(r => r.invoice?.pdfUrl);
   const pendientes = rows.filter(r => !r.invoice?.pdfUrl);
 
+  const sumGross = (arr: RestaurantRow[]) => arr.reduce((a, r) => a + (r.amountGross || 0), 0);
+  const sumNet = (arr: RestaurantRow[]) => arr.reduce((a, r) => a + (r.amountNet || 0), 0);
+  const nLoc = (n: number) => `${n} ${n === 1 ? "local" : "locales"}`;
+
   return (
     <div style={{ padding: "0 0 60px", color: "var(--adm-text)" }}>
       {/* Toast */}
@@ -244,10 +286,10 @@ export default function FacturasPage() {
 
       {/* Stats */}
       {!loading && (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: 10, marginBottom: 24 }}>
-          <StatCard label="Activos" value={rows.length} color="var(--adm-text)" />
-          <StatCard label="Facturados" value={facturadas.length} color="#4ade80" />
-          <StatCard label="Pendientes" value={pendientes.length} color={GOLD} />
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10, marginBottom: 24 }}>
+          <StatCard label="Total c/IVA" value={fmt(sumGross(rows))} color="var(--adm-text)" sub={`${nLoc(rows.length)} · neto ${fmt(sumNet(rows))}`} />
+          <StatCard label="Facturado" value={fmt(sumGross(facturadas))} color="#4ade80" sub={`${nLoc(facturadas.length)} · neto ${fmt(sumNet(facturadas))}`} />
+          <StatCard label="Por facturar" value={fmt(sumGross(pendientes))} color={GOLD} sub={`${nLoc(pendientes.length)} · neto ${fmt(sumNet(pendientes))}`} />
         </div>
       )}
 
@@ -284,6 +326,7 @@ export default function FacturasPage() {
                   <TH center>Plan</TH>
                   <TH right>Neto</TH>
                   <TH right>c/IVA</TH>
+                  <TH center>Pago</TH>
                   <TH center>Acción</TH>
                 </tr>
               </thead>
@@ -295,6 +338,9 @@ export default function FacturasPage() {
                   >
                     <td style={{ padding: "13px 16px" }}>
                       <div style={{ fontWeight: 600, color: "var(--adm-text)", fontFamily: F }}>{r.name}</div>
+                      {r.sucursal && (
+                        <div style={{ fontSize: 11, color: "var(--adm-text3)", marginTop: 1, fontWeight: 500 }}>📍 {r.sucursal}</div>
+                      )}
                       {r.billingCompanyName && r.billingCompanyName !== r.name && (
                         <div style={{ fontSize: 11, color: "var(--adm-text3)", marginTop: 2 }}>{r.billingCompanyName}</div>
                       )}
@@ -322,20 +368,30 @@ export default function FacturasPage() {
                       {fmt(r.amountGross)}
                     </td>
                     <td style={{ padding: "13px 16px", textAlign: "center" }}>
-                      <button
-                        onClick={() => triggerUpload(r.id)}
-                        disabled={uploading === r.id}
-                        style={{
-                          padding: "6px 14px", borderRadius: 8, fontSize: 12, fontWeight: 700,
-                          border: "none", background: uploading === r.id ? "var(--adm-hover,#f4f5f7)" : GOLD,
-                          color: uploading === r.id ? "var(--adm-text3)" : "#fff",
-                          cursor: uploading === r.id ? "default" : "pointer",
-                          fontFamily: F, whiteSpace: "nowrap",
-                          transition: "opacity 0.15s",
-                        }}
-                      >
-                        {uploading === r.id ? "Subiendo…" : "↑ Subir PDF"}
-                      </button>
+                      <PayBadge payment={r.payment} />
+                    </td>
+                    <td style={{ padding: "13px 16px", textAlign: "center" }}>
+                      {r.payment ? (
+                        <button
+                          onClick={() => triggerUpload(r.id)}
+                          disabled={uploading === r.id}
+                          style={{
+                            padding: "6px 14px", borderRadius: 8, fontSize: 12, fontWeight: 700,
+                            border: "none", background: uploading === r.id ? "var(--adm-hover,#f4f5f7)" : GOLD,
+                            color: uploading === r.id ? "var(--adm-text3)" : "#fff",
+                            cursor: uploading === r.id ? "default" : "pointer",
+                            fontFamily: F, whiteSpace: "nowrap",
+                            transition: "opacity 0.15s",
+                          }}
+                        >
+                          {uploading === r.id ? "Subiendo…" : "↑ Subir PDF"}
+                        </button>
+                      ) : (
+                        <span title="Solo se factura a locales con pago registrado este período"
+                          style={{ fontSize: 11, color: "var(--adm-text3)", fontFamily: F }}>
+                          Esperando pago
+                        </span>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -367,6 +423,7 @@ export default function FacturasPage() {
                   <TH center>Plan</TH>
                   <TH right>Neto</TH>
                   <TH right>c/IVA</TH>
+                  <TH center>Pago</TH>
                   <TH center>Estado</TH>
                 </tr>
               </thead>
@@ -380,6 +437,9 @@ export default function FacturasPage() {
                       <div style={{ fontWeight: 600, color: "var(--adm-text2)", fontFamily: F, textDecoration: "line-through", textDecorationColor: "var(--adm-card-border)" }}>
                         {r.name}
                       </div>
+                      {r.sucursal && (
+                        <div style={{ fontSize: 11, color: "var(--adm-text3)", marginTop: 1 }}>📍 {r.sucursal}</div>
+                      )}
                       {r.ownerEmail && (
                         <div style={{ fontSize: 11, color: "var(--adm-text3)", marginTop: 1 }}>{r.ownerEmail}</div>
                       )}
@@ -402,6 +462,9 @@ export default function FacturasPage() {
                     </td>
                     <td style={{ padding: "12px 16px", textAlign: "right", fontVariantNumeric: "tabular-nums", color: "var(--adm-text3)" }}>
                       {fmt(r.amountGross)}
+                    </td>
+                    <td style={{ padding: "12px 16px", textAlign: "center" }}>
+                      <PayBadge payment={r.payment} />
                     </td>
                     <td style={{ padding: "12px 16px", textAlign: "center" }}>
                       <div style={{ display: "flex", alignItems: "center", gap: 6, justifyContent: "center" }}>
@@ -461,14 +524,15 @@ function TH({ children, center, right }: { children: React.ReactNode; center?: b
   );
 }
 
-function StatCard({ label, value, color }: { label: string; value: number; color: string }) {
+function StatCard({ label, value, color, sub }: { label: string; value: string | number; color: string; sub?: string }) {
   return (
     <div style={{
       background: "var(--adm-card)", border: "1px solid var(--adm-card-border)",
       borderRadius: 12, padding: "14px 16px", textAlign: "center", boxShadow: "var(--adm-card-shadow)",
     }}>
-      <div style={{ fontSize: 26, fontWeight: 700, color, fontFamily: "var(--font-display)" }}>{value}</div>
-      <div style={{ fontSize: 11, color: "var(--adm-text3)", marginTop: 2 }}>{label}</div>
+      <div style={{ fontSize: 22, fontWeight: 700, color, fontFamily: "var(--font-display)", fontVariantNumeric: "tabular-nums" }}>{value}</div>
+      <div style={{ fontSize: 11, color: "var(--adm-text3)", marginTop: 3 }}>{label}</div>
+      {sub && <div style={{ fontSize: 10.5, color: "var(--adm-text3)", marginTop: 2, opacity: 0.85 }}>{sub}</div>}
     </div>
   );
 }
