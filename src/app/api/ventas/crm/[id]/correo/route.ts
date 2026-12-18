@@ -41,7 +41,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const ts = new Date().toISOString();
   await prisma.lead.update({
     where: { id },
-    data: { crmNotes: { push: [{ kind: "email_sent", text: `Correo enviado a ${para}: «${asunto}»\n\n${cuerpo.slice(0, 1500)}`, ts, by: seller.name, sellerId: seller.id }] } },
+    data: { crmNotes: { push: { kind: "email_sent", text: `Correo enviado a ${para}: «${asunto}»\n\n${cuerpo.slice(0, 1500)}`, ts, by: seller.name, sellerId: seller.id } } },
   }).catch((e) => console.error("[ventas] nota de correo", e));
   await addLeadEvent(id, "email_sent", "seller", seller.id, { payload: { to: para, subject: asunto, via: "crm" } });
   return NextResponse.json({ ok: true });

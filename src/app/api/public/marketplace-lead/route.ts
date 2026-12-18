@@ -71,7 +71,9 @@ export async function POST(req: NextRequest) {
       const l = await prisma.lead.findUnique({ where: { id: leadId }, select: { id: true, email: true, createdAt: true, commune: true } });
       // Solo el lead recién creado por este mismo formulario (mismo correo, menos de 3 horas).
       if (l && l.email.toLowerCase() === email && Date.now() - l.createdAt.getTime() < 3 * 3600e3) {
-        await prisma.lead.update({ where: { id: l.id }, data: { crmNotes: { push: [nota, ...notaDir] }, ...(comuna && !l.commune ? { commune: comuna } : {}) } });
+        // De a una nota: `push: [a, b]` en Json[] guardaría la lista entera como una sola nota anidada.
+        await prisma.lead.update({ where: { id: l.id }, data: { crmNotes: { push: nota }, ...(comuna && !l.commune ? { commune: comuna } : {}) } });
+        for (const n of notaDir) await prisma.lead.update({ where: { id: l.id }, data: { crmNotes: { push: n } } });
         await addLeadEvent(l.id, "marketplace_form", "owner", null, { payload: { carta: true } });
         avisarMarketplace(l.id, { agregar, local, nombre, whatsapp, email, comuna, direccion, extra, carta: true });
         return NextResponse.json({ ok: true });

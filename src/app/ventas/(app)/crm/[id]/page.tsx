@@ -75,7 +75,8 @@ export default async function CrmLeadPage({ params, searchParams }: { params: Pr
     lead.crmStatus = "cliente_qc";
   }
   const st = estadoCrm(lead.crmStatus);
-  const notas = ((lead.crmNotes ?? []) as CrmNota[]).filter((n) => n && n.text).sort((a, b) => (b.ts || "").localeCompare(a.ts || ""));
+  // .flat(): una nota guardada dentro de una lista (error de dic 2026) también se muestra.
+  const notas = ((lead.crmNotes ?? []) as unknown[]).flat().filter((n): n is CrmNota => !!n && typeof n === "object").filter((n) => n && n.text).sort((a, b) => (b.ts || "").localeCompare(a.ts || ""));
   const correo = lead.email || notas.find((n) => n.kind === "email")?.value || "";
   // Dirección: la nota «address» más reciente (terreno, formulario del Marketplace, editada aquí o buscada en Google),
   // con su ubicación; si no tiene, la del local de QuieroComer al que está ligado.
@@ -83,7 +84,7 @@ export default async function CrmLeadPage({ params, searchParams }: { params: Pr
   const direccion = ubic.texto, dirLat = ubic.lat, dirLng = ubic.lng;
   const nombre = lead.localName || restaurant?.name || "Local sin nombre";
   const dueno = lead.ownerName && !/ import$/i.test(lead.ownerName) ? nombrePropio(lead.ownerName.trim()) : "";
-  const todasNotas = (lead.crmNotes ?? []) as CrmNota[];
+  const todasNotas = ((lead.crmNotes ?? []) as unknown[]).flat() as CrmNota[];
   const llego = lead.sellerId ? `Terreno${lead.seller ? ` · ${lead.seller.name}` : ""}`
     : lead.captureSource === "agregarlocal" || todasNotas.some((n) => n?.kind === "agregarlocal") ? "Formulario «Agrega tu local»"
     : lead.captureSource === "marketplace" || todasNotas.some((n) => n?.kind === "marketplace") ? "Formulario del Marketplace"

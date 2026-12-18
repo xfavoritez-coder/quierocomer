@@ -1,6 +1,7 @@
 import { clientesQC } from "@/lib/ventas/crm-clientes";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import type { Prisma } from "@prisma/client";
 import { getSellerFromRequest } from "@/lib/ventas/session";
 import { addLeadEvent } from "@/lib/ventas/leads";
 import { CRM_IDS } from "@/lib/ventas/crm";
@@ -66,12 +67,12 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       where: { id },
       data: {
         cartaUrl: nuevo, cartaType: "LINK", detectedProviderId: det.providerId,
-        crmNotes: { push: [{ kind: "carta_link", text: `Cambió el link de la carta a ${nuevo}${actual?.cartaUrl ? ` (antes: ${actual.cartaUrl})` : ""}`, ts, by: seller.name, sellerId: seller.id }] },
+        crmNotes: { push: { kind: "carta_link", text: `Cambió el link de la carta a ${nuevo}${actual?.cartaUrl ? ` (antes: ${actual.cartaUrl})` : ""}`, ts, by: seller.name, sellerId: seller.id } },
       },
     });
     return NextResponse.json({ ok: true, cartaUrl: nuevo });
   }
-  const data: { crmStatus?: string; crmStatusHistory?: { push: object }; crmFollowUpAt?: Date | null; crmNotes?: { push: object[] }; commune?: string } = {};
+  const data: { crmStatus?: string; crmStatusHistory?: { push: object }; crmFollowUpAt?: Date | null; crmNotes?: { push: Prisma.InputJsonValue }; commune?: string } = {};
 
   if (b.crmStatus !== undefined) {
     const s = String(b.crmStatus);
@@ -90,7 +91,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     }
   }
   const note = typeof b.note === "string" ? b.note.trim().slice(0, 2000) : "";
-  const pushes: object[] = [];
+  const pushes: Prisma.InputJsonValue[] = [];
   // La nota guarda también el seguimiento que se agendó con ella («Agendar seguimiento» en la ficha del CRM).
   if (note) pushes.push({ text: note, ts, by: seller.name, sellerId: seller.id, ...(data.crmFollowUpAt instanceof Date ? { seguimiento: data.crmFollowUpAt.toISOString() } : {}) });
   // Dirección del local (autocompletar de Google en la ficha): se guarda como nota «address», igual que la de terreno
@@ -107,10 +108,13 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     const comuna = String(a.comuna ?? "").trim().slice(0, 60);
     if (comuna && !lead.commune) data.commune = comuna;
   }
-  if (pushes.length) data.crmNotes = { push: pushes };
+  // Ojo: en una columna Json[], `push: [a, b]` guarda la lista entera como UNA nota (anidada) y la ficha no la muestra
+  // (pasó con las notas del 15 al 18 de dic 2026). Por eso se agrega de a una: la primera aquí y el resto abajo.
+  if (pushes.length) data.crmNotes = { push: pushes[0] };
 
   if (!Object.keys(data).length) return NextResponse.json({ ok: true, sinCambios: true });
   const updated = await prisma.lead.update({ where: { id }, data, select: { id: true, crmStatus: true, crmFollowUpAt: true } });
+  for (const n of pushes.slice(1)) await prisma.lead.update({ where: { id }, data: { crmNotes: { push: n } } });
 
   if (data.crmStatus) await addLeadEvent(id, "status_changed", "seller", seller.id, { payload: { from: lead.crmStatus, to: data.crmStatus, via: "crm" } });
   if (note) await addLeadEvent(id, "note", "seller", seller.id, { payload: { via: "crm" } });
