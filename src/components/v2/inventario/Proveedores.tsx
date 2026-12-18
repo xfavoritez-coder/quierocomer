@@ -13,6 +13,7 @@ type Proveedor = {
   id: string; nombre: string; rut: string | null; razonSocial: string | null; telefono: string | null;
   correo: string | null; direccion: string | null; web: string | null;
   ctaNombre: string | null; ctaRut: string | null; ctaBanco: string | null; ctaTipo: string | null; ctaNumero: string | null;
+  contactoNombre: string | null; contactoTelefono: string | null; contactoCorreo: string | null;
   diasEntrega?: number[] | null; horaLimite?: string | null;
   _count: { compras: number };
 };
@@ -22,7 +23,7 @@ const DIAS = ["L", "M", "M", "J", "V", "S", "D"];
 const DIAS_N = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
 const TIPO_CTA: [string, string][] = [["corriente", "Cuenta corriente"], ["vista", "Cuenta vista"], ["ahorro", "Cuenta de ahorro"], ["rut", "Cuenta RUT"]];
 const DOC: Record<string, string> = { factura: "Factura", boleta: "Boleta", nota_entrega: "Nota de entrega" };
-const EMPTY: Omit<Proveedor, "id" | "_count"> = { nombre: "", rut: null, razonSocial: null, telefono: null, correo: null, direccion: null, web: null, ctaNombre: null, ctaRut: null, ctaBanco: null, ctaTipo: null, ctaNumero: null, diasEntrega: [], horaLimite: null };
+const EMPTY: Omit<Proveedor, "id" | "_count"> = { nombre: "", rut: null, razonSocial: null, telefono: null, correo: null, direccion: null, web: null, ctaNombre: null, ctaRut: null, ctaBanco: null, ctaTipo: null, ctaNumero: null, contactoNombre: null, contactoTelefono: null, contactoCorreo: null, diasEntrega: [], horaLimite: null };
 
 export function entregaTxt(d?: number[] | null, h?: string | null) {
   if (!d || !d.length) return "";
@@ -163,6 +164,14 @@ export default function ProveedoresV2() {
             <Field label="Correo"><input value={form.correo || ""} onChange={(e) => set("correo", e.target.value)} placeholder="pedidos@…" inputMode="email" /></Field>
           </div>
           <Field label="Dirección" opt><input value={form.direccion || ""} onChange={(e) => set("direccion", e.target.value)} placeholder="Calle, comuna" /></Field>
+        </div>
+        <div className="q-sec"><h4>Persona de contacto</h4>
+          <Field label="Nombre" opt><input value={form.contactoNombre || ""} onChange={(e) => set("contactoNombre", e.target.value)} placeholder="Ej: Juan Pérez (vendedor)" /></Field>
+          <div className="q-g2">
+            <Field label="Teléfono" opt><input value={form.contactoTelefono || ""} onChange={(e) => set("contactoTelefono", e.target.value)} placeholder="+56 9 …" inputMode="tel" /></Field>
+            <Field label="Correo" opt><input value={form.contactoCorreo || ""} onChange={(e) => set("contactoCorreo", e.target.value)} placeholder="nombre@…" inputMode="email" /></Field>
+          </div>
+          <small className="q-hint">El vendedor o dueño con quien tratas. Distinto del WhatsApp/correo de pedidos de arriba.</small>
         </div>
         <div className="q-sec"><h4>¿Cuándo entrega?</h4>
           <div className="q-dias">{DIAS.map((d, i) => {

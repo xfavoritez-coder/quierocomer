@@ -2521,6 +2521,10 @@ model Proveedor {
   ctaBanco       String?
   ctaTipo        String?
   ctaNumero      String?
+  /// Persona de contacto (vendedor o dueño): a quién le escribes/llamas.
+  contactoNombre   String?
+  contactoTelefono String?
+  contactoCorreo   String?
   /// Días que entrega (0=lunes … 6=domingo). 004 · Inventario v61.
   diasEntrega    Int[]           @default([])
   /// Hora límite para pedir, «HH:MM». 004 · Inventario v61.
