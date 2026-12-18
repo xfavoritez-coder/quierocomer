@@ -18,6 +18,12 @@ interface InvoiceInfo {
   emailSentAt: string | null;
 }
 
+interface PaymentInfo {
+  at: string;
+  monto: number | null;
+  method: string | null;
+}
+
 interface RestaurantRow {
   id: string;
   name: string;
@@ -30,6 +36,7 @@ interface RestaurantRow {
   plan: string;
   amountNet: number;
   amountGross: number;
+  payment: PaymentInfo | null;
   invoice: InvoiceInfo | null;
 }
 
@@ -56,6 +63,35 @@ function stepPeriodo(p: string, dir: 1 | -1): string {
 
 function fmt(n: number): string {
   return `$${n.toLocaleString("es-CL")}`;
+}
+
+function fmtDay(iso: string): string {
+  return new Date(iso).toLocaleDateString("es-CL", { day: "2-digit", month: "short", timeZone: "America/Santiago" });
+}
+
+/** Badge de pago del período: verde si pagó (con fecha), gris si no hay pago registrado. */
+function PayBadge({ payment }: { payment: PaymentInfo | null }) {
+  if (payment) {
+    return (
+      <span title={`Pagó el ${fmtDay(payment.at)}${payment.monto ? ` · ${fmt(payment.monto)}` : ""}${payment.method ? ` · ${payment.method}` : ""}`}
+        style={{
+          fontSize: 11, fontWeight: 700, padding: "3px 9px", borderRadius: 99,
+          background: "rgba(74,222,128,0.12)", color: "#16a34a",
+          border: "1px solid rgba(74,222,128,0.3)", whiteSpace: "nowrap", fontFamily: F,
+        }}>
+        ✓ Pagó {fmtDay(payment.at)}
+      </span>
+    );
+  }
+  return (
+    <span style={{
+      fontSize: 11, fontWeight: 600, padding: "3px 9px", borderRadius: 99,
+      background: "rgba(148,163,184,0.1)", color: "var(--adm-text3)",
+      border: "1px solid var(--adm-card-border)", whiteSpace: "nowrap", fontFamily: F,
+    }}>
+      Sin pago
+    </span>
+  );
 }
 
 const PLAN_COLORS: Record<string, { text: string; bg: string; border: string }> = {
@@ -290,6 +326,7 @@ export default function FacturasPage() {
                   <TH center>Plan</TH>
                   <TH right>Neto</TH>
                   <TH right>c/IVA</TH>
+                  <TH center>Pago</TH>
                   <TH center>Acción</TH>
                 </tr>
               </thead>
@@ -331,20 +368,30 @@ export default function FacturasPage() {
                       {fmt(r.amountGross)}
                     </td>
                     <td style={{ padding: "13px 16px", textAlign: "center" }}>
-                      <button
-                        onClick={() => triggerUpload(r.id)}
-                        disabled={uploading === r.id}
-                        style={{
-                          padding: "6px 14px", borderRadius: 8, fontSize: 12, fontWeight: 700,
-                          border: "none", background: uploading === r.id ? "var(--adm-hover,#f4f5f7)" : GOLD,
-                          color: uploading === r.id ? "var(--adm-text3)" : "#fff",
-                          cursor: uploading === r.id ? "default" : "pointer",
-                          fontFamily: F, whiteSpace: "nowrap",
-                          transition: "opacity 0.15s",
-                        }}
-                      >
-                        {uploading === r.id ? "Subiendo…" : "↑ Subir PDF"}
-                      </button>
+                      <PayBadge payment={r.payment} />
+                    </td>
+                    <td style={{ padding: "13px 16px", textAlign: "center" }}>
+                      {r.payment ? (
+                        <button
+                          onClick={() => triggerUpload(r.id)}
+                          disabled={uploading === r.id}
+                          style={{
+                            padding: "6px 14px", borderRadius: 8, fontSize: 12, fontWeight: 700,
+                            border: "none", background: uploading === r.id ? "var(--adm-hover,#f4f5f7)" : GOLD,
+                            color: uploading === r.id ? "var(--adm-text3)" : "#fff",
+                            cursor: uploading === r.id ? "default" : "pointer",
+                            fontFamily: F, whiteSpace: "nowrap",
+                            transition: "opacity 0.15s",
+                          }}
+                        >
+                          {uploading === r.id ? "Subiendo…" : "↑ Subir PDF"}
+                        </button>
+                      ) : (
+                        <span title="Solo se factura a locales con pago registrado este período"
+                          style={{ fontSize: 11, color: "var(--adm-text3)", fontFamily: F }}>
+                          Esperando pago
+                        </span>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -376,6 +423,7 @@ export default function FacturasPage() {
                   <TH center>Plan</TH>
                   <TH right>Neto</TH>
                   <TH right>c/IVA</TH>
+                  <TH center>Pago</TH>
                   <TH center>Estado</TH>
                 </tr>
               </thead>
@@ -414,6 +462,9 @@ export default function FacturasPage() {
                     </td>
                     <td style={{ padding: "12px 16px", textAlign: "right", fontVariantNumeric: "tabular-nums", color: "var(--adm-text3)" }}>
                       {fmt(r.amountGross)}
+                    </td>
+                    <td style={{ padding: "12px 16px", textAlign: "center" }}>
+                      <PayBadge payment={r.payment} />
                     </td>
                     <td style={{ padding: "12px 16px", textAlign: "center" }}>
                       <div style={{ display: "flex", alignItems: "center", gap: 6, justifyContent: "center" }}>
