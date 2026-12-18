@@ -29,7 +29,7 @@ type Modo = "receta" | "tal_cual" | "no_descontar" | "combo";
 type ParteCombo = { dishId: string; cantidad: number };
 type Receta = { dishId: string; modo: Modo; insumoId: string | null; costoEstimado: number | null; lineas: Linea[]; modificadores: Mod[] };
 type Prep = { id: string; insumoId: string; rinde: number; lineas: Linea[] };
-type Plato = { id: string; nombre: string; precio: number; foto: string | null; activo: boolean; categoriaId: string; categoria: string; catPos: number; pos: number; opciones: { id: string; nombre: string }[] };
+type Plato = { id: string; nombre: string; precio: number; foto: string | null; activo: boolean; categoriaId: string; categoria: string; catPos: number; pos: number; opciones: { id: string; nombre: string; precioExtra: number }[] };
 type Data = { platos: Plato[]; recetas: Receta[]; combos?: Record<string, ParteCombo[]>; preparaciones: Prep[]; insumos: Ins[]; descuentoActivo: boolean };
 type Pestana = "platos" | "preparaciones" | "por-revisar";
 type Calc = ReturnType<typeof crearCalculadora>;
@@ -494,15 +494,42 @@ function PanelPlato({ restaurantId, plato, receta, insumos, prepByIns, calc, onC
         <div className="rc2-sec">
           <h4>Con modificadores</h4>
           {!mods.length && !nuevoMod && <small className="rc2-ph rc2-ph0">Si una opción cambia lo que lleva (tamaño grande, proteína extra), agrégala aquí.</small>}
-          {mods.map((x, j) => {
-            const i = insById.get(x.insumoId);
-            const cl = calc.costoLinea({ insumoId: x.insumoId, cantidad: Math.abs(x.cantidad), unidad: x.unidad });
-            const s = x.cantidad < 0 ? "−" : "+";
+          {/* Una opción puede cambiar varios insumos: se agrupan por opción y el costo
+              suma todos sus insumos (base + cada +/−), con el % sobre el precio de la opción. */}
+          {Array.from(mods.reduce((map, x, j) => {
+            const arr = map.get(x.optionId) || [];
+            arr.push({ x, j });
+            map.set(x.optionId, arr);
+            return map;
+          }, new Map<string, { x: Mod; j: number }[]>()).entries()).map(([optionId, items]) => {
+            const precioExtra = plato.opciones.find((o) => o.id === optionId)?.precioExtra || 0;
+            let delta = 0, algun = false;
+            for (const { x } of items) {
+              const cl = calc.costoLinea({ insumoId: x.insumoId, cantidad: Math.abs(x.cantidad), unidad: x.unidad });
+              if (cl != null) { delta += x.cantidad < 0 ? -cl : cl; algun = true; }
+            }
+            const totalMod = costo != null && algun ? costo + delta : null;
+            const mMod = totalMod != null ? margen(plato.precio + precioExtra, totalMod) : null;
             return (
-              <div key={x.optionId + x.insumoId} className="rc2-r2">
-                <span><b>{opcion(x.optionId)}</b></span>
-                <small>{s}{fq(Math.abs(x.cantidad), x.unidad)} {i?.nombre || ""}{cl != null && <> · <span className="rc2-mono">{s}{fmt(cl)}</span></>}</small>
-                <button type="button" className="rc2-x" aria-label="Quitar" onClick={() => setMods(mods.filter((_, k) => k !== j))}>✕</button>
+              <div key={optionId} className="rc2-mblk">
+                {items.map(({ x, j }, idx) => {
+                  const i = insById.get(x.insumoId);
+                  const cl = calc.costoLinea({ insumoId: x.insumoId, cantidad: Math.abs(x.cantidad), unidad: x.unidad });
+                  const s = x.cantidad < 0 ? "−" : "+";
+                  return (
+                    <div key={x.optionId + x.insumoId} className="rc2-r2 rc2-r2nb">
+                      <span>{idx === 0 ? <b>{opcion(optionId)}</b> : <small className="rc2-mut">y además</small>}</span>
+                      <small>{s}{fq(Math.abs(x.cantidad), x.unidad)} {i?.nombre || ""}{cl != null && <> · <span className="rc2-mono">{s}{fmt(cl)}</span></>}</small>
+                      <button type="button" className="rc2-x" aria-label="Quitar" onClick={() => setMods(mods.filter((_, k) => k !== j))}>✕</button>
+                    </div>
+                  );
+                })}
+                {totalMod != null && (
+                  <div className="rc2-pmg rc2-msum">
+                    <span>Costo con esta opción{precioExtra ? <> · cobras {precioExtra > 0 ? "+" : ""}{fmt(precioExtra)}</> : ""}</span>
+                    <span className="rc2-msumr"><b className="rc2-mono">{fmt(totalMod)}</b>{mMod != null && <MgPill m={mMod} />}</span>
+                  </div>
+                )}
               </div>
             );
           })}
@@ -524,7 +551,7 @@ function PanelPlato({ restaurantId, plato, receta, insumos, prepByIns, calc, onC
                   <Btn kind="pri" className="rc2-sm" disabled={!nuevoMod.optionId || !nuevoMod.insumoId || !n}
                     onClick={() => { setMods([...mods.filter((x) => !(x.optionId === nuevoMod.optionId && x.insumoId === nuevoMod.insumoId)), { optionId: nuevoMod.optionId, insumoId: nuevoMod.insumoId, cantidad: n, unidad: un }]); setNuevoMod(null); }}>Agregar</Btn>
                 </div>
-                <small className="rc2-ph">Escribe en negativo lo que se quita (Sin pan: −1).</small>
+                <small className="rc2-ph">Escribe en negativo lo que se quita (Sin pan: −1). Si una opción usa varios insumos, agrégala de nuevo eligiendo el otro insumo: se suman en la misma opción.</small>
               </div>
             );
           })() : (
@@ -541,8 +568,8 @@ function PanelPlato({ restaurantId, plato, receta, insumos, prepByIns, calc, onC
       {modo !== "no_descontar" && costo != null && (
         <div className="rc2-sec">
           <div className="rc2-st3">
-            <div><small>Precio sin IVA</small><b>{fmt(neto)}</b></div>
-            <div><small>Costo</small><b>{fmt(costo)}</b></div>
+            <div><small>Precio neto <span className="rc2-mut">· sin IVA</span></small><b>{fmt(neto)}</b></div>
+            <div><small>Costo neto</small><b>{fmt(costo)}</b></div>
             <div><small>Costo · meta {100 - META_MARGEN}%</small>{m != null && <MgPill m={m} />}</div>
           </div>
           {modo === "receta" && c.sinPrecio && <div className="rc2-warn">Un insumo no tiene precio: el costo real es más alto.</div>}
@@ -917,7 +944,11 @@ function RecetasStyles() {
 .rc2-none{display:block;padding:8px 10px;color:var(--ink3);font-size:12.5px}
 .rc2-pmg{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;font-size:13px;color:var(--ink2)}
 .rc2-cb{display:grid;grid-template-columns:minmax(0,1fr) 92px auto;align-items:center;gap:8px;padding:8px 0;border-bottom:1px dashed #EFEDE8}
+.rc2-mblk{border-bottom:1px dashed #EFEDE8}
+.rc2-msum{margin-top:0;padding-bottom:9px;font-size:12px;color:var(--ink3)}
+.rc2-msumr{display:flex;align-items:center;gap:8px}
 .rc2-r2{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px dashed #EFEDE8;font-size:13.5px}
+.rc2-r2nb{border-bottom:0;padding-bottom:2px}
 .rc2-r2>span{min-width:0}.rc2-r2 b{font-weight:600}
 .rc2-r2>small{font-size:12px;color:var(--ink3);text-align:right;margin-left:auto}
 .rc2-r2 small small{font-size:11.5px}

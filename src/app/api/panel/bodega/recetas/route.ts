@@ -48,7 +48,7 @@ export async function GET(req: NextRequest) {
           modifierTemplates: {
             select: {
               name: true,
-              groups: { orderBy: { position: "asc" }, select: { name: true, options: { orderBy: { position: "asc" }, select: { id: true, name: true } } } },
+              groups: { orderBy: { position: "asc" }, select: { name: true, options: { orderBy: { position: "asc" }, select: { id: true, name: true, priceAdjustment: true } } } },
             },
           },
         },
@@ -72,8 +72,8 @@ export async function GET(req: NextRequest) {
     const fechaDe = new Map(fechas.map((f) => [f.insumoId, f._max.fecha]));
 
     const platos = dishes.map((d) => {
-      const opciones: { id: string; nombre: string }[] = [];
-      for (const t of d.modifierTemplates) for (const gr of t.groups) for (const o of gr.options) opciones.push({ id: o.id, nombre: `${gr.name || t.name} › ${o.name}` });
+      const opciones: { id: string; nombre: string; precioExtra: number }[] = [];
+      for (const t of d.modifierTemplates) for (const gr of t.groups) for (const o of gr.options) opciones.push({ id: o.id, nombre: `${gr.name || t.name} › ${o.name}`, precioExtra: o.priceAdjustment || 0 });
       return {
         id: d.id, nombre: d.name, precio: d.price, foto: d.photos?.[0] || null, activo: d.isActive,
         categoriaId: d.category?.id || "", categoria: d.category?.name || "Sin categoría", catPos: d.category?.position ?? 9999, pos: d.position,
