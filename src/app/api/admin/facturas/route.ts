@@ -86,7 +86,7 @@ export async function GET(req: NextRequest) {
       action: { in: ["payment_received", "manual_payment"] },
       createdAt: { gte: periodStart, lt: periodEnd },
     },
-    select: { restaurantId: true, details: true, createdAt: true },
+    select: { restaurantId: true, action: true, details: true, createdAt: true },
     orderBy: { createdAt: "desc" },
   });
   const pagoMap = new Map<string, { at: string; monto: number | null; method: string | null }>();
@@ -94,10 +94,13 @@ export async function GET(req: NextRequest) {
     if (pagoMap.has(p.restaurantId)) continue; // el más reciente (orderBy desc)
     const d = (p.details || {}) as Record<string, unknown>;
     const monto = Number(d.amountGross ?? d.amount ?? d.monto ?? NaN);
+    // Medio de pago: el label del método (ej. "Pago online", "Transferencia"); si falta,
+    // genérico según el tipo de pago. NO usamos `plan` (eso es la mensualidad, no el medio).
+    const metodo = (d.methodLabel || d.method) as string | undefined;
     pagoMap.set(p.restaurantId, {
       at: p.createdAt.toISOString(),
       monto: Number.isFinite(monto) ? Math.round(monto) : null,
-      method: (d.methodLabel || d.method || d.plan || null) as string | null,
+      method: metodo || (p.action === "manual_payment" ? "Manual" : "Pago online"),
     });
   }
 

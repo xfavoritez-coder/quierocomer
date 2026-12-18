@@ -73,14 +73,17 @@ function fmtDay(iso: string): string {
 function PayBadge({ payment }: { payment: PaymentInfo | null }) {
   if (payment) {
     return (
-      <span title={`Pagó el ${fmtDay(payment.at)}${payment.monto ? ` · ${fmt(payment.monto)}` : ""}${payment.method ? ` · ${payment.method}` : ""}`}
-        style={{
-          fontSize: 11, fontWeight: 700, padding: "3px 9px", borderRadius: 99,
-          background: "rgba(74,222,128,0.12)", color: "#16a34a",
-          border: "1px solid rgba(74,222,128,0.3)", whiteSpace: "nowrap", fontFamily: F,
-        }}>
-        ✓ Pagó {fmtDay(payment.at)}
-      </span>
+      <div style={{ display: "inline-flex", flexDirection: "column", alignItems: "center", gap: 3 }}>
+        <span title={`Pagó el ${fmtDay(payment.at)}`}
+          style={{
+            fontSize: 11, fontWeight: 700, padding: "3px 9px", borderRadius: 99,
+            background: "rgba(74,222,128,0.12)", color: "#16a34a",
+            border: "1px solid rgba(74,222,128,0.3)", whiteSpace: "nowrap", fontFamily: F,
+          }}>
+          ✓ {payment.monto != null ? fmt(payment.monto) : "Pagó"}{payment.method ? ` · ${payment.method}` : ""}
+        </span>
+        <span style={{ fontSize: 10, color: "var(--adm-text3)" }}>{fmtDay(payment.at)}</span>
+      </div>
     );
   }
   return (
