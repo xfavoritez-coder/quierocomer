@@ -2137,6 +2137,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     if (!f) return null;
     const n = pila.length;
     const nCarro = cartIds.length && mode !== "local" ? cartIds.length : 0;
+    const nPl = nCarro ? cartIds.reduce((s, k) => s + (carts[k] || []).reduce((a, it) => a + it.quantity, 0), 0) : 0;
     let cuerpo: React.ReactNode, bar: React.ReactNode = null, titulo = "";
     if (f.k === "plato") {
       const d = platoDeFicha(f.id, f.l);
@@ -2144,16 +2145,19 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
       else {
         const l = loc(d.l), q0 = qty(d);
         titulo = d.n;
-        let act: React.ReactNode = null, conPrecio = true;
+        let act: React.ReactNode = null, enCarro = false;
         if (mode === "local") act = <a className="btn" href={mapsUrl(l)} target="_blank" rel="noopener noreferrer"><Ic n="nav" s={16} c="#fff" w={2.4} /> Cómo llegar</a>;
         else if (!l.cli) act = null;
         else if (d.so) act = <button className="btn" disabled style={{ opacity: 0.5 }}>Agotado</button>;
         else if (!metodoOk(l)) act = <button className="btn" disabled style={{ opacity: 0.5 }}>{mode === "retiro" ? "Sin retiro hoy" : "Sin despacho hoy"}</button>;
-        else if (q0 && d.oq === 0) { conPrecio = false; act = <>{stepper(d, "fz-st")}<button className="btn" onClick={() => setModal({ k: "cart" })}><Ic n="cart" s={16} c="#fff" w={2.4} /> Ver carrito</button></>; }
-        else act = <button className="btn" onClick={() => inc(d)}><Ic n="plus" s={16} c="#fff" w={2.8} /> {d.oq === 0 ? "Agregar" : "Elegir y agregar"}</button>;
-        // Sin botón «Ver carrito» en la ficha del plato (dueño, dic 2026): el carrito queda arriba, en el ícono con contador.
-        const verCarro: React.ReactNode = null;
-        if (act || verCarro) bar = <div className={`fz-bar fz-bpl${verCarro ? "" : " sinvc"}${act ? "" : " sinag"}`}>{act ? <div className="fz-ag">{conPrecio ? <div className="fz-bp">{precio(d)}</div> : null}{act}</div> : null}{verCarro}</div>;
+        else if (q0 && d.oq === 0) { enCarro = true; act = <>{stepper(d, "fz-st")}<button className="btn fz-vb" onClick={() => setModal({ k: "cart" })}><Ic n="cart" s={16} c="#57534E" w={2.4} /> Ver carrito{nPl ? <span className="fz-n">{nPl}</span> : null}</button></>; }
+        else act = <button className="btn" onClick={() => inc(d)}><Ic n="plus" s={16} c="#fff" w={2.8} /> {d.oq === 0 ? "Agregar al pedido" : "Elegir y agregar"}</button>;
+        // Opción A (dueño, dic 2026): la barra ya no repite el precio. «Ver carrito» vive abajo con el número de platos
+        // (en el celular sale del ícono de arriba a la derecha): junto a «Agregar al pedido» si ya llevas otros platos,
+        // junto al − 1 + cuando agregaste este, y solo él cuando bajas a mirar otros platos.
+        const carroChico: React.ReactNode = nPl && act && !enCarro ? <button type="button" className="fz-cc" onClick={() => setModal({ k: "cart" })} aria-label={`Ver carrito (${nPl})`}><Ic n="cart" s={20} c="#57534E" w={2.4} /><span className="fz-n">{nPl}</span></button> : null;
+        const verCarro: React.ReactNode = nPl ? <button className="btn fz-vc" onClick={() => setModal({ k: "cart" })}><Ic n="cart" s={16} c="#fff" w={2.4} /> Ver carrito<span className="fz-n">{nPl}</span></button> : null;
+        if (act || verCarro) bar = <div className={`fz-bar fz-bpl${verCarro ? "" : " sinvc"}${act ? "" : " sinag"}`}>{act ? <div className="fz-ag">{carroChico}{act}</div> : null}{verCarro}</div>;
         const mas = masDelLocal(d);
         cuerpo = (
           <>
