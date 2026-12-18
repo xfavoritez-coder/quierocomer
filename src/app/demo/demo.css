@@ -1652,3 +1652,22 @@
   .mk .rail.sc4 .sc-c{width:calc((100% - 48px) / 3.6)}
   .mk .rail.sc4 .sc-ph{aspect-ratio:1.22}
 }
+/* Paso «¿Tienes alguna dieta?» en pastillas con ícono (opción C aprobada, dic 2026). */
+.mk .gu-pl{display:flex;flex-wrap:wrap;gap:9px;padding:4px 22px 0}
+.mk .gu-pl button{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 16px 0 13px;border-radius:999px;border:1px solid var(--b);background:#fff;font:inherit;font-size:15px;font-weight:500;color:#44403C;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .14s,border-color .14s,color .14s}
+.mk .gu-pl button svg{color:#78716C;flex:none}
+.mk .gu-pl button.on{background:var(--sa);border-color:var(--sab);color:var(--sat);font-weight:600}
+.mk .gu-pl button.on svg{color:var(--sat)}
+.mk .gu-pl button:active{transform:scale(.98)}
+.mk .gu-nt{margin:16px 22px 18px!important;padding:11px 13px!important;border-radius:12px;background:#F5F5F4;font-size:13px!important;color:#A8A29E!important;line-height:1.4}
+/* Carrito opción A (aprobada, dic 2026): entra desde la derecha también en el celular y deja ver un borde del inicio
+   (tocarlo cierra). Un bloque por local con su botón «Pagar en …». */
+.mk .mod.mcart{justify-content:flex-end;align-items:stretch;padding:0}
+.mk .mod.mcart .mbox{width:min(88vw,440px);max-width:none;max-height:none;height:100%;border-radius:20px 0 0 20px;animation:ctLado .26s ease-out;overflow-y:auto;overscroll-behavior:contain}
+@media (min-width:980px){ .mk .mod.mcart .mbox{width:440px;border-radius:0} }
+.mk .ct{padding-top:calc(20px + env(safe-area-inset-top,0px))}
+.mk .ct-l{border-color:var(--b);box-shadow:0 1px 2px rgba(87,83,78,.05)}
+.mk .ct-pg{border-radius:999px;gap:10px}
+.mk .ct-pg em{font-style:normal;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mk .ct-pg span{flex:none;font-weight:700;opacity:.95}
+@media (prefers-reduced-motion:reduce){ .mk .mod.mcart .mbox{animation:none} }

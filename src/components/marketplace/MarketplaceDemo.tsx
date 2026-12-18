@@ -32,7 +32,7 @@ type Modal =
   | { k: "opts"; plato: MkPlato; prod: StoreProduct }
   | { k: "cart" }
   | { k: "fil" }
-  | { k: "login"; d?: MkPlato }
+  | { k: "login"; d?: MkPlato; pagar?: string }
   | { k: "cuenta" }
   | { k: "gustos"; primera?: boolean }
   | null;
@@ -44,7 +44,8 @@ const Corazon = ({ s = 18, on = true }: { s?: number; on?: boolean }) => (
   <svg viewBox="0 0 24 24" width={s} height={s} aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" fill={on ? "#FEAC01" : "none"} stroke={on ? "#FEAC01" : "#57534E"} strokeWidth="2" strokeLinejoin="round" /></svg>
 );
 type Cuenta = { name: string | null; email: string };
-function LoginCliente({ foto, onOk, onGustos }: { foto?: string; onOk: (u: Cuenta) => void; onGustos?: () => void }) {
+// pago: nombre del local cuando se abre al apretar «Pagar en …» sin sesión (dueño, dic 2026); trae «Seguir sin cuenta».
+function LoginCliente({ foto, onOk, onGustos, pago, onSinCuenta }: { foto?: string; onOk: (u: Cuenta) => void; onGustos?: () => void; pago?: string; onSinCuenta?: () => void }) {
   const [paso, setPaso] = useState<"mail" | "cod">("mail");
   const [mail, setMail] = useState("");
   const [cod, setCod] = useState("");
@@ -97,15 +98,16 @@ function LoginCliente({ foto, onOk, onGustos }: { foto?: string; onOk: (u: Cuent
   return (
     <div className="lgn">
       <div className="lg-pic">{foto ? <img src={foto} alt="" /> : <img className="lg-lg" src="/logo.png" alt="" />}{foto ? <b><Corazon s={20} /></b> : null}</div>
-      <h2>{foto ? "Guarda tus favoritos" : "Entra a QuieroComer"}</h2>
-      <p>{foto ? "Entra con tu correo y tus platos guardados te esperan en cualquier local de QuieroComer." : "Guarda tus platos favoritos y encuéntralos en cualquier local de QuieroComer."}</p>
+      <h2>{pago ? "Entra para pagar" : foto ? "Guarda tus favoritos" : "Entra a QuieroComer"}</h2>
+      <p>{pago ? `Con tu correo llenamos tus datos al pagar en ${pago} y puedes seguir tu pedido.` : foto ? "Entra con tu correo y tus platos guardados te esperan en cualquier local de QuieroComer." : "Guarda tus platos favoritos y encuéntralos en cualquier local de QuieroComer."}</p>
       <form onSubmit={(e) => { e.preventDefault(); enviar(); }}>
         <input className="lg-in" type="email" inputMode="email" autoComplete="email" autoFocus placeholder="tu@correo.cl" aria-label="Tu correo" value={mail} onChange={(e) => { setMail(e.target.value); setErr(""); }} />
         {err ? <div className="lg-err" role="alert">{err}</div> : null}
         <button type="submit" className="btn lg-bt" disabled={!okMail || busy}>{busy ? "Enviando…" : "Recibir código"}</button>
       </form>
       <p className="lg-ft">Te mandamos un código de 6 números. Sin contraseñas.</p>
-      {onGustos && !foto ? <button type="button" className="lg-gu" onClick={onGustos}>O cuéntanos qué te gusta, sin cuenta</button> : null}
+      {pago && onSinCuenta ? <button type="button" className="lg-gu" onClick={onSinCuenta}>Seguir sin cuenta</button>
+        : onGustos && !foto ? <button type="button" className="lg-gu" onClick={onGustos}>O cuéntanos qué te gusta, sin cuenta</button> : null}
     </div>
   );
 }
@@ -708,18 +710,19 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     const last = [...items].reverse().find((i) => i.product_id === d.id);
     if (last) changeLine(d.l, lineKey(last), -1);
   };
-  const pedir = (lid: string) => {
+  const pedir = (lid: string, sinCuenta = false) => {
     const l = loc(lid);
     const items = carts[lid] || [];
     if (!items.length) return;
+    // Sin sesión (dueño, dic 2026): primero «Entra para pagar» (o «Seguir sin cuenta»).
+    if (!cta && !sinCuenta) { setModal({ k: "login", pagar: lid }); return; }
     // Mismo formato que persiste la tienda (zustand persist, versión 0).
     guardar("qc-ecommerce-cart", { state: { items, deliveryType: mode === "retiro" ? "pickup" : "delivery", deliverySelected: false, restaurantId: l.id, deliveryAddress: null }, version: 0 });
     setSent((s) => ({ ...s, [lid]: Date.now() }));
     // Marca para la página del pedido: este pedido viene desde QuieroComer (encuesta de QuieroComer por correo).
     { const o = leer<Record<string, number>>("qc-mk-origen", {}); o[l.id] = Date.now(); guardar("qc-mk-origen", Object.fromEntries(Object.entries(o).filter(([, t]) => Date.now() - t < 3 * 3600e3))); }
-    const otros = cartIds.filter((k) => k !== lid).map((k) => loc(k).n);
-    window.open(`/ecommerce/${l.slug}/checkout`, "_blank");
-    setToast(`Abrimos el pago de ${l.n} en otra pestaña.${otros.length ? ` Cuando termines, vuelve aquí para pedir en ${otros.join(" y ")}.` : ""}`);
+    // Checkout con el diseño de QuieroComer (opción A aprobada, dic 2026), en la misma pestaña; «Volver» trae a /demo.
+    window.location.href = `/ecommerce/${l.slug}/checkout?qc=1`;
   };
 
   // ── Búsqueda ──
@@ -1879,10 +1882,10 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
               {est ? <div className="ct-av">{!l.open && puedeAgregar(k) ? "Te guardamos el carrito para pagar cuando abra." : "Este local no recibe pedidos ahora."}</div> : null}
               {ok && !l.open && l.prog ? <div className="ct-av">{estadoTxt(l) || "Cerrado ahora"} · eliges la hora al pagar.</div> : null}
               {ok && falta ? <div className="ct-av">Te faltan {$$(falta)} para el pedido mínimo de este local ({$$(min)}).</div> : null}
-              {sent[k] ? <div className="ct-av">Abriste el pago en otra pestaña.</div> : null}
+              {sent[k] ? <div className="ct-av">Ya abriste el pago de este local.</div> : null}
               {est ? <button className="ct-pg off" disabled>{est}</button>
                 : falta ? <button className="ct-pg off" disabled>Pedido mínimo {$$(min)}</button>
-                : <button className="btn ct-pg" onClick={() => pedir(k)}>{sent[k] ? "Abrir el pago de nuevo" : `${!l.open && l.prog ? "Programar y pagar" : "Ir a pagar"}`}<span>{$$(sub)}</span></button>}
+                : <button className="btn ct-pg" onClick={() => pedir(k)}><em>{sent[k] ? "Abrir el pago de nuevo" : `${!l.open && l.prog ? "Programar y pagar en" : "Pagar en"} ${l.n}`}</em><span>{$$(sub)}</span></button>}
             </section>
           );
         })}
@@ -2740,7 +2743,9 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
         <div className={`mod${modal.k === "cart" ? " mcart" : modal.k === "login" ? " mlg" : modal.k === "cuenta" ? " mcta" : modal.k === "gustos" ? " mgu" : ""}`} onClick={() => { setModal(null); setNomEd(null); }}>
           <div className="mbox" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
             <button className="mx" onClick={() => setModal(null)} aria-label="Cerrar"><Ic n="x" s={18} /></button>
-            {modal.k === "where" ? whereModal() : modal.k === "fil" ? filModal() : modal.k === "login" ? <LoginCliente foto={modal.d ? img(modal.d.im, 384) : undefined} onOk={(u) => entro(u, modal.d)} onGustos={abrirGustos} /> : modal.k === "cuenta" ? cuentaModal()
+            {modal.k === "where" ? whereModal() : modal.k === "fil" ? filModal() : modal.k === "login" ? <LoginCliente foto={modal.d ? img(modal.d.im, 384) : undefined} pago={modal.pagar ? loc(modal.pagar).n : undefined}
+                onOk={(u) => { const lid = modal.pagar; entro(u, modal.d).then(() => { if (lid) pedir(lid, true); }); }}
+                onSinCuenta={modal.pagar ? () => { const lid = modal.pagar!; setModal(null); pedir(lid, true); } : undefined} onGustos={abrirGustos} /> : modal.k === "cuenta" ? cuentaModal()
               : modal.k === "gustos" ? <GustosDemo opciones={opcionesGusto()} inicial={perfil} onListo={guardarGustos} onOmitir={modal.primera && !perfil ? () => setModal(null) : undefined} /> : modal.k === "opts" ? <OptsModal key={modal.prod.id} prod={modal.prod} localName={loc(modal.plato.l).n} onAdd={(it) => { addLine(modal.plato.l, it); setModal(null); }} /> : cartInner()}
           </div>
         </div>

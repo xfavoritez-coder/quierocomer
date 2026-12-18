@@ -32,6 +32,7 @@ type AppliedCoupon = {
 import { storeFontVars, shortAddr, DeliveryModal } from "./StoreFront";
 import StoreStyles from "./StoreStyles";
 import ImpactSkin from "./ImpactSkin";
+import QcSkin from "./QcSkin";
 import AccompanimentsSection from "./AccompanimentsSection";
 import { useFavicon } from "@/lib/ecommerce/useFavicon";
 import { juntarOpciones } from "@/lib/modificadores/texto";
@@ -63,8 +64,12 @@ function cartContents(items: { product_id?: string; quantity?: number }[]) {
 
 export default function CheckoutForm({ tenant, basePath, previa = false }: { tenant: StoreTenant; basePath?: string; previa?: boolean }) {
   const storeHref = (basePath ?? `/ecommerce/${tenant.slug}`) || "/";
-  const primaryColor = tenant.primaryColor;
-  const impact = tenant.theme === "impact";
+  // ?qc=1: viene del marketplace de QuieroComer (/demo). Mismo checkout y mismo pago; solo cambia el diseño
+  // (colores y letra de QuieroComer) y «Volver» lleva de vuelta a QuieroComer (dueño, dic 2026, opción A).
+  const qc = useSearchParams().get("qc") === "1";
+  const backHref = qc ? "/demo" : storeHref;
+  const primaryColor = qc ? "#FEAC01" : tenant.primaryColor;
+  const impact = !qc && tenant.theme === "impact";
   useFavicon(tenant.faviconUrl || tenant.logoUrl);
   const { items, deliveryType, deliveryAddress, deliverySelected, notes, setNotes, clearCart, updateQty, removeItem, restaurantId: cartRestaurantId } = useCartStore();
   const [deliveryModalOpen, setDeliveryModalOpen] = useState(false);
@@ -578,17 +583,25 @@ export default function CheckoutForm({ tenant, basePath, previa = false }: { ten
   const onlineSel = payment ? PAY_META[payment]?.online : false;
 
   return (
-    <div className={`qc-storefront min-h-screen ${impact ? "qc-impact" : "bg-gray-50"}`} style={impact ? { ...storeFontVars, background: "#0e0e0e" } : storeFontVars}>
+    <div className={`qc-storefront min-h-screen ${impact ? "qc-impact" : qc ? "qc-mkt" : "bg-gray-50"}`} style={impact ? { ...storeFontVars, background: "#0e0e0e" } : qc ? undefined : storeFontVars}>
       <StoreStyles />
       {impact && <ImpactSkin />}
+      {qc && <QcSkin />}
       <Toaster position="top-center" richColors offset={{ top: "calc(env(safe-area-inset-top) + 16px)" }} mobileOffset={{ top: "calc(env(safe-area-inset-top) + 16px)" }} />
 
       <header className="sticky top-0 z-40 bg-white shadow-sm" style={{ paddingTop: "env(safe-area-inset-top)" }}>
         <div className="max-w-5xl mx-auto px-4 h-16 flex items-center gap-3">
+          {qc ? <a href={backHref} aria-label="Volver a QuieroComer" className="qc-mkt-back w-10 h-10 flex items-center justify-center rounded-full text-gray-500 transition"><ArrowLeft className="w-5 h-5" /></a> : (
           <StoreLink href={storeHref} className="w-9 h-9 flex items-center justify-center rounded-xl text-gray-500 hover:bg-gray-50 transition">
             <ArrowLeft className="w-5 h-5" />
           </StoreLink>
-          <h1 className="font-black text-lg text-gray-900">Finalizar pedido</h1>
+          )}
+          {qc ? (
+            <div className="min-w-0 flex-1">
+              <h1 className="qc-mkt-t truncate">Pagar en {tenant.name}</h1>
+              <p className="qc-mkt-s">QuieroComer · el pedido va directo al local</p>
+            </div>
+          ) : <h1 className="font-black text-lg text-gray-900">Finalizar pedido</h1>}
         </div>
       </header>
 
@@ -601,7 +614,8 @@ export default function CheckoutForm({ tenant, basePath, previa = false }: { ten
         <div className="max-w-2xl mx-auto px-4 py-16 text-center">
           <ShoppingCart className="mx-auto mb-3 text-gray-300" size={40} strokeWidth={1.5} />
           <p className="text-sm font-semibold text-gray-500">Tu carrito está vacío</p>
-          <StoreLink href={storeHref} className="inline-block mt-4 text-sm font-bold underline" style={{ color: primaryColor }}>Volver a la tienda</StoreLink>
+          {qc ? <a href={backHref} className="inline-block mt-4 text-sm font-bold underline" style={{ color: "#A86E00" }}>Volver a QuieroComer</a>
+            : <StoreLink href={storeHref} className="inline-block mt-4 text-sm font-bold underline" style={{ color: primaryColor }}>Volver a la tienda</StoreLink>}
         </div>
       ) : (
         <div className="max-w-5xl mx-auto px-4 py-5 flex flex-col gap-4 lg:grid lg:grid-cols-[1fr_360px] lg:gap-6 lg:items-start">
@@ -953,7 +967,7 @@ export default function CheckoutForm({ tenant, basePath, previa = false }: { ten
           <button
             onClick={() => placeOrder()}
             disabled={!isValid || sending}
-            className="w-full py-4 rounded-2xl text-white font-black text-sm transition hover:opacity-90 disabled:opacity-40 flex items-center justify-center gap-2 sticky bottom-3 lg:static shadow-lg"
+            className="qc-mkt-pay w-full py-4 rounded-2xl text-white font-black text-sm transition hover:opacity-90 disabled:opacity-40 flex items-center justify-center gap-2 sticky bottom-3 lg:static shadow-lg"
             style={{ background: primaryColor }}
           >
             {sending ? <Loader2 className="w-5 h-5 animate-spin" /> : null}
