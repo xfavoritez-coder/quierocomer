@@ -16,6 +16,8 @@ interface InvoiceInfo {
   pdfUrl: string | null;
   emittedAt: string;
   emailSentAt: string | null;
+  folio: number | null;
+  tipoDTE: number | null;
 }
 
 interface PaymentInfo {
@@ -171,6 +173,7 @@ export default function FacturasPage() {
   const [rows, setRows] = useState<RestaurantRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState<string | null>(null);
+  const [emitiendo, setEmitiendo] = useState<string | null>(null);
   const [toast, setToast] = useState<{ msg: string; type: "ok" | "err" } | null>(null);
   const [editRow, setEditRow] = useState<RestaurantRow | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -228,6 +231,41 @@ export default function FacturasPage() {
       showToast(err?.message || "Error desconocido", "err");
     } finally {
       setUploading(null);
+    }
+  };
+
+  const emitirFactura = async (r: RestaurantRow) => {
+    if (!r.billingRut) {
+      showToast(`${r.name}: faltan datos de facturación. Complétalos primero.`, "err");
+      return;
+    }
+    const monto = fmt(r.amountGross);
+    if (!confirm(
+      `Emitir FACTURA ELECTRÓNICA (SII) para:\n\n` +
+      `${r.billingCompanyName || r.name}\nRUT ${r.billingRut}\n\n` +
+      `Monto: ${monto} (IVA incluido)\nPeríodo: ${periodo}\n\n` +
+      `⚠️ Es un documento tributario real. Para anularlo se necesita una nota de crédito.\n\n¿Emitir ahora?`
+    )) return;
+
+    setEmitiendo(r.id);
+    try {
+      const res = await fetch("/api/admin/facturas/emitir", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ restaurantId: r.id, periodo }),
+      });
+      const data = await res.json();
+      if (!res.ok || data.error) {
+        showToast(data.error || "Error al emitir", "err");
+        return;
+      }
+      const amb = data.ambiente === 1 ? "" : " (certificación)";
+      showToast(`Factura folio ${data.folio} emitida${amb}${data.emailSent ? " y enviada" : ""}`, "ok");
+      await load(periodo);
+    } catch (err: any) {
+      showToast(err?.message || "Error desconocido", "err");
+    } finally {
+      setEmitiendo(null);
     }
   };
 
@@ -420,20 +458,42 @@ export default function FacturasPage() {
                     </td>
                     <td style={{ padding: "13px 16px", textAlign: "center" }}>
                       {r.payment ? (
-                        <button
-                          onClick={() => triggerUpload(r.id)}
-                          disabled={uploading === r.id}
-                          style={{
-                            padding: "6px 14px", borderRadius: 8, fontSize: 12, fontWeight: 700,
-                            border: "none", background: uploading === r.id ? "var(--adm-hover,#f4f5f7)" : GOLD,
-                            color: uploading === r.id ? "var(--adm-text3)" : "#fff",
-                            cursor: uploading === r.id ? "default" : "pointer",
-                            fontFamily: F, whiteSpace: "nowrap",
-                            transition: "opacity 0.15s",
-                          }}
-                        >
-                          {uploading === r.id ? "Subiendo…" : "↑ Subir PDF"}
-                        </button>
+                        <div style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "center" }}>
+                          {r.invoice?.folio ? (
+                            <span style={{ fontSize: 11, color: "#4ade80", fontWeight: 700, fontFamily: F, whiteSpace: "nowrap" }}>
+                              ✓ Factura folio {r.invoice.folio}
+                            </span>
+                          ) : (
+                            <button
+                              onClick={() => emitirFactura(r)}
+                              disabled={emitiendo === r.id || !r.billingRut}
+                              title={r.billingRut ? "Emitir factura electrónica (SII) con SimpleFactura" : "Faltan datos de facturación — complétalos primero"}
+                              style={{
+                                padding: "6px 14px", borderRadius: 8, fontSize: 12, fontWeight: 700, border: "none",
+                                background: emitiendo === r.id || !r.billingRut ? "var(--adm-hover,#f4f5f7)" : "#2563eb",
+                                color: emitiendo === r.id || !r.billingRut ? "var(--adm-text3)" : "#fff",
+                                cursor: emitiendo === r.id || !r.billingRut ? "default" : "pointer",
+                                fontFamily: F, whiteSpace: "nowrap",
+                              }}
+                            >
+                              {emitiendo === r.id ? "Emitiendo…" : "🧾 Emitir factura"}
+                            </button>
+                          )}
+                          <button
+                            onClick={() => triggerUpload(r.id)}
+                            disabled={uploading === r.id}
+                            style={{
+                              padding: "6px 14px", borderRadius: 8, fontSize: 12, fontWeight: 700,
+                              border: "none", background: uploading === r.id ? "var(--adm-hover,#f4f5f7)" : GOLD,
+                              color: uploading === r.id ? "var(--adm-text3)" : "#fff",
+                              cursor: uploading === r.id ? "default" : "pointer",
+                              fontFamily: F, whiteSpace: "nowrap",
+                              transition: "opacity 0.15s",
+                            }}
+                          >
+                            {uploading === r.id ? "Subiendo…" : "↑ Subir PDF"}
+                          </button>
+                        </div>
                       ) : (
                         <span title="Solo se factura a locales con pago registrado este período"
                           style={{ fontSize: 11, color: "var(--adm-text3)", fontFamily: F }}>

@@ -3,10 +3,8 @@ import { checkAdminAuth } from "@/lib/adminAuth";
 import { prisma } from "@/lib/prisma";
 import { supabase } from "@/lib/supabase";
 import { sendAdminEmail, facturaEmailHtml } from "@/lib/email/sendAdminEmail";
-import { grossOf, type PlanKey } from "@/lib/billing/plans-central";
-import { planNetAmount, isValidRut, formatRut } from "@/lib/billing/plans-config";
-import { calculateMonthlyTotal } from "@/lib/billing/subscription-helpers";
-import { pctMultisucursal } from "@/lib/billing/multisucursal";
+import { isValidRut, formatRut } from "@/lib/billing/plans-config";
+import { montoFacturar } from "@/lib/billing/facturas-amount";
 import { comunaDe } from "@/lib/communeUtils";
 
 function getCurrentPeriodo(): string {
@@ -14,41 +12,6 @@ function getCurrentPeriodo(): string {
   const y = now.getFullYear();
   const m = String(now.getMonth() + 1).padStart(2, "0");
   return `${y}-${m}`;
-}
-
-/**
- * Lo que paga hoy al mes el local, igual que el dashboard /admin: el total real de
- * la suscripción (módulos + add-ons − descuentos − bonos, o billingCustomPrice) vía
- * calculateMonthlyTotal; solo si no tiene ítems cae al precio de lista del plan
- * (customPlanPriceNet, o la tarifa del plan).
- */
-async function montoFor(r: { id: string; plan: string; customPlanPriceNet: number | null }): Promise<{ net: number; gross: number }> {
-  try {
-    const t = await calculateMonthlyTotal(r.id);
-    if (t.items.length) return { net: t.totalNet, gross: t.totalGross };
-  } catch { /* se usa el plan antiguo */ }
-  const net = r.customPlanPriceNet ?? planNetAmount(r.plan as PlanKey);
-  return { net, gross: grossOf(net) };
-}
-
-/**
- * Monto a facturar del período: si ya pagó, lo que EFECTIVAMENTE pagó (ya trae el
- * descuento multisucursal y ajustes del día del cobro); si está pendiente, el precio
- * de hoy (montoFor) con el descuento multisucursal vigente aplicado.
- */
-async function montoFacturar(
-  r: { id: string; plan: string; customPlanPriceNet: number | null },
-  pago: { monto: number | null; montoNet: number | null } | null,
-): Promise<{ net: number; gross: number; fullNet: number; fullGross: number }> {
-  // Precio "lleno": ya incluye billingDiscount/bonos/custom, pero NO el descuento multisucursal.
-  const base = await montoFor(r);
-  if (pago && pago.monto != null) {
-    return { gross: pago.monto, net: pago.montoNet ?? Math.round(pago.monto / 1.19), fullNet: base.net, fullGross: base.gross };
-  }
-  let pct = 0;
-  try { pct = (await pctMultisucursal([r.id])).pct; } catch { /* sin descuento si falla */ }
-  const net = Math.round(base.net * (1 - pct / 100));
-  return { net, gross: grossOf(net), fullNet: base.net, fullGross: base.gross };
 }
 
 /**
@@ -94,7 +57,7 @@ export async function GET(req: NextRequest) {
       owner: { select: { name: true, email: true } },
       invoices: {
         where: { periodo },
-        select: { id: true, pdfUrl: true, emittedAt: true, emailSentAt: true },
+        select: { id: true, pdfUrl: true, emittedAt: true, emailSentAt: true, folio: true, tipoDTE: true },
         take: 1,
       },
     },
@@ -176,6 +139,8 @@ export async function GET(req: NextRequest) {
         pdfUrl: invoice.pdfUrl,
         emittedAt: invoice.emittedAt,
         emailSentAt: invoice.emailSentAt,
+        folio: invoice.folio,
+        tipoDTE: invoice.tipoDTE,
       } : null,
     };
   }));
