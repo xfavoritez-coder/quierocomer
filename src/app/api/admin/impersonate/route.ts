@@ -30,6 +30,10 @@ export async function POST(req: NextRequest) {
     const response = NextResponse.json({ ok: true, slug: owner.restaurants[0]?.slug });
     void token; void base;
     await ponerSesionPanel(response, { id: owner.id, role: owner.role, maxAge: COOKIE_MAX_AGE, secure: IS_PROD });
+    // Entrar al panel de un local reemplaza la sesión de panel. Si el superadmin estaba entrando al admin solo con
+    // esa sesión (o su sesión de admin estaba por vencer), perdía el permiso y el admin respondía «No autorizado»
+    // (p. ej. al bonificar). Se renueva su sesión de admin para que siga funcionando en la otra pestaña.
+    await ponerSesionAdmin(response, { id: req.cookies.get("admin_id")?.value || "superadmin", role: "SUPERADMIN", maxAge: COOKIE_MAX_AGE, secure: IS_PROD });
 
     return response;
   } catch (e) {

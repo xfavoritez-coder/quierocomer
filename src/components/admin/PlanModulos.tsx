@@ -224,6 +224,7 @@ function BonoModal({ restaurantId, item, actual, activo, activar, onClose, onLis
         ...(quitar ? {} : { body: JSON.stringify({ itemId: item.id, hasta: modo === "hasta" ? hasta : null }) }),
       });
       const d = await r.json().catch(() => ({}));
+      if (r.status === 401 || r.status === 403) throw new Error("Tu sesión de admin venció. Cierra sesión, vuelve a entrar al admin y repite.");
       if (!r.ok) throw new Error(d.error || "No se pudo guardar");
       onListo(quitar ? "Bonificación quitada" : "Bonificado");
     } catch (e) { setErr(e instanceof Error ? e.message : "No se pudo guardar"); setBusy(false); }
