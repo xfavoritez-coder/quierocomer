@@ -67,7 +67,8 @@ export default function Comparador({ inicial, esAdmin }: { inicial: ConfigCmp; e
     const otros = activos.map((p): Fila => {
       const c = costoProv(p, ventas, cfg, online);
       const falta = [p.tienda == null ? "tienda online" : "", p.boletas == null ? "boletas" : ""].filter(Boolean);
-      return { k: p.k, n: p.n, esQc: false, ...c, lineaFija: p.tienda != null ? "Plan y tienda" : "Plan", falta, pv: p.pv ?? 0, po: p.po ?? 0 };
+      const lineaFija = p.plan != null && p.tienda != null ? "Plan y tienda" : p.plan == null && p.tienda != null ? "Tienda online" : "Plan";
+      return { k: p.k, n: p.n, esQc: false, ...c, lineaFija, falta, pv: p.pv ?? 0, po: p.po ?? 0 };
     }).sort((a, b) => a.total - b.total);
     return [qc, ...otros];
   }, [ventas, online, cfg, activos, vp]);

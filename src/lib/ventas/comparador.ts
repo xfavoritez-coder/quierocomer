@@ -37,6 +37,13 @@ export const SETTING_COMPARADOR = "ventas_comparador";
 // Planilla del equipo (dic 2026) + toteat.com/precios: plan Avanzado «desde $69.900/mes, 0,5% venta neta mensual + IVA»,
 // con boletas incluidas. Lo tomamos como 0,5% de la venta con mínimo de $69.900 (lo más prudente: no inflar su precio);
 // si en una factura real es cuota fija + 0,5%, se cambia en Editar precios (Plan caja 69.900 y Mínimo vacío).
+//
+// Toteat es caja/POS + boletas; su TIENDA ONLINE la provee Mercat (mercat.food/cl/precios), por eso Toteat
+// va sin tienda propia y Mercat es la columna de la tienda online. Mercat (NO es caja ni emite boletas):
+//   Estándar UF 1,5/mes + 3,9% por venta en tu canal   (lo dejamos por defecto, es el plan base)
+//   Pro      UF 2,5/mes + 2,9% por venta en tu canal
+// Aparte cobra 2,5% de pasarela por transacción (no lo sumamos al %: QuieroComer tampoco cuenta la pasarela
+// de Webpay como comisión; si se quiere comparar "todo incluido", subir el % online a 6,4% en Editar precios).
 export const CMP_DEFAULT: ConfigCmp = {
   uf: 41566,
   ticket: 15000,
@@ -46,7 +53,7 @@ export const CMP_DEFAULT: ConfigCmp = {
     { k: "fudo", n: "Fudo", plan: 34500, tienda: 0, boletas: 0, pv: 0, po: 1.9 },
     { k: "toteat", n: "Toteat", plan: 0, tienda: null, boletas: 0, pv: 0.5, po: 0, min: 69900 },
     { k: "justo", n: "Justo", uf: true, plan: 3, tienda: 2, boletas: null, pv: 0, po: 0 },
-    { k: "mercat", n: "Mercat", plan: null, tienda: null, boletas: null, pv: null, po: null },
+    { k: "mercat", n: "Mercat", uf: true, plan: null, tienda: 1.5, boletas: null, pv: 0, po: 3.9 },
   ],
 };
 
