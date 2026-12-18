@@ -6,7 +6,7 @@
     "dev": "next dev",
     "dev:webpack": "next dev --webpack",
     "postinstall": "prisma generate",
-    "vercel-build": "prisma generate && rm -rf .next/dev/types .next/types && next build --webpack",
+    "vercel-build": "prisma generate && rm -rf .next/dev/types .next/types && next build",
     "build": "prisma generate && next build",
     "start": "next start",
     "lint": "eslint"
