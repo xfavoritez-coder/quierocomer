@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 const REASONS = [
   { id: "price", label: "Los precios me parecen altos", emoji: "💰" },
@@ -62,6 +62,27 @@ export default function AbandonmentSurveyForm({ enrollmentId, storeName, logoUrl
   const [submitted, setSubmitted] = useState(alreadyAnswered && !preselectedReason);
   const [detailSent, setDetailSent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+
+  // Guarda el motivo del correo (y la visita) desde el navegador, no al cargar la página en el servidor: así no
+  // cuentan los antivirus de correo que abren los links solos. Espera un momento y exige la pestaña visible.
+  useEffect(() => {
+    if (typeof navigator !== "undefined" && navigator.webdriver) return;
+    let hecho = false;
+    const enviar = () => {
+      if (hecho || document.visibilityState !== "visible") return;
+      hecho = true;
+      fetch("/api/recovery/abandonment-survey", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enrollmentId, visto: true, reason: !alreadyAnswered && preselectedReason ? preselectedReason : undefined }),
+        keepalive: true,
+      }).catch(() => {});
+    };
+    const t = setTimeout(enviar, 1200);
+    const vis = () => { if (document.visibilityState === "visible") setTimeout(enviar, 1200); };
+    document.addEventListener("visibilitychange", vis);
+    return () => { clearTimeout(t); document.removeEventListener("visibilitychange", vis); };
+  }, [enrollmentId, alreadyAnswered, preselectedReason]);
 
   const firstName = (customerName || "").trim().split(/\s+/)[0] || "";
   const detailOptions = reason ? DETAILS[reason] || [] : [];
