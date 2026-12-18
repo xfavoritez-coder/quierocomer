@@ -199,6 +199,7 @@ export default function FacturasPage() {
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState<string | null>(null);
   const [emitiendo, setEmitiendo] = useState<string | null>(null);
+  const [reenviando, setReenviando] = useState<string | null>(null);
   const [emitRow, setEmitRow] = useState<RestaurantRow | null>(null);
   const [emitData, setEmitData] = useState<EmitPreview | null>(null);
   const [emitLoading, setEmitLoading] = useState(false);
@@ -312,6 +313,25 @@ export default function FacturasPage() {
       showToast(err?.message || "Error desconocido", "err");
     } finally {
       setEmitiendo(null);
+    }
+  };
+
+  const reenviarCorreo = async (r: RestaurantRow) => {
+    setReenviando(r.id);
+    try {
+      const res = await fetch("/api/admin/facturas/emitir", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ restaurantId: r.id, periodo, reenviarCorreo: true }),
+      });
+      const data = await res.json();
+      if (!res.ok || data.error) { showToast(data.error || "No se pudo reenviar", "err"); return; }
+      showToast(`Correo reenviado a ${data.email}`, "ok");
+      await load(periodo);
+    } catch (err: any) {
+      showToast(err?.message || "Error al reenviar", "err");
+    } finally {
+      setReenviando(null);
     }
   };
 
@@ -516,9 +536,24 @@ export default function FacturasPage() {
                       {r.payment ? (
                         <div style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "center" }}>
                           {r.invoice?.folio ? (
-                            <span style={{ fontSize: 11, color: "#4ade80", fontWeight: 700, fontFamily: F, whiteSpace: "nowrap" }}>
-                              ✓ Factura folio {r.invoice.folio}
-                            </span>
+                            <div style={{ display: "flex", flexDirection: "column", gap: 4, alignItems: "center" }}>
+                              <span style={{ fontSize: 11, color: "#4ade80", fontWeight: 700, fontFamily: F, whiteSpace: "nowrap" }}>
+                                ✓ Factura folio {r.invoice.folio}
+                              </span>
+                              <button
+                                onClick={() => reenviarCorreo(r)}
+                                disabled={reenviando === r.id}
+                                title="Reenviar la factura por correo al cliente (PDF + XML)"
+                                style={{
+                                  padding: "3px 10px", borderRadius: 7, fontSize: 11, fontWeight: 600, fontFamily: F,
+                                  border: "1px solid var(--adm-card-border)", background: "transparent",
+                                  color: reenviando === r.id ? "var(--adm-text3)" : "var(--adm-text2)",
+                                  cursor: reenviando === r.id ? "default" : "pointer", whiteSpace: "nowrap",
+                                }}
+                              >
+                                {reenviando === r.id ? "Enviando…" : "✉ Reenviar correo"}
+                              </button>
+                            </div>
                           ) : (
                             <button
                               onClick={() => openEmitPreview(r)}
@@ -663,6 +698,21 @@ export default function FacturasPage() {
                           >
                             PDF
                           </a>
+                        )}
+                        {r.invoice?.folio && (
+                          <button
+                            onClick={() => reenviarCorreo(r)}
+                            disabled={reenviando === r.id}
+                            title="Reenviar la factura por correo al cliente (PDF + XML)"
+                            style={{
+                              fontSize: 11, color: reenviando === r.id ? "var(--adm-text3)" : "var(--adm-text2)",
+                              padding: "3px 8px", borderRadius: 99, border: "1px solid var(--adm-card-border)",
+                              background: "var(--adm-card)", cursor: reenviando === r.id ? "default" : "pointer",
+                              fontFamily: F, whiteSpace: "nowrap",
+                            }}
+                          >
+                            {reenviando === r.id ? "Enviando…" : "✉ Reenviar"}
+                          </button>
                         )}
                         <button
                           onClick={() => r.invoice && handleDelete(r.invoice.id, r.name)}

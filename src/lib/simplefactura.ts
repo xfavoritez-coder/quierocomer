@@ -366,21 +366,21 @@ export async function descargarPDF(folio: number, tipoDTE: number): Promise<Buff
 
 // ── Enviar por email ──
 
-export async function enviarPorEmail(folio: number, tipoDTE: number, email: string) {
+/**
+ * Envía por correo un DTE ya emitido (con PDF y XML adjuntos).
+ * Contrato real SimpleFactura (/dte/enviar/mail → EnvioMailInput):
+ *   { rutEmpresa, dte:{folio,tipoDTE}, mail:{to:[],ccos:[],ccs:[]}, xml, pdf, comments }
+ * OJO: `mail.to` es un ARRAY de correos, no un string.
+ */
+export async function enviarPorEmail(folio: number, tipoDTE: number, email: string | string[], comments?: string) {
+  const to = (Array.isArray(email) ? email : [email]).map((e) => e.trim()).filter(Boolean);
   return sfFetch("/dte/enviar/mail", {
-    credenciales: {
-      rutEmisor: EMISOR.RUTEmisor,
-      nombreSucursal: "Casa Matriz",
-    },
-    dteReferenciadoExterno: {
-      folio,
-      codigoTipoDte: tipoDTE,
-      ambiente: AMBIENTE,
-    },
-    mail: {
-      to: email,
-      subject: "Tu boleta electrónica — QuieroComer",
-    },
+    rutEmpresa: EMISOR.RUTEmisor,
+    dte: { folio, tipoDTE },
+    mail: { to, ccos: [], ccs: [] },
+    xml: true,
+    pdf: true,
+    comments: comments || "Factura electrónica — QuieroComer",
   });
 }
 

@@ -134,8 +134,21 @@ export async function POST(req: NextRequest) {
     const restaurantId = String(body?.restaurantId ?? "").trim();
     const periodo = String(body?.periodo ?? "").trim();
     const enviarEmail = body?.enviarEmail !== false; // default: sí
+    const reenviarCorreo = body?.reenviarCorreo === true;
     if (!restaurantId) return NextResponse.json({ error: "restaurantId requerido" }, { status: 400 });
     if (!/^\d{4}-\d{2}$/.test(periodo)) return NextResponse.json({ error: "periodo inválido (YYYY-MM)" }, { status: 400 });
+
+    // Reenviar el correo de una factura YA emitida (sin re-emitir).
+    if (reenviarCorreo) {
+      const inv = await prisma.invoice.findFirst({ where: { restaurantId, periodo, folio: { not: null } }, select: { id: true, folio: true, tipoDTE: true } });
+      if (!inv?.folio) return NextResponse.json({ error: "No hay factura emitida para este período." }, { status: 404 });
+      const r = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { billingEmail: true, owner: { select: { email: true } } } });
+      const email = r?.billingEmail || r?.owner?.email || undefined;
+      if (!email) return NextResponse.json({ error: "El local no tiene correo de facturación ni correo de dueño." }, { status: 400 });
+      await enviarPorEmail(inv.folio, inv.tipoDTE ?? 33, email);
+      await prisma.invoice.update({ where: { id: inv.id }, data: { emailSentAt: new Date() } });
+      return NextResponse.json({ ok: true, reenviado: true, folio: inv.folio, email });
+    }
 
     const prep = await prepararEmision(restaurantId, periodo);
     if ("error" in prep) return NextResponse.json({ error: prep.error, faltan: prep.faltan }, { status: prep.status });
