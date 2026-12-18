@@ -182,6 +182,10 @@ export default function FacturasPage() {
   const facturadas = rows.filter(r => r.invoice?.pdfUrl);
   const pendientes = rows.filter(r => !r.invoice?.pdfUrl);
 
+  const sumGross = (arr: RestaurantRow[]) => arr.reduce((a, r) => a + (r.amountGross || 0), 0);
+  const sumNet = (arr: RestaurantRow[]) => arr.reduce((a, r) => a + (r.amountNet || 0), 0);
+  const nLoc = (n: number) => `${n} ${n === 1 ? "local" : "locales"}`;
+
   return (
     <div style={{ padding: "0 0 60px", color: "var(--adm-text)" }}>
       {/* Toast */}
@@ -246,10 +250,10 @@ export default function FacturasPage() {
 
       {/* Stats */}
       {!loading && (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: 10, marginBottom: 24 }}>
-          <StatCard label="Activos" value={rows.length} color="var(--adm-text)" />
-          <StatCard label="Facturados" value={facturadas.length} color="#4ade80" />
-          <StatCard label="Pendientes" value={pendientes.length} color={GOLD} />
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10, marginBottom: 24 }}>
+          <StatCard label="Total c/IVA" value={fmt(sumGross(rows))} color="var(--adm-text)" sub={`${nLoc(rows.length)} · neto ${fmt(sumNet(rows))}`} />
+          <StatCard label="Facturado" value={fmt(sumGross(facturadas))} color="#4ade80" sub={`${nLoc(facturadas.length)} · neto ${fmt(sumNet(facturadas))}`} />
+          <StatCard label="Por facturar" value={fmt(sumGross(pendientes))} color={GOLD} sub={`${nLoc(pendientes.length)} · neto ${fmt(sumNet(pendientes))}`} />
         </div>
       )}
 
@@ -469,14 +473,15 @@ function TH({ children, center, right }: { children: React.ReactNode; center?: b
   );
 }
 
-function StatCard({ label, value, color }: { label: string; value: number; color: string }) {
+function StatCard({ label, value, color, sub }: { label: string; value: string | number; color: string; sub?: string }) {
   return (
     <div style={{
       background: "var(--adm-card)", border: "1px solid var(--adm-card-border)",
       borderRadius: 12, padding: "14px 16px", textAlign: "center", boxShadow: "var(--adm-card-shadow)",
     }}>
-      <div style={{ fontSize: 26, fontWeight: 700, color, fontFamily: "var(--font-display)" }}>{value}</div>
-      <div style={{ fontSize: 11, color: "var(--adm-text3)", marginTop: 2 }}>{label}</div>
+      <div style={{ fontSize: 22, fontWeight: 700, color, fontFamily: "var(--font-display)", fontVariantNumeric: "tabular-nums" }}>{value}</div>
+      <div style={{ fontSize: 11, color: "var(--adm-text3)", marginTop: 3 }}>{label}</div>
+      {sub && <div style={{ fontSize: 10.5, color: "var(--adm-text3)", marginTop: 2, opacity: 0.85 }}>{sub}</div>}
     </div>
   );
 }
