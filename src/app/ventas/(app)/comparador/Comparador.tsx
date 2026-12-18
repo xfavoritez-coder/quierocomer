@@ -23,17 +23,18 @@ const TOPE_TIENDA: Record<string, number> = { "tienda-pequeno": 100, "tienda-cre
 type Fila = { k: string; n: string; esQc: boolean; total: number; fijo: number; cv: number; co: number; minimo: number; bruto: number; lineaFija: string; falta: string[]; pv: number; po: number };
 
 /** Nuestro costo por el paquete: plan Avanzado (trae boletas) + el plan de tienda que corresponde a los pedidos. */
-function costoQc(ventas: number, cfg: ConfigCmp) {
+function costoQc(ventas: number, cfg: ConfigCmp, online: number) {
+  void ventas;
   const pos = producto("pos").planes.find((p) => p.id === "avanzado") ?? producto("pos").planes[0];
-  const pedidos = (ventas * cfg.online) / 100 / Math.max(1, cfg.ticket);
+  const pedidos = online / Math.max(1, cfg.ticket);
   const tiendas = producto("tienda").planes;
   const t = tiendas.find((p) => pedidos <= (TOPE_TIENDA[p.id] ?? Infinity)) ?? tiendas[tiendas.length - 1];
   const bol = pos.inc.includes("boletas") ? 0 : modulo("boletas")?.p ?? 0;
   return { total: pos.p + t.p + bol, pos, tienda: t, bol };
 }
 
-function costoProv(p: ProveedorCmp, ventas: number, cfg: ConfigCmp) {
-  const m = p.uf ? cfg.uf : 1, online = (ventas * cfg.online) / 100;
+function costoProv(p: ProveedorCmp, ventas: number, cfg: ConfigCmp, online: number) {
+  const m = p.uf ? cfg.uf : 1;
   const fijo = ((p.plan ?? 0) + (p.tienda ?? 0) + (p.boletas ?? 0)) * m;
   const cv = (ventas * (p.pv ?? 0)) / 100, co = (online * (p.po ?? 0)) / 100;
   // Si el porcentaje no alcanza el mínimo del mes, se cobra el mínimo.
@@ -47,26 +48,40 @@ export default function Comparador({ inicial, esAdmin }: { inicial: ConfigCmp; e
   const [cfg, setCfg] = useState<ConfigCmp>(inicial);
   const [ventas, setVentas] = useState(20_000_000);
   const [texto, setTexto] = useState("20.000.000");
+  const defOnline = Math.round((20_000_000 * inicial.online) / 100);
+  const [onlineV, setOnlineV] = useState(defOnline);
+  const [textoOnline, setTextoOnline] = useState(defOnline ? defOnline.toLocaleString("es-CL") : "");
   const [hoja, setHoja] = useState(false);
+
+  // La venta online es parte de la venta total: no puede superarla.
+  const online = Math.min(Math.max(0, onlineV), ventas);
+  const ratio = ventas > 0 ? online / ventas : 0;
 
   const activos = useMemo(() => cfg.proveedores.filter(tienePrecio), [cfg]);
 
   const filas = useMemo<Fila[]>(() => {
     void vp;
-    const q = costoQc(ventas, cfg);
+    const q = costoQc(ventas, cfg, online);
     const qc: Fila = { k: "qc", n: "QuieroComer", esQc: true, total: q.total, fijo: q.total, cv: 0, co: 0, minimo: 0, bruto: 0, lineaFija: `Plan ${q.pos.n}${q.bol ? "" : " (con boletas)"} + ${q.tienda.n}`, falta: [], pv: 0, po: 0 };
     const otros = activos.map((p): Fila => {
-      const c = costoProv(p, ventas, cfg);
+      const c = costoProv(p, ventas, cfg, online);
       const falta = [p.tienda == null ? "tienda online" : "", p.boletas == null ? "boletas" : ""].filter(Boolean);
       return { k: p.k, n: p.n, esQc: false, ...c, lineaFija: p.tienda != null ? "Plan y tienda" : "Plan", falta, pv: p.pv ?? 0, po: p.po ?? 0 };
     }).sort((a, b) => a.total - b.total);
     return [qc, ...otros];
-  }, [ventas, cfg, activos, vp]);
+  }, [ventas, online, cfg, activos, vp]);
 
   const qc = filas[0], otros = filas.slice(1);
-  const online = (ventas * cfg.online) / 100, apps = (online * cfg.apps) / 100;
+  const apps = (online * cfg.apps) / 100;
 
-  const setV = (v: number) => { const n = Math.max(0, Math.round(v)); setVentas(n); setTexto(n ? n.toLocaleString("es-CL") : ""); };
+  // Al explorar con slider/chips/gráfico, la venta online crece en la misma proporción (si vende más, su online también).
+  const setV = (v: number) => {
+    const n = Math.max(0, Math.round(v));
+    const r = ventas > 0 ? online / ventas : inicial.online / 100;
+    const o = Math.round(n * r);
+    setVentas(n); setTexto(n ? n.toLocaleString("es-CL") : "");
+    setOnlineV(o); setTextoOnline(o ? o.toLocaleString("es-CL") : "");
+  };
 
   function enviarWsp() {
     const t = [
@@ -105,6 +120,17 @@ export default function Comparador({ inicial, esAdmin }: { inicial: ConfigCmp; e
             onChange={(e) => setV(+e.target.value)} />
           <div className="cp-chips">
             {PRESETS.map((v) => <button key={v} type="button" className="cp-chip" aria-pressed={v === ventas} onClick={() => setV(v)}>{corto(v)}</button>)}
+          </div>
+          <div className="cp-sub">
+            <label htmlFor="cp-o">¿Cuánto de eso vende en su tienda online?</label>
+            <div className="cp-amt cp-amt-sm">
+              <span>$</span>
+              <input id="cp-o" inputMode="numeric" autoComplete="off" value={textoOnline}
+                onChange={(e) => { const n = num(e.target.value); setTextoOnline(n ? n.toLocaleString("es-CL") : ""); setOnlineV(n); }} />
+            </div>
+            <p className="cp-subhint">{online > 0
+              ? `${pc(Math.round(ratio * 1000) / 10)} de la venta. Los que cobran un % sobre la venta online lo calculan sobre este monto.`
+              : "Lo que vende por internet (su tienda o las apps). Sobre esto cobran el % online."}</p>
           </div>
         </section>
 
@@ -165,7 +191,7 @@ export default function Comparador({ inicial, esAdmin }: { inicial: ConfigCmp; e
         <section className="cp-card cp-ch">
           <h2>Si el local vende más</h2>
           <p>El que cobra un porcentaje sube con cada venta. Arrastra sobre el gráfico para probar.</p>
-          <Grafico cfg={cfg} activos={activos} ventas={ventas} onVentas={setV} vp={vp} />
+          <Grafico cfg={cfg} activos={activos} ventas={ventas} ratio={ratio} onVentas={setV} vp={vp} />
         </section>
 
         <section className="cp-apw">
@@ -178,8 +204,9 @@ export default function Comparador({ inicial, esAdmin }: { inicial: ConfigCmp; e
             <div className="vs"><small>Comisiones de apps al año</small><b>{clp(apps * 12)}</b><hr /><small>En su tienda QuieroComer</small><b className="g">$0</b></div>
           </div>
           <p className="cp-sup">
-            Supuestos: {pc(cfg.online)} de la venta por internet, ticket promedio de {clp(cfg.ticket)}, UF {cfg.uf.toLocaleString("es-CL")}.
-            Todos con caja, tienda online y boletas, valores netos. Se cambian en Editar precios.
+            Venta online: {clp(online)}{ventas > 0 ? ` (${pc(Math.round(ratio * 1000) / 10)} de la venta)` : ""}, el resto en el local.
+            Supuestos: ticket promedio de {clp(cfg.ticket)}, UF {cfg.uf.toLocaleString("es-CL")}, comisión de apps {pc(cfg.apps)} (se cambian en Editar precios).
+            Todos con caja, tienda online y boletas, valores netos.
           </p>
         </section>
       </div>
@@ -190,7 +217,7 @@ export default function Comparador({ inicial, esAdmin }: { inicial: ConfigCmp; e
 }
 
 /** Costo al mes de cada sistema según las ventas. Se arrastra encima para cambiar el monto. */
-function Grafico({ cfg, activos, ventas, onVentas, vp }: { cfg: ConfigCmp; activos: ProveedorCmp[]; ventas: number; onVentas: (v: number) => void; vp: number }) {
+function Grafico({ cfg, activos, ventas, ratio, onVentas, vp }: { cfg: ConfigCmp; activos: ProveedorCmp[]; ventas: number; ratio: number; onVentas: (v: number) => void; vp: number }) {
   const caja = useRef<HTMLDivElement>(null);
   const [W, setW] = useState(640);
   useEffect(() => {
@@ -204,9 +231,9 @@ function Grafico({ cfg, activos, ventas, onVentas, vp }: { cfg: ConfigCmp; activ
 
   const series = useMemo(() => {
     void vp;
-    const s = [{ k: "qc", n: "QuieroComer", f: (v: number) => costoQc(v, cfg).total }, ...activos.map((p) => ({ k: p.k, n: p.n, f: (v: number) => costoProv(p, v, cfg).total }))];
+    const s = [{ k: "qc", n: "QuieroComer", f: (v: number) => costoQc(v, cfg, v * ratio).total }, ...activos.map((p) => ({ k: p.k, n: p.n, f: (v: number) => costoProv(p, v, cfg, v * ratio).total }))];
     return s.map((x) => ({ ...x, a: Array.from({ length: 201 }, (_, i) => { const v = (xm * i) / 200; return [v, x.f(v)] as [number, number]; }) }));
-  }, [cfg, activos, xm, vp]);
+  }, [cfg, activos, xm, ratio, vp]);
 
   const ym = Math.max(1, ...series.map((s) => s.a[s.a.length - 1][1])) * 1.08;
   const X = (v: number) => L + (v / xm) * (W - L - R), Y = (c: number) => T + (1 - c / ym) * (H - T - B);
@@ -289,7 +316,7 @@ function HojaPrecios({ cfg, esAdmin, onCambio, onCerrar }: { cfg: ConfigCmp; esA
         <div className="gen">
           <label>Valor UF<input inputMode="decimal" defaultValue={txt(cfg.uf, false)} onChange={(e) => gen("uf", e.target.value)} /></label>
           <label>Ticket promedio<input inputMode="numeric" defaultValue={txt(cfg.ticket, false)} onChange={(e) => gen("ticket", e.target.value)} /></label>
-          <label>% venta por internet<input inputMode="decimal" defaultValue={txt(cfg.online, true)} onChange={(e) => gen("online", e.target.value)} /></label>
+          <label>% online inicial<input inputMode="decimal" defaultValue={txt(cfg.online, true)} onChange={(e) => gen("online", e.target.value)} /></label>
           <label>Comisión apps %<input inputMode="decimal" defaultValue={txt(cfg.apps, true)} onChange={(e) => gen("apps", e.target.value)} /></label>
         </div>
         <div className="tw">

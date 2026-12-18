@@ -475,6 +475,10 @@ img.cf-av{background:#fff;border-color:var(--line)}
 .cp-chip{height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:#fff;font:inherit;font-size:14px;font-weight:600;color:var(--ink-2);cursor:pointer;font-variant-numeric:tabular-nums}
 .cp-chip:hover{border-color:var(--ab)}
 .cp-chip[aria-pressed=true]{background:#FFF4D6;color:var(--ai);border-color:var(--ab)}
+.cp-sub{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+.cp-amt-sm span{font-size:22px}
+.cp-amt-sm input{font:800 clamp(26px,4.5vw,34px)/1.05 var(--sans,Inter,sans-serif);letter-spacing:-.03em}
+.cp-subhint{margin:6px 0 0;font-size:13px;line-height:1.4;color:var(--ink-3)}
 .cp-st{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:6px 2px 12px}
 .cp-st h2,.cp-ch h2{font-size:20px;font-weight:800;margin:0;letter-spacing:-.01em}
 .cp-st span{font-size:13.5px;color:var(--ink-3)}
