@@ -116,7 +116,6 @@ export function Vitrina({ m, local, sub, prods, canAct, enPlan, elegir }: { m: M
         {pagoApp && !solApp && <p className="vt-enplan" style={pagoApp === "error" ? { color: "#B91C1C" } : undefined}>{pagoApp === "error" ? "El pago no se completó. No se cobró nada: puedes intentarlo de nuevo." : "¡Recibimos tu pago! Lo estamos confirmando; en unos segundos ves aquí que empezamos tu app."}</p>}
         {prueba?.estado === "terminada" && !enPlan && <p className="vt-enplan">Tu prueba gratis terminó. Todo lo que configuraste quedó guardado: actívalo y sigue donde quedaste.</p>}
         {errPrueba && <p className="vt-enplan" style={{ color: "#B91C1C" }}>{errPrueba}</p>}
-        {ofrecePrueba && <p className="vt-fine"><b>7 días gratis</b> · sin tarjeta</p>}
         {!enPlan && !solApp && !elegir && !ofrecePrueba && <p className="vt-fine">{soon ? <>Estamos terminando este módulo{precioTxt ? <> · <b>{precioTxt}</b></> : ""} · te avisamos apenas puedas activarlo</> : m.cobro ? <>{precioTxt ? <><b>{precioTxt}</b> · </> : ""}<span className="vt-nw">se suma a tu plan · sin permanencia</span></> : m.slug === "app" && precioTxt ? <><b>{precioTxt}</b> · <span className="vt-nw">la implementación se paga una sola vez</span></> : "Lo dejamos activo contigo · sin instalar nada"}</p>}
       </section>
 

@@ -230,7 +230,7 @@ export const MODS: ModDef[] = [
     ben: [["📅", "Reservan en 4 pasos", "Personas, día, hora y sus datos. Sin llamadas ni mensajes."], ["🪑", "Mesas asignadas solas", "Según el tamaño del grupo y tus mesas preferidas del salón."], ["✉️", "Confirman antes de venir", "Dos días antes les llega un correo preguntando si vienen."]],
     vitrina: {
       h: "Reservas simples, mesas llenas.",
-      sub: "Tus clientes reservan desde tu página en 4 pasos: cuántos son, qué día, a qué hora y sus datos. La mesa se asigna sola con las mesas de tu salón, el garzón ve las reservas de hoy en el celular y después de la visita les preguntamos cómo les fue.",
+      sub: "Tus clientes reservan en tu página en 4 pasos. La mesa se asigna sola y el garzón ve las reservas del día en el celular.",
       t: "Reservas online, agenda del garzón, confirmación de asistencia y reseñas",
       tabs: ["Reservar", "Hoy", "Encuesta"],
       fc: [["Reserva nueva", "Martina · 4 personas · 20:30"], ["Confirmó que viene", "Diego · mañana 21:00"]],
