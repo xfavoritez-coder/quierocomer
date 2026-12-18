@@ -494,22 +494,36 @@ function PanelPlato({ restaurantId, plato, receta, insumos, prepByIns, calc, onC
         <div className="rc2-sec">
           <h4>Con modificadores</h4>
           {!mods.length && !nuevoMod && <small className="rc2-ph rc2-ph0">Si una opción cambia lo que lleva (tamaño grande, proteína extra), agrégala aquí.</small>}
-          {mods.map((x, j) => {
-            const i = insById.get(x.insumoId);
-            const cl = calc.costoLinea({ insumoId: x.insumoId, cantidad: Math.abs(x.cantidad), unidad: x.unidad });
-            const s = x.cantidad < 0 ? "−" : "+";
-            // Costo de la receta base ± lo que suma/resta esta opción, y su % de costo
-            // sobre el precio de ESA opción (precio del plato + recargo del modificador).
-            const precioExtra = plato.opciones.find((o) => o.id === x.optionId)?.precioExtra || 0;
-            const totalMod = costo != null && cl != null ? costo + (x.cantidad < 0 ? -cl : cl) : null;
+          {/* Una opción puede cambiar varios insumos: se agrupan por opción y el costo
+              suma todos sus insumos (base + cada +/−), con el % sobre el precio de la opción. */}
+          {Array.from(mods.reduce((map, x, j) => {
+            const arr = map.get(x.optionId) || [];
+            arr.push({ x, j });
+            map.set(x.optionId, arr);
+            return map;
+          }, new Map<string, { x: Mod; j: number }[]>()).entries()).map(([optionId, items]) => {
+            const precioExtra = plato.opciones.find((o) => o.id === optionId)?.precioExtra || 0;
+            let delta = 0, algun = false;
+            for (const { x } of items) {
+              const cl = calc.costoLinea({ insumoId: x.insumoId, cantidad: Math.abs(x.cantidad), unidad: x.unidad });
+              if (cl != null) { delta += x.cantidad < 0 ? -cl : cl; algun = true; }
+            }
+            const totalMod = costo != null && algun ? costo + delta : null;
             const mMod = totalMod != null ? margen(plato.precio + precioExtra, totalMod) : null;
             return (
-              <div key={x.optionId + x.insumoId} className="rc2-mblk">
-                <div className="rc2-r2 rc2-r2nb">
-                  <span><b>{opcion(x.optionId)}</b></span>
-                  <small>{s}{fq(Math.abs(x.cantidad), x.unidad)} {i?.nombre || ""}{cl != null && <> · <span className="rc2-mono">{s}{fmt(cl)}</span></>}</small>
-                  <button type="button" className="rc2-x" aria-label="Quitar" onClick={() => setMods(mods.filter((_, k) => k !== j))}>✕</button>
-                </div>
+              <div key={optionId} className="rc2-mblk">
+                {items.map(({ x, j }, idx) => {
+                  const i = insById.get(x.insumoId);
+                  const cl = calc.costoLinea({ insumoId: x.insumoId, cantidad: Math.abs(x.cantidad), unidad: x.unidad });
+                  const s = x.cantidad < 0 ? "−" : "+";
+                  return (
+                    <div key={x.optionId + x.insumoId} className="rc2-r2 rc2-r2nb">
+                      <span>{idx === 0 ? <b>{opcion(optionId)}</b> : <small className="rc2-mut">y además</small>}</span>
+                      <small>{s}{fq(Math.abs(x.cantidad), x.unidad)} {i?.nombre || ""}{cl != null && <> · <span className="rc2-mono">{s}{fmt(cl)}</span></>}</small>
+                      <button type="button" className="rc2-x" aria-label="Quitar" onClick={() => setMods(mods.filter((_, k) => k !== j))}>✕</button>
+                    </div>
+                  );
+                })}
                 {totalMod != null && (
                   <div className="rc2-pmg rc2-msum">
                     <span>Costo con esta opción{precioExtra ? <> · cobras {precioExtra > 0 ? "+" : ""}{fmt(precioExtra)}</> : ""}</span>
@@ -537,7 +551,7 @@ function PanelPlato({ restaurantId, plato, receta, insumos, prepByIns, calc, onC
                   <Btn kind="pri" className="rc2-sm" disabled={!nuevoMod.optionId || !nuevoMod.insumoId || !n}
                     onClick={() => { setMods([...mods.filter((x) => !(x.optionId === nuevoMod.optionId && x.insumoId === nuevoMod.insumoId)), { optionId: nuevoMod.optionId, insumoId: nuevoMod.insumoId, cantidad: n, unidad: un }]); setNuevoMod(null); }}>Agregar</Btn>
                 </div>
-                <small className="rc2-ph">Escribe en negativo lo que se quita (Sin pan: −1).</small>
+                <small className="rc2-ph">Escribe en negativo lo que se quita (Sin pan: −1). Si una opción usa varios insumos, agrégala de nuevo eligiendo el otro insumo: se suman en la misma opción.</small>
               </div>
             );
           })() : (
