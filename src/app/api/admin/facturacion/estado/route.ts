@@ -8,6 +8,11 @@ import {
   EMISOR_INFO,
 } from "@/lib/simplefactura";
 
+// Diagnóstico en vivo: nunca cachear (antes Next.js cacheaba el GET y devolvía
+// folios/ambiente viejos tras cargar un CAF o cambiar SIMPLEFACTURA_AMBIENTE).
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
 /**
  * GET /api/admin/facturacion/estado
  * Diagnóstico read-only del estado de facturación SII (SimpleFactura).
