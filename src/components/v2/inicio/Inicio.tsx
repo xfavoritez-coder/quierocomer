@@ -1118,7 +1118,7 @@ export default function InicioV2() {
       </div>
     </section>
   );
-  const attBox = porSuc ? <PorSucursal filas={porSuc} nombres={nombres} iconos={iconos} corto={P.corto} vs={P.cmp} vsc={P.vsc} cargando={cargando} compacto entrega={tiempo?.mostrar ? tiempo.sucursales : undefined} /> : cmtBox;
+  const attBox = porSuc ? <PorSucursal filas={porSuc} nombres={nombres} iconos={iconos} corto={P.corto} vs={P.cmp} cargando={cargando} compacto entrega={tiempo?.mostrar ? tiempo.sucursales : undefined} /> : cmtBox;
   // Delivery (dueño, dic 2026, opción A): un solo bloque con la entrega promedio, los despachos y lo cobrado en
   // despacho; con varias sucursales, una tablita por sucursal.
   const dlBox = (() => {
@@ -1306,7 +1306,7 @@ function IconoMarca({ url, inicial }: { url: string | null; inicial: string }) {
 }
 
 /** Vista «Todas»: cuánto vendió cada sucursal en el período, con su comparación. */
-function PorSucursal({ filas, nombres, iconos, corto, vs, vsc, cargando, compacto, entrega }: { filas: Suc[]; nombres: Record<string, string>; iconos: Record<string, { url: string | null; inicial: string }>; corto: string; vs: string; vsc?: string; cargando: boolean; compacto?: boolean; entrega?: Record<string, { pedidos: number; promedio: number | null; prometido: number | null }> }) {
+function PorSucursal({ filas, nombres, iconos, corto, vs, cargando, compacto, entrega }: { filas: Suc[]; nombres: Record<string, string>; iconos: Record<string, { url: string | null; inicial: string }>; corto: string; vs: string; cargando: boolean; compacto?: boolean; entrega?: Record<string, { pedidos: number; promedio: number | null; prometido: number | null }> }) {
   const fs = [...filas].sort((a, b) => b.ventas - a.ventas);
   const m = Math.max(1, ...fs.map((x) => x.ventas));
   return (
@@ -1321,7 +1321,7 @@ function PorSucursal({ filas, nombres, iconos, corto, vs, vsc, cargando, compact
               <span className="q-suc-n"><b>{iconos[x.id] && <IconoMarca {...iconos[x.id]} />}{nombres[x.id] || "Sucursal"}</b><small><NumVivo v={String(x.pedidos)} /> {x.pedidos === 1 ? "pedido" : "pedidos"}{x.pedidos > 0 ? <> · <NumVivo v={fmt(Math.round(x.ventas / x.pedidos))} /> ticket promedio</> : ""}</small>
 </span>
               <span className="q-tr"><i style={{ width: `${(x.ventas / m) * 100}%` }} /></span>
-              <span className="q-suc-v"><b><NumVivo v={fmt(x.ventas)} /></b>{d != null ? <small className={d >= 0 ? "q-up" : "q-dn"} title={`vs ${vs.toLowerCase()}`}>{d >= 0 ? "▲" : "▼"} {Math.abs(d)}%</small> : null}{x.antes != null ? <em className="q-suc-a" title={`Vendió ${fmt(x.antes)} ${vs.toLowerCase()}`}>{vsc ? `${vsc} ` : ""}{fmt(x.antes)}</em> : null}</span>
+              <span className="q-suc-v"><b><NumVivo v={fmt(x.ventas)} /></b>{x.antes != null ? <em className="q-suc-a" title={`Vendió ${fmt(x.antes)} ${vs.toLowerCase()}`}>{fmt(x.antes)}</em> : null}{d != null ? <small className={d >= 0 ? "q-up" : "q-dn"} title={`vs ${vs.toLowerCase()}`}>{d >= 0 ? "▲" : "▼"} {Math.abs(d)}%</small> : null}</span>
             </div>
           );
         })}
@@ -1499,7 +1499,7 @@ export function Styles() {
     .q-suc{padding:0 18px 12px}.q-suc>div{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) 120px;align-items:center;gap:14px;padding:10px 0;border-top:1px solid #F3F1EC}.q-suc>div:first-child{border-top:0}.q-suc>.q-suc-go{cursor:pointer;margin:0 -10px;padding-left:10px;padding-right:10px;border-radius:12px;transition:background .15s}.q-suc>.q-suc-go:hover{background:#FAF8F4}
     .q-suc-ic{display:inline-block!important;width:16px;height:16px;border-radius:4px;object-fit:contain;vertical-align:-3px;margin-right:7px}.q-suc-in{display:inline-grid!important;vertical-align:middle;position:relative;top:-2px;place-items:center;border-radius:50%;background:#FFF1D1;color:#A86E00;font-size:9.5px;font-weight:800;line-height:1}.q-suc-n b{display:block;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.q-suc-n small{display:block;font-size:12px;color:var(--ink3)}
     .q-succ>div{grid-template-columns:minmax(0,1fr) auto;row-gap:7px;column-gap:12px}.q-succ .q-tr{grid-column:1/-1;grid-row:2;display:block!important}.q-succ .q-suc-v{grid-column:2;grid-row:1}
-    .q-suc-v{text-align:right}.q-suc-v b{display:block;font-size:14px;font-variant-numeric:tabular-nums}.q-suc-v small{display:inline-block;max-width:140px;line-height:1.3;font-size:12px;font-weight:600;color:var(--ink3)}.q-suc-v .q-up{color:#16a34a}.q-suc-v .q-dn{color:#DC2626}.q-suc-a{display:block;font-style:normal;font-size:11.5px;font-weight:500;color:#B5AFA8;margin-top:2px;white-space:nowrap;font-variant-numeric:tabular-nums}
+    .q-suc-v{text-align:right}.q-suc-v b{display:block;font-size:14px;font-variant-numeric:tabular-nums}.q-suc-v small{display:inline-block;max-width:140px;line-height:1.3;font-size:12px;font-weight:600;color:var(--ink3)}.q-suc-v .q-up{color:#16a34a}.q-suc-v .q-dn{color:#DC2626}.q-suc-a{display:inline-block;font-style:normal;font-size:13px;font-weight:500;color:#A8A29E;margin-right:8px;white-space:nowrap;font-variant-numeric:tabular-nums}.q-suc-v small{white-space:nowrap}
     .q-eb2{font-size:13px;font-weight:700;color:var(--ink2);margin:18px 2px 8px}
     .q-cmts{padding:8px 18px 0;display:flex;flex-direction:column;gap:10px}
     .q-cmt{display:block;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:#FAFAF8;transition:border-color .15s,background .15s}
