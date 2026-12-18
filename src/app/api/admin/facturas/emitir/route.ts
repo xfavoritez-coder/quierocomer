@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { checkAdminAuth, isSuperAdmin } from "@/lib/adminAuth";
 import { prisma } from "@/lib/prisma";
 import { supabase } from "@/lib/supabase";
-import { isValidRut, formatRut } from "@/lib/billing/plans-config";
+import { isValidRut } from "@/lib/billing/plans-config";
 import { montoFacturar, pagoDelPeriodo } from "@/lib/billing/facturas-amount";
 import { emitirFactura, descargarPDF, enviarPorEmail, siiAmbiente, EMISOR_INFO, rutSII } from "@/lib/simplefactura";
 
@@ -57,7 +57,7 @@ async function prepararEmision(restaurantId: string, periodo: string): Promise<{
   return {
     restaurant: { id: restaurant.id, name: restaurant.name, slug: restaurant.slug, billingEmail: restaurant.billingEmail, ownerEmail: restaurant.owner?.email ?? null },
     receptor: {
-      rut: formatRut(restaurant.billingRut!),
+      rut: rutSII(restaurant.billingRut!),
       razonSocial: restaurant.billingCompanyName!,
       giro: restaurant.billingGiro || "Restaurantes y similares",
       direccion: restaurant.billingAddress || restaurant.address || "Sin dirección",

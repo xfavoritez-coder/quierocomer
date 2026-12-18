@@ -3,7 +3,8 @@ import { checkAdminAuth } from "@/lib/adminAuth";
 import { prisma } from "@/lib/prisma";
 import { supabase } from "@/lib/supabase";
 import { sendAdminEmail, facturaEmailHtml } from "@/lib/email/sendAdminEmail";
-import { isValidRut, formatRut } from "@/lib/billing/plans-config";
+import { isValidRut } from "@/lib/billing/plans-config";
+import { rutSII } from "@/lib/simplefactura";
 import { montoFacturar } from "@/lib/billing/facturas-amount";
 import { comunaDe } from "@/lib/communeUtils";
 
@@ -342,7 +343,7 @@ export async function PATCH(req: NextRequest) {
 
   if (data.billingRut) {
     if (!isValidRut(data.billingRut)) return NextResponse.json({ error: "RUT inválido" }, { status: 400 });
-    data.billingRut = formatRut(data.billingRut);
+    data.billingRut = rutSII(data.billingRut); // formato SII: sin puntos, con guion (76543210-K)
   }
   if (data.billingEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.billingEmail)) {
     return NextResponse.json({ error: "Email inválido" }, { status: 400 });

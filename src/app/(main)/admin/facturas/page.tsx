@@ -11,6 +11,17 @@ function cleanRut(rut: string): string {
   return rut.replace(/\./g, "");
 }
 
+/**
+ * Formatea el RUT en vivo mientras se escribe: quita puntos/espacios, pone el DV en
+ * mayúscula e inserta el guion antes del dígito verificador (el último carácter). No
+ * usa puntos, que es el formato que espera el SII (cuerpo-DV).
+ */
+function formatRutLive(v: string): string {
+  const clean = v.replace(/[^0-9kK]/g, "").toUpperCase();
+  if (clean.length <= 1) return clean;
+  return `${clean.slice(0, -1)}-${clean.slice(-1)}`;
+}
+
 interface InvoiceInfo {
   id: string;
   pdfUrl: string | null;
@@ -870,10 +881,10 @@ function BillingEditor({ row, onClose, onSaved, onError }: {
     border: "1px solid var(--adm-card-border)", background: "var(--adm-card)",
     color: "var(--adm-text)", fontFamily: F, boxSizing: "border-box",
   };
-  const fld = (label: string, k: keyof typeof form, ph?: string, wide?: boolean) => (
+  const fld = (label: string, k: keyof typeof form, ph?: string, wide?: boolean, transform?: (v: string) => string) => (
     <label key={k} style={{ display: "block", gridColumn: wide ? "1 / -1" : undefined }}>
       <span style={{ display: "block", fontSize: 11, fontWeight: 600, color: "var(--adm-text3)", marginBottom: 4, fontFamily: F }}>{label}</span>
-      <input value={form[k]} onChange={e => set(k, e.target.value)} placeholder={ph} style={inputStyle} />
+      <input value={form[k]} onChange={e => set(k, transform ? transform(e.target.value) : e.target.value)} placeholder={ph} style={inputStyle} />
     </label>
   );
 
@@ -895,7 +906,7 @@ function BillingEditor({ row, onClose, onSaved, onError }: {
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
           {fld("Razón social", "billingCompanyName", "EMPRESA SPA", true)}
-          {fld("RUT", "billingRut", "76.543.210-K")}
+          {fld("RUT", "billingRut", "76543210-K", false, formatRutLive)}
           {fld("Giro", "billingGiro", "Restaurante")}
           {fld("Dirección", "billingAddress", "Calle 123", true)}
           {fld("Ciudad / Comuna", "billingCity", "Santiago")}
