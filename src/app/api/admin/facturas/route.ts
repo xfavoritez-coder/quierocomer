@@ -39,11 +39,17 @@ export async function GET(req: NextRequest) {
 
   const periodo = req.nextUrl.searchParams.get("periodo") || getCurrentPeriodo();
 
+  // Locales que deben recibir factura: activos y de pago, por plan O por ítems de
+  // suscripción (el campo `plan` es legado: muchos quedan en FREE pero pagan por
+  // módulos/add-ons). No filtramos por plan aquí; el monto lo decide montoFor y más
+  // abajo dejamos fuera los que dan $0. Se excluyen demo, internos y exentos.
   const restaurants = await prisma.restaurant.findMany({
     where: {
       subscriptionStatus: "ACTIVE",
       billingExempt: false,
-      plan: { not: "FREE" },
+      ownerId: { not: null },
+      isDemo: false,
+      isInternal: false,
     },
     select: {
       id: true,
@@ -86,7 +92,10 @@ export async function GET(req: NextRequest) {
     };
   }));
 
-  return NextResponse.json({ restaurants: result, periodo });
+  // Solo los que realmente facturan: monto > 0, o ya tienen una factura de ese período.
+  const facturables = result.filter(r => r.amountNet > 0 || r.invoice != null);
+
+  return NextResponse.json({ restaurants: facturables, periodo });
 }
 
 /**
