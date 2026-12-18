@@ -33,6 +33,10 @@
       "schedule": "15 * * * *"
     },
     {
+      "path": "/api/cron/vigilante-encuestas",
+      "schedule": "40 12 * * *"
+    },
+    {
       "path": "/api/cron/qc-valoraciones",
       "schedule": "20 * * * *"
     },
