@@ -119,29 +119,40 @@ export default async function CartaPage({
     lang = parseLangHeader(headerList.get("accept-language"));
   }
 
-  // Check redirect-relevant fields with a fresh (uncached) query so toggles take effect immediately
+  // Decisión de redirect a la Página de links (/[slug]). Antes iba SIN caché (hasta 3 queries a BD
+  // por CADA visita del QR: restaurant + loyaltyProgram + platformSetting), que era la mayor fuente
+  // de conexiones en horas peak (saturaba el pool → P2024). Ahora va en una caché CORTA (30s) con el
+  // tag qr-restaurant-<slug>: una edición de carta la invalida al instante (revalidateQrCache) y, si
+  // no, el toggle aplica a lo más 30s después. Solo se cachea la DECISIÓN (primitivas), no el email.
   if (!enDominioPropio && !cartaParam && !tableId && !isEmbed && !isShowcase) {
-    const fresh = await prisma.restaurant.findUnique({
-      where: { slug },
-      select: { id: true, orderingEnabled: true, orderingNavHidden: true, reviewMode: true, googleReviewUrl: true, isActive: true, isDemo: true, owner: { select: { email: true } } },
-    }).catch(() => null);
-    // La Página de links (/[slug]) solo se arma para locales activos, demos y la cuenta demo; a un local inactivo
-    // la manda de vuelta aquí. Sin esta condición quedaba un bucle /qr/slug → /slug → /qr/slug.
-    if (fresh && (fresh.isActive || fresh.isDemo || esEmailDemo(fresh.owner?.email))) {
-      const loyaltyActive = !!(await prisma.loyaltyProgram.findUnique({
-        where: { restaurantId: fresh.id },
-        select: { active: true },
-      }).catch(() => null))?.active;
-      const hasLanding = (fresh.orderingEnabled && !fresh.orderingNavHidden)
-        || loyaltyActive
-        || fresh.reviewMode === "private"
-        || (fresh.reviewMode !== "off" && !!fresh.googleReviewUrl);
-      // Página de links (dic 2026): el dueño elige qué abren los QR ya impresos (carta directo o página de links).
-      const pl = await prisma.platformSetting.findUnique({ where: { key: `paginalinks:${fresh.id}` }, select: { value: true } }).catch(() => null);
-      let qrImpreso: string | undefined;
-      try { qrImpreso = pl?.value ? JSON.parse(pl.value)?.qrImpreso : undefined; } catch { qrImpreso = undefined; }
-      if (qrImpreso === "links" || (qrImpreso !== "carta" && hasLanding)) redirect(`/${slug}`);
-    }
+    const redir = await unstable_cache(
+      async () => {
+        const fresh = await prisma.restaurant.findUnique({
+          where: { slug },
+          select: { id: true, orderingEnabled: true, orderingNavHidden: true, reviewMode: true, googleReviewUrl: true, isActive: true, isDemo: true, owner: { select: { email: true } } },
+        }).catch(() => null);
+        // La Página de links solo se arma para locales activos, demos y la cuenta demo; a un local
+        // inactivo lo manda de vuelta aquí. Sin esto quedaba un bucle /qr/slug → /slug → /qr/slug.
+        if (!fresh || !(fresh.isActive || fresh.isDemo || esEmailDemo(fresh.owner?.email))) return null;
+        const loyaltyActive = !!(await prisma.loyaltyProgram.findUnique({
+          where: { restaurantId: fresh.id },
+          select: { active: true },
+        }).catch(() => null))?.active;
+        const hasLanding = (fresh.orderingEnabled && !fresh.orderingNavHidden)
+          || loyaltyActive
+          || fresh.reviewMode === "private"
+          || (fresh.reviewMode !== "off" && !!fresh.googleReviewUrl);
+        // Página de links (dic 2026): el dueño elige qué abren los QR ya impresos (carta o links).
+        const pl = await prisma.platformSetting.findUnique({ where: { key: `paginalinks:${fresh.id}` }, select: { value: true } }).catch(() => null);
+        let qrImpreso: string | undefined;
+        try { qrImpreso = pl?.value ? JSON.parse(pl.value)?.qrImpreso : undefined; } catch { qrImpreso = undefined; }
+        return { hasLanding, qrImpreso: qrImpreso ?? null };
+      },
+      [`qr-redirect-${slug}`],
+      { tags: ["qr-restaurant", `qr-restaurant-${slug}`], revalidate: 30 }
+    )();
+    // redirect() va FUERA de la caché (no se puede llamar dentro de unstable_cache).
+    if (redir && (redir.qrImpreso === "links" || (redir.qrImpreso !== "carta" && redir.hasLanding))) redirect(`/${slug}`);
   }
 
   // El reenvío de quierocomer.com al dominio propio lo hacen src/proxy.ts (307 inmediato) y, de respaldo, layout.tsx.
@@ -277,10 +288,17 @@ export default async function CartaPage({
     if ((p as any).dishId && !ids.includes((p as any).dishId)) ids.push((p as any).dishId);
     return ids;
   });
-  const promoDishes = promoDishIds.length ? await prisma.dish.findMany({
-    where: { id: { in: promoDishIds } },
-    select: { id: true, name: true, description: true, price: true, photos: true, ingredients: true, ecommerceOnly: true },
-  }).catch(() => []) : [];
+  // Los platos de las promos salían con una query sin caché por CADA visita. Los ids vienen de
+  // `activePromos`, que ya está cacheada (600s) dentro de getRestaurantBySlug → cacheamos este
+  // lookup con el mismo TTL y tag (una edición de carta lo invalida). Sorted → key estable.
+  const promoDishes = promoDishIds.length ? await unstable_cache(
+    (ids: string[]) => prisma.dish.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, name: true, description: true, price: true, photos: true, ingredients: true, ecommerceOnly: true },
+    }).catch(() => []),
+    [`qr-promo-dishes-${restaurant.slug}`],
+    { tags: ["qr-restaurant", `qr-restaurant-${restaurant.slug}`], revalidate: 600 }
+  )([...promoDishIds].sort()) : [];
   const promoDishMap = Object.fromEntries(promoDishes.map(d => [d.id, d]));
   // Ocultar el banner en la carta QR si el producto está marcado "solo ecommerce"
   // (Dish.ecommerceOnly): el plato ya se oculta de la carta, su banner también debe.

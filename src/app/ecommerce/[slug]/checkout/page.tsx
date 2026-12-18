@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { cookies } from "next/headers";
 import type { Metadata } from "next";
-import { loadEcommerceTenant, loadEcommerceBrandByDomain } from "@/lib/ecommerce/storefront-data";
+import { loadEcommerceTenant, loadEcommerceTenantCached, loadEcommerceBrandByDomain } from "@/lib/ecommerce/storefront-data";
 import CheckoutForm from "@/components/ecommerce/CheckoutForm";
 import BarraVistaPrevia from "@/components/ecommerce/BarraVistaPrevia";
 import { enVistaPreviaSlug, conPagoDePrueba } from "@/lib/ecommerce/vistaPrevia";
@@ -20,7 +20,8 @@ export const viewport = {
 };
 
 async function resolveTenant(slug: string) {
-  let tenant = await loadEcommerceTenant(slug);
+  // Flujo normal (no vista previa): versión cacheada para no pegar a la BD en cada visita.
+  let tenant = await loadEcommerceTenantCached(slug);
   if (!tenant && slug.includes(".")) {
     const brand = await loadEcommerceBrandByDomain(slug);
     if (brand?.branches.length) {
@@ -30,7 +31,7 @@ async function resolveTenant(slug: string) {
       const branchSlug = (savedSlug && brand.branches.find((b) => b.slug === savedSlug))
         ? savedSlug
         : brand.branches[0].slug;
-      tenant = await loadEcommerceTenant(branchSlug);
+      tenant = await loadEcommerceTenantCached(branchSlug);
     }
   }
   return tenant;

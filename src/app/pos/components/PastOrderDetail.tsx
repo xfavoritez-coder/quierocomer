@@ -199,6 +199,7 @@ const PAY_METHODS: [string, string][] = [['efectivo', 'Efectivo'], ['debito', 'D
 
 export default function PastOrderDetail({
   order, restaurantId, onClose, onRefresh, branchName, backLabel, mobileClose, soloLectura,
+  cajaOpen, cajaId, chargesEnabled, paymentFromToteat, onCorregirCobro,
 }: {
   order: PastOrder
   restaurantId: string
@@ -211,6 +212,13 @@ export default function PastOrderDetail({
   /** Solo para mirar (panel › Reportes): sin editar cliente, propina ni forma de pago, sin imprimir ni anular.
    *  Se puede ver y descargar todo. En el POS no se pasa y queda igual que siempre. */
   soloLectura?: boolean
+  /** «Corregir cobro» (igual al tablero): deshace el cobro de caja y reabre la pantalla de cobro.
+   *  Solo se habilita con la caja abierta y si el cobro es de la caja abierta actual. */
+  cajaOpen?: boolean
+  cajaId?: string | null
+  chargesEnabled?: boolean
+  paymentFromToteat?: boolean
+  onCorregirCobro?: (order: PastOrder) => void
 }) {
   const canceled = order.posStatus === 'canceled'
   const paid = order.paidAmount >= order.totalAmount && (order.totalAmount > 0 || (order.discountAmount || 0) > 0)
@@ -364,6 +372,54 @@ export default function PastOrderDetail({
       onRefresh?.()
     } catch { window.alert('Error de conexión') }
     finally { setTipBusy(false) }
+  }
+
+  // «Corregir cobro» (igual al tablero): deshace el cobro de caja (NO anula ni devuelve plata)
+  // y reabre la pantalla de cobro para rehacerlo bien (método, monto, descuento o propina). Solo
+  // si el cobro se hizo en caja, con la caja ABIERTA y si ese cobro es de la caja abierta actual
+  // (deshacer uno de una caja ya cerrada descuadraría ese cierre). La boleta ya emitida no se anula.
+  const payLabel = (k: string) => PAY_METHODS.find(([mk]) => mk === k)?.[1] || k
+  const pagoCaja = (() => {
+    const rp = (order.rawPayload && typeof order.rawPayload === 'object' && !Array.isArray(order.rawPayload)) ? order.rawPayload as Record<string, any> : {}
+    const pp = rp.posPayment
+    if (!pp || typeof pp !== 'object') return null
+    const parts: { method?: string; amount?: number }[] = Array.isArray(pp.parts) && pp.parts.length
+      ? pp.parts : (pp.method && pp.method !== 'descuento' ? [{ method: pp.method, amount: order.paidAmount }] : [])
+    const monto = parts.reduce((n, p) => n + (Number(p.amount) || 0), 0)
+    const medio = parts.filter(p => (Number(p.amount) || 0) > 0).map(p => payLabel(String(p.method || ''))).join(' + ') || null
+    return { medio, monto }
+  })()
+  const cashSessionId = (order as unknown as { cashSessionId?: string | null }).cashSessionId
+  const puedeCorregir = !!onCorregirCobro && !!pagoCaja && !!chargesEnabled && !paymentFromToteat && !!cajaOpen
+    && !canceled && (!cashSessionId || (!!cajaId && cashSessionId === cajaId))
+  const [unpaying, setUnpaying] = useState(false)
+  async function corregirCobro() {
+    if (unpaying || !onCorregirCobro) return
+    const boleta = order.boletaDteId
+      ? `\n\nLa boleta${order.boletaFolio ? ` N° ${order.boletaFolio}` : ''} ya emitida no se anula. Si el monto cambia, haz una nota de crédito.`
+      : ''
+    if (!window.confirm(`¿Corregir el cobro de este pedido?\n\nSe deshace el cobro${pagoCaja?.medio ? ` (${pagoCaja.medio}${pagoCaja.monto > 0 ? `, ${clp(pagoCaja.monto)}` : ''})` : ''} y se abre la pantalla de cobro para cobrarlo bien. Si la cierras sin cobrar, el pedido queda «Por pagar».${boleta}`)) return
+    setUnpaying(true)
+    try {
+      const r = await fetch('/api/panel/ecommerce/pos-orders', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ restaurantId, id: order.id, action: 'unpay' }) })
+      const d = await r.json().catch(() => ({}))
+      if (r.ok) {
+        const u = (d && typeof d.order === 'object' && d.order) ? d.order as Record<string, any> : {}
+        const fresh = {
+          ...order, paidAmount: 0, tipAmount: 0, tipManual: null, changeAmount: 0, cashSessionId: null,
+          totalAmount: typeof u.totalAmount === 'number' ? u.totalAmount : order.totalAmount,
+          discountAmount: u.discountAmount !== undefined ? u.discountAmount : order.discountAmount,
+          rawPayload: u.rawPayload !== undefined ? u.rawPayload : order.rawPayload,
+        }
+        setUnpaying(false)
+        onRefresh?.()
+        onCorregirCobro(fresh as unknown as PastOrder)
+        onClose()
+        return
+      }
+      window.alert(d.error || 'No se pudo corregir el cobro')
+    } catch { window.alert('Error de conexión') }
+    setUnpaying(false)
   }
 
   async function doRefund(amount?: number) {
@@ -764,6 +820,17 @@ export default function PastOrderDetail({
                   ) : (
                     <button onClick={() => setMethodOpen(true)} style={{ padding: 0, border: 'none', background: 'none', color: '#B45309', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: 2, fontFamily: 'var(--sans)' }}>Cambiar forma de pago</button>
                   )}
+                </div>
+              )}
+              {/* Corregir cobro: deshace el cobro y reabre la pantalla de cobro (igual al tablero).
+                  Para arreglar un cobro mal hecho (método, monto, descuento o propina). */}
+              {puedeCorregir && (
+                <div style={{ marginTop: 8 }}>
+                  <button onClick={corregirCobro} disabled={unpaying} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 12px', borderRadius: 8, border: '1px solid var(--line)', background: 'var(--surface)', color: 'var(--ink)', fontSize: 13, fontWeight: 700, cursor: unpaying ? 'default' : 'pointer', fontFamily: 'var(--sans)', opacity: unpaying ? 0.6 : 1 }}>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 2v6h6"/><path d="M3 13a9 9 0 1 0 3-7.7L3 8"/></svg>
+                    {unpaying ? 'Deshaciendo…' : 'Corregir cobro'}
+                  </button>
+                  <div style={{ marginTop: 4, fontSize: 11, color: 'var(--ink-3)', lineHeight: 1.4 }}>Deshace el cobro y abre la pantalla de cobro para rehacerlo (método, monto o propina). No anula el pedido ni devuelve plata.</div>
                 </div>
               )}
             </div>

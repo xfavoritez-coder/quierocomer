@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
-import { loadEcommerceTenant, loadEcommerceBrandByDomain } from "@/lib/ecommerce/storefront-data";
+import { loadEcommerceTenantCached, loadEcommerceBrandByDomain } from "@/lib/ecommerce/storefront-data";
 import AgregarWidgetCliente from "./AgregarWidgetCliente";
 
 export const dynamic = "force-dynamic";
 
 async function resolveTenant(slug: string) {
-  let t = await loadEcommerceTenant(slug);
+  let t = await loadEcommerceTenantCached(slug);
   if (!t && slug.includes(".")) {
     const brand = await loadEcommerceBrandByDomain(slug);
-    if (brand?.branches.length) t = await loadEcommerceTenant(brand.branches[0].slug);
+    if (brand?.branches.length) t = await loadEcommerceTenantCached(brand.branches[0].slug);
   }
   return t;
 }
