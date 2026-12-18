@@ -30,7 +30,7 @@
     },
     {
       "path": "/api/cron/ecommerce-surveys",
-      "schedule": "0 11 * * *"
+      "schedule": "15 * * * *"
     },
     {
       "path": "/api/cron/qc-valoraciones",

@@ -1,9 +1,7 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { teamMemberCanAccess } from "@/lib/ecommerce/panelAuth";
 import { sendOrderStatusEmail, sendOrderCancelledEmail } from "@/lib/ecommerce/orderEmails";
-import { sendSurveyEmail, storeAbsBase } from "@/lib/ecommerce/surveyEmail";
-import { parseStoreConfig } from "@/lib/ecommerce/store-config";
 
 async function verifyAccess(req: NextRequest, restaurantId: string): Promise<boolean> {
   const panelId = req.cookies.get("panel_id")?.value;
@@ -124,49 +122,26 @@ export async function PATCH(req: NextRequest) {
 
   // Correo al cliente al aceptar el pedido (con link de seguimiento en vivo).
   if (effectiveStatus === "ACCEPTED" && order.customerEmail) {
-    void sendOrderStatusEmail(order.id, effectiveStatus);
+    after(() => sendOrderStatusEmail(order.id, effectiveStatus));
   }
 
   // Retiro: avisar cuando el pedido está LISTO. Delivery: avisar cuando sale
   // EN REPARTO. (Cada tipo recibe solo el aviso que le corresponde.)
   if (order.customerEmail && effectiveStatus === "READY" && order.orderType === "PICKUP") {
-    void sendOrderStatusEmail(order.id, "READY");
+    after(() => sendOrderStatusEmail(order.id, "READY"));
   }
   if (order.customerEmail && effectiveStatus === "IN_DELIVERY" && order.orderType === "DELIVERY") {
-    void sendOrderStatusEmail(order.id, "IN_DELIVERY");
+    after(() => sendOrderStatusEmail(order.id, "IN_DELIVERY"));
   }
 
   // Anulación manual: avisar al cliente por correo (con el motivo, si lo hay).
   if (effectiveStatus === "CANCELLED" && order.customerEmail) {
-    void sendOrderCancelledEmail(order.id);
+    after(() => sendOrderCancelledEmail(order.id));
   }
 
-  // Al completarse el pedido, enviar encuesta de satisfacción si tiene email.
-  if (effectiveStatus === "DONE" && order.customerEmail) {
-    const toEmail = order.customerEmail;
-    void (async () => {
-      try {
-        const rest = await prisma.restaurant.findUnique({
-          where: { id: order.restaurantId },
-          select: { name: true, logoUrl: true, cartaAccentColor: true, ecommerceStoreConfig: true },
-        });
-        if (!rest) return;
-        const cfg = parseStoreConfig(rest.ecommerceStoreConfig as any, { accent: rest.cartaAccentColor });
-        const link = `${storeAbsBase({ customDomain: (cfg as any).customDomain })}/encuesta/${order.id}`;
-        const ok = await sendSurveyEmail({
-          restaurantId: order.restaurantId,
-          to: toEmail,
-          link,
-          storeName: rest.name,
-          logoUrl: rest.logoUrl,
-          accent: (cfg as any).primaryColor,
-          customerName: order.customerName,
-          survey: (cfg as any).survey,
-        });
-        if (ok) await prisma.onlineOrder.update({ where: { id: order.id }, data: { surveySentAt: new Date() } }).catch(() => {});
-      } catch {}
-    })();
-  }
+  // La encuesta de satisfacción la envía el cron /api/cron/ecommerce-surveys (cada hora), respetando
+  // si la tienda la tiene activada y las horas configuradas después de entregado. Antes se intentaba
+  // mandar aquí al instante, después de responder, y el servidor la cortaba antes de salir (dic 2026).
 
   return NextResponse.json({ order: updated });
 }
