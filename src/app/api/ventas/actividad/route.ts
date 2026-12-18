@@ -132,6 +132,7 @@ function textoVista(p: string, q: string, lead?: string) {
   const L = lead ? `«${lead}»` : "un local";
   if (p === "/ventas" || p === "/ventas/") return "Entró a Mis locales";
   if (p.startsWith("/ventas/calculadora")) return "Usó la Calculadora";
+  if (p.startsWith("/ventas/comparador")) return "Usó el Comparador de precios";
   if (p === "/ventas/crm") { const ver = new URLSearchParams(q).get("ver"); return `Entró al CRM${ver && ver !== "todos" ? ` (${ver.replace(/-/g, " ")})` : ""}`; }
   if (p.startsWith("/ventas/crm/")) return `Abrió la ficha CRM de ${L}`;
   if (p.startsWith("/ventas/nuevo")) return "Entró a crear un local nuevo";
