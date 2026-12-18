@@ -55,13 +55,16 @@ export async function GET(req: NextRequest) {
   const thisR = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { ownerId: true, ecommerceStoreConfig: true } });
   const allIds = await resolveAllIds(restaurantId, thisR);
 
-  // Enrollments (de toda la marca) — siempre se necesitan
-  const enrollments = await prisma.recoveryEnrollment.findMany({
+  // Enrollments de toda la marca: solo para no repetir clientes en la cola. Lo que se MUESTRA (envíos, respuestas,
+  // comentarios, recuperados) es solo de esta sucursal (dueño, dic 2026: cada sucursal ve lo suyo).
+  const enrollmentsMarca = await prisma.recoveryEnrollment.findMany({
     where: { restaurantId: { in: allIds } },
     select: { restaurantId: true, automation: true, status: true, sentAt: true, openedAt: true, clickedAt: true, emailLogId: true, convertedAt: true, convertedOrderId: true, couponCode: true, surveyReason: true, surveyDetail: true, surveyComment: true, surveyAnsweredAt: true, createdAt: true, customerName: true, customerEmail: true, customerPhone: true },
     orderBy: { createdAt: "desc" },
     take: 50000, // antes 5000: los locales con más envíos perdían los recuperados antiguos (Hand Roll: 7 de 16)
   });
+
+  const enrollments = enrollmentsMarca.filter(e => e.restaurantId === restaurantId);
 
   const couponCodes = enrollments.filter(e => e.automation === "recovery_incentive" && e.couponCode).map(e => e.couponCode!);
   const couponUses = couponCodes.length
@@ -94,14 +97,15 @@ export async function GET(req: NextRequest) {
     const importedClients = buildImportedChurnedClients(readImportedClients(thisR?.ecommerceStoreConfig), existingEmails, restaurantId);
     const clients = [...realClients, ...importedClients];
     const churned = clients.filter(c => c.status === "churned");
-    const churnedWithEmail = churned.filter(c => !!c.email);
+    // Igual que el cron: a cada cliente le escribe solo la sucursal de su último pedido.
+    const churnedWithEmail = churned.filter(c => !!c.email && (!c.lastRestaurantId || c.lastRestaurantId === restaurantId));
 
     const clientByEmail = new Map<string, ClientRow>();
     for (const c of clients) if (c.email) clientByEmail.set(c.email.toLowerCase(), c);
 
     const rc = parseStoreConfig(thisR?.ecommerceStoreConfig).recovery;
     const since180 = Date.now() - 180 * 86400000;
-    const idx = indexEnrollments(enrollments.filter(e => e.createdAt.getTime() >= since180));
+    const idx = indexEnrollments(enrollmentsMarca.filter(e => e.createdAt.getTime() >= since180));
     const candidateEmails = churnedWithEmail.map(c => c.email!.toLowerCase());
     const unsubscribed = new Set<string>();
     if (candidateEmails.length) {
