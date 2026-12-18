@@ -885,7 +885,7 @@ function RecetasStyles() {
 .rc2-seg button.is-on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(41,37,36,.12),0 0 0 1px #E7E4DD}
 .rc2-ph{display:block;color:var(--ink3);font-size:12px;margin-top:6px;line-height:1.45}
 .rc2-ph0{margin:0 0 10px}
-.rc2-lh,.rc2-ln{display:grid;grid-template-columns:28px minmax(0,1fr) 104px 64px 24px;gap:8px;align-items:center}
+.rc2-lh,.rc2-ln{display:grid;grid-template-columns:28px minmax(0,1fr) 136px 64px 24px;gap:8px;align-items:center}
 .rc2-lh{font-size:11.5px;font-weight:600;color:var(--ink3);margin-bottom:6px}
 .rc2-lh>span:nth-child(4){text-align:right}
 .rc2-ln{padding:6px 0;border-bottom:1px dashed #EFEDE8}
@@ -955,7 +955,7 @@ function RecetasStyles() {
  .rc2-mgc{width:auto}
  .rc2-tag{min-width:0}
  .rc2-lh{display:none}
- .rc2-ln{grid-template-columns:28px minmax(0,1fr) 88px 22px}
+ .rc2-ln{grid-template-columns:28px minmax(0,1fr) 120px 22px}
  .rc2-sub{display:none}
  .rc2-tot{padding:10px 30px 2px 36px}
  .rc2 .rc2-seg button{font-size:11.5px;padding:8px 2px;letter-spacing:-.1px}
