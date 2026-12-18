@@ -96,8 +96,11 @@ export interface MkData {
 }
 
 const MAX_PLATOS_TIENDA = 120;
-const MAX_PLATOS_CARTA = 5;
-const MAX_LOCALES_CARTA = 140;
+// /demo (dueño, dic 2026): 50 locales en total. Primero todos los clientes (con Tienda online, o con plan pagado y
+// solo carta); el resto son locales que no son clientes, elegidos variados (una cocina distinta cada uno) para probar.
+const MAX_LOCALES = 50;
+const MAX_PLATOS_CLIENTE = 40; // clientes con solo carta: que se vea harto de su carta
+const MAX_PLATOS_CARTA = 12; // locales que no son clientes
 
 const okImg = (u: string | null | undefined): u is string => !!u && /^https:\/\//.test(u) && u.length < 400;
 // Platos con fotos de muestra del sitio (public/lp): son de prueba, no la carta real del local.
@@ -249,32 +252,34 @@ async function construir(): Promise<MkData> {
   }
 
   // ── Locales «Solo carta» (sin Tienda online) ───────────────
-  const cartas = await prisma.restaurant.findMany({
-    where: {
-      isActive: true, isDemo: false, isInternal: false, ecommerceEnabled: false,
-      lat: { not: null }, lng: { not: null },
-      OR: [{ googleMapsUrl: { not: null }, googleRating: { not: null } }, { isShowcase: true }],
-    },
-    select: {
-      id: true, slug: true, name: true, logoUrl: true, lat: true, lng: true, commune: true, address: true,
-      googleRating: true, dietType: true, ecommerceStoreConfig: true, phone: true, website: true, websiteIsOrderUrl: true, cartaProvider: true,
-      dishes: {
-        where: { isActive: true, deletedAt: null, hiddenFromFeed: false, appOnly: false, price: { gt: 0 }, photos: { isEmpty: false }, category: { isActive: true, dishType: { not: "drink" } } },
-        select: { id: true, name: true, description: true, price: true, discountPrice: true, photos: true, dishDiet: true, category: { select: { name: true } } },
-        orderBy: { position: "asc" },
-        take: MAX_PLATOS_CARTA,
-      },
-    },
-    orderBy: { googleRatingCount: "desc" },
-    take: MAX_LOCALES_CARTA * 2,
+  const platosSel = (take: number) => ({
+    where: { isActive: true, deletedAt: null, hiddenFromFeed: false, appOnly: false, price: { gt: 0 }, photos: { isEmpty: false }, category: { isActive: true, dishType: { not: "drink" as const } } },
+    select: { id: true, name: true, description: true, price: true, discountPrice: true, photos: true, dishDiet: true, txCuisine: true, txDishType: true, txMealSlot: true, category: { select: { name: true } } },
+    orderBy: { position: "asc" as const },
+    take,
   });
-  let nCartas = 0;
-  for (const r of cartas) {
-    if (nCartas >= MAX_LOCALES_CARTA) break;
-    if ((r.ecommerceStoreConfig as { hiddenBranch?: boolean } | null)?.hiddenBranch) continue;
-    const ds = r.dishes.filter((x) => okImg(x.photos[0]) && !esEjemplo(x.photos[0]));
-    if (ds.length < 2) continue;
-    nCartas++;
+  const localSel = {
+    id: true, slug: true, name: true, logoUrl: true, lat: true, lng: true, commune: true, address: true,
+    googleRating: true, dietType: true, ecommerceStoreConfig: true, phone: true, website: true, websiteIsOrderUrl: true, cartaProvider: true,
+  } as const;
+  const base = { isActive: true, isDemo: false, isInternal: false, ecommerceEnabled: false, lat: { not: null }, lng: { not: null } };
+  // Clientes con solo carta: plan pagado o suscripción al día. Sin dirección en el mapa no pueden aparecer (todo en
+  // /demo va por distancia): esos hay que completarlos en el panel.
+  const esCliente = { OR: [{ plan: { not: "FREE" as const } }, { subscriptionStatus: { in: ["ACTIVE" as const, "PAST_DUE" as const] } }] };
+  const [clientes, otros] = await Promise.all([
+    prisma.restaurant.findMany({ where: { ...base, ...esCliente }, select: { ...localSel, dishes: platosSel(MAX_PLATOS_CLIENTE) }, orderBy: { googleRatingCount: "desc" } }),
+    prisma.restaurant.findMany({
+      where: { ...base, NOT: esCliente, OR: [{ googleMapsUrl: { not: null }, googleRating: { not: null } }, { isShowcase: true }] },
+      select: { ...localSel, dishes: platosSel(MAX_PLATOS_CARTA) },
+      orderBy: { googleRatingCount: "desc" },
+      take: 300,
+    }),
+  ]);
+  type Carta = (typeof otros)[number];
+  const fotosDe = (r: Carta) => r.dishes.filter((x) => okImg(x.photos[0]) && !esEjemplo(x.photos[0]));
+  const usadas = new Set<string>(locales.map((l) => norm(l.n).split(/\s+/).slice(0, 2).join(" ")));
+  const agregar = (r: Carta, ds: Carta["dishes"]) => {
+    usadas.add(norm(r.name).split(/\s+/).slice(0, 2).join(" "));
     locales.push({
       id: r.id, slug: r.slug, n: r.name.trim(), logo: logoDe(r.ecommerceStoreConfig, r.logoUrl), cover: ds[0].photos[0], lat: r.lat, lng: r.lng, com: r.commune, dir: r.address,
       r: r.googleRating ?? null, cli: false, veg: r.dietType === "VEGAN", open: true, estado: null,
@@ -288,6 +293,38 @@ async function construir(): Promise<MkData> {
         id: x.id, l: r.id, n: x.name, ds: corto(x.description), p: oferta ?? x.price, op: oferta ? x.price : null, im: x.photos[0],
         dt: x.dishDiet, cat: x.category.name, so: false, hero: false, oq: 0, tc: null, pr: null, hh: false,
       });
+    }
+  };
+  // 1) Todos los clientes con carta (con al menos 2 platos con foto; los con foto van primero).
+  for (const r of clientes) {
+    if ((r.ecommerceStoreConfig as { hiddenBranch?: boolean } | null)?.hiddenBranch) continue;
+    const ds = fotosDe(r);
+    if (ds.length >= 2) agregar(r, ds);
+  }
+  // 2) Hasta completar 50: locales que no son clientes, una cocina distinta por vuelta (desayuno, peruana, sushi…),
+  //    los con más reseñas en Google primero y sin repetir marca.
+  const tipoLocal = (ds: Carta["dishes"]) => {
+    if (ds.filter((x) => x.txMealSlot.includes("desayuno")).length >= Math.max(2, ds.length * 0.3)) return "desayuno";
+    const n = new Map<string, number>();
+    // Bebidas, combos y extras no dicen qué cocina es el local.
+    for (const x of ds) { const k = x.txCuisine[0] || x.txDishType.find((t) => !/^(bebida|alcohol|mocktail|jugo|combo|extra)$/.test(t)); if (k) n.set(k, (n.get(k) || 0) + 1); }
+    return [...n.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || "otro";
+  };
+  const grupos = new Map<string, { r: Carta; ds: Carta["dishes"] }[]>();
+  for (const r of otros) {
+    if ((r.ecommerceStoreConfig as { hiddenBranch?: boolean } | null)?.hiddenBranch) continue;
+    const ds = fotosDe(r);
+    if (ds.length < 3) continue;
+    const k = tipoLocal(ds);
+    grupos.set(k, [...(grupos.get(k) || []), { r, ds }]);
+  }
+  const filas = [...grupos.values()];
+  for (let vuelta = 0; locales.length < MAX_LOCALES && filas.some((g) => g.length > vuelta); vuelta++) {
+    for (const g of filas) {
+      if (locales.length >= MAX_LOCALES) break;
+      const x = g[vuelta];
+      if (!x || usadas.has(norm(x.r.name).split(/\s+/).slice(0, 2).join(" "))) continue;
+      agregar(x.r, x.ds);
     }
   }
 
@@ -348,4 +385,4 @@ async function etiquetar(platos: MkPlato[]): Promise<void> {
 }
 
 /** Datos del marketplace, cacheados 60 s (abierto/cerrado se refresca cada minuto). */
-export const cargarMarketplace = unstable_cache(construir, ["mk-demo-v9"], { revalidate: 60, tags: ["mk-demo"] });
+export const cargarMarketplace = unstable_cache(construir, ["mk-demo-v10"], { revalidate: 60, tags: ["mk-demo"] });
