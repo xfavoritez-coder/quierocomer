@@ -20,6 +20,7 @@ async function assertOwnership(req: NextRequest, restaurantId: string): Promise<
 const SELECT = {
   id: true, nombre: true, rut: true, razonSocial: true, telefono: true, correo: true, direccion: true, web: true,
   ctaNombre: true, ctaRut: true, ctaBanco: true, ctaTipo: true, ctaNumero: true, diasEntrega: true, horaLimite: true,
+  contactoNombre: true, contactoTelefono: true, contactoCorreo: true,
   _count: { select: { compras: true } },
 } as const;
 
@@ -71,6 +72,7 @@ export async function POST(req: NextRequest) {
         correo: clean(body?.correo), direccion: clean(body?.direccion), web: clean(body?.web),
         ctaNombre: clean(body?.ctaNombre), ctaRut: clean(body?.ctaRut), ctaBanco: clean(body?.ctaBanco),
         ctaTipo: clean(body?.ctaTipo), ctaNumero: clean(body?.ctaNumero),
+        contactoNombre: clean(body?.contactoNombre), contactoTelefono: clean(body?.contactoTelefono), contactoCorreo: clean(body?.contactoCorreo),
         diasEntrega: dias(body?.diasEntrega), horaLimite: hora(body?.horaLimite),
       },
       select: SELECT,
