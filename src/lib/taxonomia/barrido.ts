@@ -24,7 +24,8 @@ import {
 } from "@/lib/taxonomy-classify";
 
 // Subir este número vuelve a etiquetar todo lo de /demo (por ejemplo, si se mejora el clasificador).
-const VERSION = "1";
+// "2" (dic 2026): momento más estricto (desayuno, once) y la sección de la carta como señal. Ver docs/taxonomia.md.
+const VERSION = "2";
 const LOTE = 30; // platos por llamada a la IA (igual que el resto del sistema)
 const PARALELO = 2; // llamadas simultáneas (más da errores 529 en cartas grandes)
 const MAX_INTENTOS = 3;
@@ -85,7 +86,7 @@ async function platosEnAlcance(): Promise<PlatoBD[]> {
 async function guardarOk(d: PlatoBD, h: string, e: EtiquetasPlato) {
   await prisma.$executeRaw`UPDATE "Dish" SET "txDishType" = ${e.tipo}::text[], "txCuisine" = ${e.cocina}::text[], "txMealSlot" = ${e.momento}::text[], "txIngredient" = ${e.ingredientes}::text[], "txEstilo" = ${e.estilo}::text[] WHERE "id" = ${d.id}`;
   await prisma.$executeRaw`INSERT INTO "DishTaxonomia" ("dishId", "hash", "estado", "intentos", "datos", "error", "updatedAt")
-    VALUES (${d.id}, ${h}, 'ok', 0, ${JSON.stringify(e)}::jsonb, NULL, CURRENT_TIMESTAMP)
+    VALUES (${d.id}, ${h}, 'ok', 0, ${JSON.stringify({ ...e, v: Number(VERSION) })}::jsonb, NULL, CURRENT_TIMESTAMP)
     ON CONFLICT ("dishId") DO UPDATE SET "hash" = EXCLUDED."hash", "estado" = 'ok', "intentos" = 0, "datos" = EXCLUDED."datos", "error" = NULL, "updatedAt" = CURRENT_TIMESTAMP`;
 }
 

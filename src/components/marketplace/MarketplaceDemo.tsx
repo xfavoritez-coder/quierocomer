@@ -255,6 +255,12 @@ const MOMENTO: Record<Momento, { t: string; lug: string; si: string[]; no: strin
   cena: { t: "Ideas para cenar", lug: "Dónde cenar hoy", si: ["sushi", "pizza", "hamburguesa", "pasta", "taco", "pollo"], no: ["cafe", "postre"], sec: ["mas", "ofertas", "dulce"] },
   noche: { t: "Antojos de noche", lug: "Dónde comer esta noche", si: ["hamburguesa", "pizza", "completo", "sushi", "taco", "postre", "pollo"], no: ["cafe", "ensalada"], sec: ["mas", "ofertas", "dulce"] },
 };
+// Taxonomía v2 (docs/taxonomia.md): la IA marca en qué momentos se come cada plato (d.mo, en letras). Si el plato ya
+// está etiquetado con la v2 manda eso; si no (null), se sigue usando lo de antes (antojos y palabras de MOMENTO).
+const MO_LETRAS: Record<Momento, string> = { desayuno: "d", almuerzo: "a", once: "o", cena: "c", noche: "cs" };
+const enMomento = (d: MkPlato, m: Momento): boolean | null => (d.mo ? [...MO_LETRAS[m]].some((x) => d.mo!.includes(x)) : null);
+// Plato de almuerzo o cena que no es de este momento (sushi o pizza en la mañana): «lo que no va» para el local.
+const fondoFuera = (d: MkPlato, m: Momento) => !!d.mo && /[ac]/.test(d.mo) && !enMomento(d, m);
 // Lo que no se propone como idea de comida (bebidas, salsas, agregados, acompañamientos sueltos).
 const NO_IDEA = /bebida|bebestible|jugo|agua|gaseosa|cerveza|vino|trago|coctel|salsa|agregado|adicional|extra|topping|aderezo|acompanamiento|porcion|palitos|wasabi|jengibre|papas fritas|\bsoya\b|\b([6-9]|\d\d) ?personas\b/;
 // Nombres que suelen venir con foto de afiche (texto encima): bajan en «Ideas», no desaparecen.
@@ -1512,7 +1518,11 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
       if (soloPedir && !canOrder(d.l)) return false;
       return true;
     });
-    const calce = (d: MkPlato) => { const a = antIdx.get(d.id) ?? -1; if ((M.re && M.re.test(norm(d.n + " " + d.cat))) || si.has(a)) return 2; return no.has(a) ? 0 : 1; };
+    const calce = (d: MkPlato) => {
+      const t = enMomento(d, momento);
+      if (t !== null) return t ? 2 : 0;
+      const a = antIdx.get(d.id) ?? -1; if ((M.re && M.re.test(norm(d.n + " " + d.cat))) || si.has(a)) return 2; return no.has(a) ? 0 : 1;
+    };
     const conCalce = base.map((d) => [d, calce(d)] as const);
     const calzan = conCalce.filter(([, c]) => c === 2).length >= 8;
     const titulo = calzan ? M.t : "Ideas para hoy";
@@ -1579,12 +1589,25 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
     const idx = (k: string) => ANTOJOS.findIndex(([, kk]) => kk === k);
     const si = new Set(M.si.map(idx)), no = new Set(M.no.map(idx));
     const cnt = new Map<string, [number, number, number]>();
+    // Foto de la tarjeta: un plato del local que calce con el momento (con foto propia, no el logo ni la portada).
+    const usos = new Map<string, number>();
+    for (const d of data.platos) if (d.im) usos.set(d.im, (usos.get(d.im) || 0) + 1);
+    const pop = data.pop || {}, foto = new Map<string, [MkPlato, number]>();
     for (const d of data.platos) {
       if (NO_IDEA.test(norm(d.cat + " " + d.n))) continue;
       const a = antIdx.get(d.id) ?? -1, c = cnt.get(d.l) || [0, 0, 0];
-      const ok = (M.re && M.re.test(norm(d.n + " " + d.cat))) || si.has(a);
-      c[0]++; if (ok) c[1]++; else if (no.has(a)) c[2]++;
+      const t = enMomento(d, momento);
+      const ok = t !== null ? t : (M.re && M.re.test(norm(d.n + " " + d.cat))) || si.has(a);
+      c[0]++; if (ok) c[1]++; else if (t !== null ? (M.estricto ? fondoFuera(d, momento) : true) : no.has(a)) c[2]++;
       cnt.set(d.l, c);
+      if (ok && d.im && !d.so && (usos.get(d.im) || 0) <= 1 && !fotoMala.includes(d.id) && !AFICHE.test(norm(d.n))) {
+        const l = L.get(d.l);
+        if (l && d.im !== l.logo && d.im !== l.cover) {
+          const pt = (t ? 2 : 0) + (d.hero ? 1.5 : 0) + Math.min(pop[d.id] || 0, 20) * 0.1;
+          const f = foto.get(d.l);
+          if (!f || pt > f[1]) foto.set(d.l, [d, pt]);
+        }
+      }
     }
     const calza = (id: string) => {
       const [t, s, n] = cnt.get(id) || [0, 0, 0];
@@ -1601,9 +1624,11 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
       return out;
     };
     const buenos = arma(base.filter((l) => calza(l.id) >= 0), calza);
-    return buenos.length >= 3 ? { ls: buenos, t: M.lug } : { ls: arma(base, () => 0), t: "Locales cerca de ti" };
+    const fo = new Map<string, MkPlato>();
+    if (buenos.length >= 3) for (const l of buenos) { const f = foto.get(l.id); if (f) fo.set(l.id, f[0]); }
+    return buenos.length >= 3 ? { ls: buenos, t: M.lug, fo } : { ls: arma(base, () => 0), t: "Locales cerca de ti", fo };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [L, data.generado, fotoMala, momento, antIdx]);
+  }, [L, data.generado, data.platos, data.pop, fotoMala, momento, antIdx]);
 
   // ── «Sigue descubriendo»: el algoritmo del muro (dueño, dic 2026) ──
   // Cada plato recibe un puntaje con cuatro partes y después se ordena cuidando la variedad:
@@ -1653,6 +1678,9 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
       : h >= 16 && h < 19 ? ["cafe", "postre", "sandwich", "empanada", "completo"] : ["sushi", "pizza", "hamburguesa", "taco", "completo", "pollo", "pasta"];
     // La hora del día no sube los postres a quien le gusta poco lo dulce.
     const fr = new Set(franja.filter((k) => !(k === "postre" && perfilEf?.dulce === 0)).map((k) => ANTOJOS.findIndex(([, kk]) => kk === k)));
+    // Con la taxonomía v2 manda el momento del plato (d desayuno, a almuerzo, o once, c cena).
+    const hl = h < 0 ? "" : h >= 6 && h < 11 ? "d" : h >= 11 && h < 16 ? "a" : h >= 16 && h < 19 ? "o" : "c";
+    const enHora = (d: MkPlato, a: number) => (d.mo ? !!hl && d.mo.includes(hl) : fr.has(a));
     const vistoEn = new Map(abiertos.map((x) => [x.id, x.t]));
     const sat = (x: number, k: number) => x / (x + k);
     const puntaje = (d: MkPlato) => {
@@ -1670,7 +1698,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
       x += Math.max(-1.4, Math.min(3, 1.4 * (ctr * 15 - 1)));
       x += 0.9 * Math.log1p(Math.min(pop[d.id] || 0, 30)) + 0.45 * Math.log1p(o + 2 * ag);
       // 3) El momento
-      x += (canOrder(d.l) ? 2.5 : 0) + (d.hero ? 0.8 : 0) + (d.op ? 0.8 : 0) - Math.min(loc(d.l).km ?? 20, 20) * 0.12 + (fr.has(a) ? 0.7 : 0);
+      x += (canOrder(d.l) ? 2.5 : 0) + (d.hero ? 0.8 : 0) + (d.op ? 0.8 : 0) - Math.min(loc(d.l).km ?? 20, 20) * 0.12 + (enHora(d, a) ? 0.7 : 0);
       // 4) Novedad
       const ab = vistoEn.get(d.id);
       if (ab == null) x -= 0.6 * Math.min(impVis[d.id]?.[0] || 0, 4);
@@ -2342,7 +2370,7 @@ export default function MarketplaceDemo({ data }: { data: MkData }) {
   };
   const lugarCard = (l: ReturnType<typeof loc>) => (
     <div key={l.id} className="lug-c" role="button" tabIndex={0} onClick={() => openLocal(l.id)} onKeyDown={(e) => { if (e.key === "Enter") openLocal(l.id); }}>
-      <div className="lug-ph"><img src={img(l.cover, 640)} alt="" loading="lazy" onError={() => marcarMala(l.id)} /></div>
+      <div className="lug-ph">{(() => { const f = lugares.fo.get(l.id); return <img src={img(f?.im || l.cover, 640)} alt="" loading="lazy" onError={() => marcarMala(f ? f.id : l.id)} />; })()}</div>
       <h4>{l.n}</h4>
       <div className="lug-m">{[l.com, kmTxt(l.km), l.open ? "" : "Cerrado"].filter(Boolean).join(" · ")}</div>
     </div>

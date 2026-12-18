@@ -29,3 +29,13 @@ Excepciones: cuando el dueño diga «no subas», o cuando primero haya que mostr
 Todo botón con fondo ámbar (#FEAC01 o tonos parecidos) lleva la letra blanca (#fff), nunca negra ni café oscuro.
 
 El ámbar fuerte (#FEAC01 de fondo) es SOLO para botones de acción. Filtros o pestañas seleccionadas, chips, contadores, pastillas y etiquetas usan ámbar suave: fondo #FFF4D6, texto #A86E00, borde #F7DD9A.
+
+# Acceso a la base de datos (Claude sí tiene acceso)
+
+El dueño le dio a Claude acceso a la base de datos de QuieroComer (Supabase). Nunca digas que no tienes acceso: revísalo primero.
+- En las sesiones en la nube, el entorno «quierocomer» tiene guardados los secretos de red de Supabase. El proxy los agrega solo a las llamadas a `awbeyxfqtrdfhengabmw.supabase.co`, así que no hay que poner ninguna clave ni cabecera.
+- Leer datos (PostgREST): `curl -s "https://awbeyxfqtrdfhengabmw.supabase.co/rest/v1/Dish?select=id,name&limit=3"`
+- Contar filas: agregar `-H "Prefer: count=exact" -H "Range: 0-0"` y leer la cabecera Content-Range (con `-D -`).
+- Filtros: `?campo=eq.valor`, `?campo=cs.{valor}` (arreglos), `?campo=ilike.*texto*`. Las tablas usan los nombres de Prisma (`Dish`, `Restaurant`, `DishTaxonomia`…).
+- Usarlo para LEER y revisar. Escribir en la base solo si es claramente necesario y seguro, y nunca cambios masivos sin que el dueño lo pida.
+- Nunca imprimir ni pedir claves o secretos, ni leer `.env`.

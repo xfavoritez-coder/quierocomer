@@ -66,7 +66,8 @@ export const VALID_CUISINES = [
   "china","árabe","mediterránea","francesa","asiática","coreana","india","thai","griega","española","brasileña","fusión",
 ];
 
-export const VALID_MEAL_SLOTS = ["desayuno","almuerzo","cena","snack"];
+// «once» (dic 2026): la merienda chilena de la tarde. Ver docs/taxonomia.md.
+export const VALID_MEAL_SLOTS = ["desayuno","almuerzo","once","cena","snack"];
 
 export const VALID_INGREDIENTS = [
   "carne","pollo","cerdo","cordero","pescado","salmón","camarones","pulpo","mariscos",
@@ -98,7 +99,7 @@ Reglas dishType:
 - Postres: "torta" (torta, cake, layer cake, torta de cumpleaños, torta helada, selva negra — cualquier torta de pastelería aunque en inglés diga "cake"). "brownie" (brownie, brownie cake, brownie de chocolate — SIEMPRE postre, NUNCA bebida aunque lleve "cake"). "cheesecake" (cheesecake, cheese cake). "helado" (helado, ice cream, sorbete). "muffin" (muffin, cupcake). "galleta" (galleta, cookie). "churros". "donut". "flan". IMPORTANTE: "brownie cake", "chocolate cake", "carrot cake", "red velvet cake" → son POSTRES → dishType ["brownie"] o ["torta"]. NUNCA clasificar un postre como "té" u otra bebida.
 - Bebidas: "café" (espresso, americano, cortado, café negro, cold brew, pour over, chemex, café de filtro), "latte" (latte, flat white, latte de cualquier tipo — matcha latte, turmeric latte, etc.), "cappuccino" (cappuccino, macchiato, cortado con mucha leche), "mocaccino" (moca, mocha, mocaccino — café + chocolate), "chocolate caliente" (chocolate caliente, hot chocolate, cocoa), "té" (SOLO para bebidas líquidas: cualquier té, infusión, hierba, manzanilla, menta — usar también para "infusiones". NUNCA para pasteles, tortas o postres sólidos aunque lleven "cake"), "jugo" (jugos naturales o en caja), "batido" (smoothie, milkshake, malteada), "bebida" (sodas, agua, bebidas embotelladas), "alcohol" (cerveza, vino, pisco, coctel, destilados), "mocktail" (coctel sin alcohol).
 - Bebidas → cuisine siempre [].
-- Bebidas → mealSlot: café/té/jugo/batido → [desayuno, snack]. bebida (sodas) → [almuerzo, cena, snack]. alcohol → [almuerzo, cena]. mocktail → [almuerzo, cena, snack].
+- Bebidas → mealSlot: café/latte/cappuccino/mocaccino/chocolate caliente/té/jugo/batido → [desayuno, once, snack]. bebida (sodas) → [almuerzo, cena, snack]. alcohol → [almuerzo, cena]. mocktail → [almuerzo, cena, snack].
 - Bebidas → diet: café/té/jugo/bebida/alcohol/mocktail → VEGAN. latte/cappuccino/mocaccino/chocolate caliente/batido con leche → VEGETARIAN. Si dice explícitamente "leche de avena", "leche vegetal", "oat milk", "almendra" → VEGAN.
 - "extra" SOLO para salsas líquidas, condimentos y porciones adicionales que van pegadas a otro plato — NO son comida independiente. Criterios estrictos: el nombre empieza con "salsa", "extra de", "adicional", "porción de", "dip de", o es un condimento puro solo (ají, jengibre, chimichurri, tamarindo, soya, acevichada, huancaína, golf, mayo, ketchup, mostaza, guacamole, etc.). Si el plato es comida real que se come solo — aunque lleve ajo, queso, pan, o sea pequeño — NO es "extra". Ejemplos que NO son extra: palitos de ajo, pan de ajo, focaccia, tostadas de ajo, camembert al horno, tabla de quesos, palitos de pan, papas al horno. Ante la duda → deja dishType: [].
 - "kimbap": rollo coreano de arroz y relleno envuelto en alga nori, cortado en rodajas (similar al maki pero coreano). Incluye: kimbap de X, rollitos de algas nori coreanos, gimbap. cuisine siempre ["coreana"]. NUNCA clasificar kimbap como "sushi".
@@ -134,9 +135,16 @@ Reglas cuisine:
 - "nikkei" para fusión japonesa-peruana (tiradito con toques japoneses, ceviche con soja, etc.)
 - Deja [] si no hay cocina clara (ej: un helado de vainilla no tiene cocina específica, una hamburguesa genérica tampoco)
 
-mealSlot (array):
-desayuno, almuerzo, cena, snack
-Un waffle puede ser [desayuno, snack]. Una hamburguesa es [almuerzo, cena].
+mealSlot (array): en qué momentos del día una persona en Chile pediría este plato.
+desayuno, almuerzo, once, cena, snack
+- desayuno: SOLO lo que se come típicamente en la mañana: café y bebidas calientes, jugos, batidos, tostadas, pan con palta/huevo/jamón y queso, huevos (revueltos, omelette, benedictinos), croissant, medialunas, avena, granola, yogur, fruta, bowl de açaí, panqueques/pancakes, waffles, bagels, sándwiches de desayuno, brunch.
+- NO son desayuno: helados, postres de restaurante (tiramisú, cannoli, cheesecake, mousse, brownie, tortas heladas), pizzas, sushi, hamburguesas, pastas, carnes, pescados, platos de fondo, pan de ajo, focaccia, agregados/adicionales/extras, alcohol, papas fritas.
+- once: la merienda chilena de la tarde (más o menos 17 a 20 h): café y té, sándwiches (ave palta, barros luco, jamón queso, churrasco, mechada), tostadas, palta, huevos, empanadas, kuchen, queques, tortas, pasteles, alfajores, galletas, medialunas, croissant, sopaipillas, completos.
+- almuerzo y cena: platos de fondo y comida principal (carnes, pescados, pastas, pizzas, sushi, hamburguesas, ensaladas completas, sopas, platos chilenos, peruanos, asiáticos, etc.). Casi todo plato principal va en [almuerzo, cena].
+- snack: para picar a cualquier hora: papas fritas, tablas, entradas para compartir, postres, helados, bebidas, cosas pequeñas.
+- La categoría (sección de la carta) es una señal fuerte: si la sección dice "desayuno", "desayunos", "brunch" o "mañana" → incluir desayuno; si dice "once" → incluir once; "postres" o "helados" → snack (no desayuno); "entradas" o "para compartir" → [almuerzo, cena, snack].
+- Ante la duda, NO pongas desayuno ni once.
+Ejemplos: Waffle → [desayuno, once, snack]. Hamburguesa → [almuerzo, cena]. Helado → [snack]. Tiramisú → [snack]. Roll de sushi → [almuerzo, cena]. Café americano → [desayuno, once, snack]. Kuchen de manzana → [once, snack]. Ave palta → [almuerzo, once]. Huevos revueltos con tostadas → [desayuno, once]. Pan de ajo → [almuerzo, cena]. Cinnamon roll → [desayuno, once, snack].
 
 mainIngredient (array): incluye TODOS los ingredientes de la lista que aparezcan explícitamente mencionados en el nombre o descripción del plato, aunque sean secundarios o guarnición (cebollín, tomate, lechuga, palta, etc.). No te limites solo a los "principales".
 ${VALID_INGREDIENTS.join(", ")}

@@ -70,6 +70,9 @@ export interface MkPlato {
   // («vegano», «vegetariano»), separadas por «|». Salen de DishTaxonomia (src/lib/taxonomia/barrido.ts) y de
   // Dish.isSpicy / Dish.isGlutenFree («sin gluten»). Solo viene si hay alguna.
   tg?: string;
+  // Momentos del día según la taxonomía v2 (docs/taxonomia.md), en letras: d desayuno, a almuerzo, o once, c cena,
+  // s snack (p. ej. "do"). Solo viene en platos etiquetados con la versión 2; sin él, /demo usa las palabras de antes.
+  mo?: string;
 }
 
 export interface MkData {
@@ -326,19 +329,23 @@ async function etiquetar(platos: MkPlato[]): Promise<void> {
   ]);
   const lista = (x: unknown) => (Array.isArray(x) ? x.filter((y): y is string => typeof y === "string") : []);
   const tg = new Map<string, Set<string>>();
+  const LETRA: Record<string, string> = { desayuno: "d", almuerzo: "a", once: "o", cena: "c", snack: "s" };
+  const mo = new Map<string, string>();
   const sumar = (id: string, w: string) => { const v = w.trim().toLowerCase(); if (!v || v.length > 30) return; const c = tg.get(id) || new Set<string>(); c.add(v); tg.set(id, c); };
   for (const f of filas) {
     const d = (f.datos && typeof f.datos === "object" ? f.datos : {}) as Record<string, unknown>;
     lista(d.tipo).slice(0, 3).forEach((w) => sumar(f.dishId, w));
     lista(d.cocina).slice(0, 2).forEach((w) => sumar(f.dishId, w));
     lista(d.sabor).filter((w) => w === "picante" || w === "dulce").forEach((w) => sumar(f.dishId, w));
+    // El momento de la versión 1 era muy amplio (helados o pan de ajo como desayuno): solo se usa el de la 2 en adelante.
+    if (typeof d.v === "number" && d.v >= 2) mo.set(f.dishId, [...new Set(lista(d.momento).map((w) => LETRA[w] || ""))].join("") || "-");
     if (d.dieta === "VEGAN") sumar(f.dishId, "vegano");
     else if (d.dieta === "VEGETARIAN") sumar(f.dishId, "vegetariano");
   }
   for (const x of picantes) sumar(x.id, "picante");
   for (const x of sinGluten) sumar(x.id, "sin gluten");
-  for (const d of platos) { const c = tg.get(d.id); if (c?.size) d.tg = [...c].join("|"); }
+  for (const d of platos) { const c = tg.get(d.id); if (c?.size) d.tg = [...c].join("|"); const m = mo.get(d.id); if (m) d.mo = m; }
 }
 
 /** Datos del marketplace, cacheados 60 s (abierto/cerrado se refresca cada minuto). */
-export const cargarMarketplace = unstable_cache(construir, ["mk-demo-v8"], { revalidate: 60, tags: ["mk-demo"] });
+export const cargarMarketplace = unstable_cache(construir, ["mk-demo-v9"], { revalidate: 60, tags: ["mk-demo"] });
