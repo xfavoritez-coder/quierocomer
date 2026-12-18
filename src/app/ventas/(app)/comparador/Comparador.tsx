@@ -37,13 +37,13 @@ function costoQc(ventas: number, cfg: ConfigCmp, online: number) {
 
 function costoProv(p: ProveedorCmp, ventas: number, cfg: ConfigCmp, online: number) {
   const m = p.uf ? cfg.uf : 1;
-  const fijo = ((p.plan ?? 0) + (p.tienda ?? 0) + (p.boletas ?? 0)) * m;
+  const fijo = ((p.plan ?? 0) + (p.tienda ?? 0) + (p.boletas ?? 0)) * m + (p.tiendaUf ?? 0) * cfg.uf;
   const cv = (ventas * (p.pv ?? 0)) / 100, co = (online * (p.po ?? 0)) / 100;
   // Si el porcentaje no alcanza el mínimo del mes, se cobra el mínimo.
   const minimo = p.min != null && cv + co < p.min ? p.min : 0;
   return { fijo, cv: minimo ? 0 : cv, co: minimo ? 0 : co, minimo, bruto: cv + co, total: fijo + (minimo || cv + co) };
 }
-const tienePrecio = (p: ProveedorCmp) => p.plan != null || p.tienda != null;
+const tienePrecio = (p: ProveedorCmp) => p.plan != null || p.tienda != null || (p.tiendaUf ?? 0) > 0;
 
 export default function Comparador({ inicial, esAdmin }: { inicial: ConfigCmp; esAdmin: boolean }) {
   const vp = usePrecios();
@@ -66,8 +66,11 @@ export default function Comparador({ inicial, esAdmin }: { inicial: ConfigCmp; e
     const qc: Fila = { k: "qc", n: "QuieroComer", esQc: true, total: q.total, fijo: q.total, cv: 0, co: 0, minimo: 0, bruto: 0, lineaFija: `Plan ${q.pos.n}${q.bol ? "" : " (con boletas)"} + ${q.tienda.n}`, falta: [], pv: 0, po: 0 };
     const otros = activos.map((p): Fila => {
       const c = costoProv(p, ventas, cfg, online);
-      const falta = [p.tienda == null ? "tienda online" : "", p.boletas == null ? "boletas" : ""].filter(Boolean);
-      const lineaFija = p.plan != null && p.tienda != null ? "Plan y tienda" : p.plan == null && p.tienda != null ? "Tienda online" : "Plan";
+      const tieneTienda = p.tienda != null || (p.tiendaUf ?? 0) > 0;
+      const falta = [!tieneTienda ? "tienda online" : "", p.boletas == null ? "boletas" : ""].filter(Boolean);
+      const lineaFija = (p.tiendaUf ?? 0) > 0
+        ? (p.plan ? "Plan + tienda (Mercat)" : "Tienda online (Mercat)")
+        : p.plan != null && p.tienda != null ? "Plan y tienda" : p.plan == null && p.tienda != null ? "Tienda online" : "Plan";
       return { k: p.k, n: p.n, esQc: false, ...c, lineaFija, falta, pv: p.pv ?? 0, po: p.po ?? 0 };
     }).sort((a, b) => a.total - b.total);
     return [qc, ...otros];
@@ -274,8 +277,8 @@ function Grafico({ cfg, activos, ventas, online, onVentas, vp }: { cfg: ConfigCm
   );
 }
 
-const CAMPOS: { f: "plan" | "tienda" | "boletas" | "pv" | "po" | "min"; n: string }[] = [
-  { f: "plan", n: "Plan caja" }, { f: "tienda", n: "Tienda online" }, { f: "boletas", n: "Boletas" }, { f: "pv", n: "% de toda la venta" }, { f: "po", n: "% venta online" }, { f: "min", n: "Mínimo del %" },
+const CAMPOS: { f: "plan" | "tienda" | "tiendaUf" | "boletas" | "pv" | "po" | "min"; n: string }[] = [
+  { f: "plan", n: "Plan caja" }, { f: "tienda", n: "Tienda online" }, { f: "tiendaUf", n: "Tienda online UF" }, { f: "boletas", n: "Boletas" }, { f: "pv", n: "% de toda la venta" }, { f: "po", n: "% venta online" }, { f: "min", n: "Mínimo del %" },
 ];
 const txt = (v: number | null, dec: boolean) => (v == null ? "" : dec ? String(v).replace(".", ",") : v.toLocaleString("es-CL"));
 
@@ -328,7 +331,7 @@ function HojaPrecios({ cfg, esAdmin, onCambio, onCerrar }: { cfg: ConfigCmp; esA
                 <tr key={p.k}>
                   <td>{p.n}{p.uf && <small> UF</small>}</td>
                   {CAMPOS.map((c) => (
-                    <td key={c.f}><input inputMode="decimal" placeholder="—" aria-label={`${p.n} ${c.n}`} defaultValue={txt(p[c.f] ?? null, (!!p.uf && c.f !== "min") || c.f === "pv" || c.f === "po")} onChange={(e) => prov(p.k, c.f, e.target.value)} /></td>
+                    <td key={c.f}><input inputMode="decimal" placeholder="—" aria-label={`${p.n} ${c.n}`} defaultValue={txt(p[c.f] ?? null, (!!p.uf && c.f !== "min") || c.f === "pv" || c.f === "po" || c.f === "tiendaUf")} onChange={(e) => prov(p.k, c.f, e.target.value)} /></td>
                   ))}
                 </tr>
               ))}
