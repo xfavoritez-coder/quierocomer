@@ -257,6 +257,31 @@ export async function loadEcommerceTenant(slug: string, opts?: { previa?: boolea
 }
 
 /**
+ * Igual que loadEcommerceTenant pero CACHEADO (unstable_cache) por slug. Solo trae CONFIG del
+ * local (horarios, zonas, métodos de pago, colores) — nada de precios/stock, que van por la capa
+ * viva. Se usa en el flujo de alto tráfico (checkout, privacidad, agregar-widget) para no pegar a
+ * la BD en cada visita: era `restaurant.findFirst` sin caché en cada carga y aparecía entre las
+ * rutas que saturaban el pool (P2024). Se invalida al instante al editar la tienda
+ * (revalidateEcommerce → tag ecom-storefront-slug-<slug>, el mismo que usa el storefront base) y,
+ * como red de seguridad, cada 120s (acota el openStatus a ~2 min de atraso; el payload igual trae
+ * weeklyHours para recomputar abierto/cerrado en el cliente).
+ * NO usar para la vista previa del dueño (opts.previa): esa debe ser siempre fresca.
+ */
+export async function loadEcommerceTenantCached(slug: string): Promise<StoreTenant | null> {
+  // Resolver primero la clave (slug o dominio propio) → id/slug canónico (resolveEcommerceTenant,
+  // ya cacheado), para cachear por el MISMO tag que el storefront base (ecom-storefront-id/slug),
+  // que revalidateEcommerce limpia al editar la tienda. Si taggeáramos por el slug crudo, entrar
+  // por dominio propio no se invalidaría al instante.
+  const resolved = await resolveEcommerceTenant(slug);
+  if (!resolved) return null;
+  return unstable_cache(
+    () => loadEcommerceTenant(resolved.slug),
+    [`ecom-tenant-${resolved.slug}`],
+    { tags: ["ecom-storefront", `ecom-storefront-id-${resolved.id}`, `ecom-storefront-slug-${resolved.slug}`], revalidate: 120 }
+  )();
+}
+
+/**
  * Carga los datos del storefront para un restaurante con Ecommerce activado.
  * Devuelve null si el local no existe o no tiene el pilar habilitado.
  */
