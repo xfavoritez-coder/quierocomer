@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { checkAdminAuth, isSuperAdmin } from "@/lib/adminAuth";
-import { emitirFactura, descargarPDF, enviarPorEmail } from "@/lib/simplefactura";
+import { emitirFactura, emitirNotaCredito, descargarPDF, enviarPorEmail } from "@/lib/simplefactura";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,11 +12,14 @@ export const dynamic = "force-dynamic";
  * certificado de SimpleFactura (src/lib/simplefactura.ts → emitirFactura).
  *
  * Body: {
+ *   tipo?: "factura" | "nota_credito",   // default "factura"
  *   receptor: { rut, razonSocial, giro, direccion, comuna, ciudad?, email? },
  *   items: [{ nombre, cantidad, precioUnitarioNeto, descripcion? }],
- *   enviarEmail?: boolean
+ *   enviarEmail?: boolean,
+ *   // Solo para nota_credito (DTE 61): referencia al documento que se corrige/anula.
+ *   referencia?: { folioFactura, fechaFactura, tipoDocRef?, codigo: 1|2|3, razon }
  * }
- * El monto neto se calcula desde los ítems; el IVA (19%) y el total los calcula emitirFactura.
+ * El monto neto se calcula desde los ítems; el IVA (19%) y el total los calcula la lib.
  */
 type ItemIn = { nombre?: unknown; cantidad?: unknown; precioUnitarioNeto?: unknown; descripcion?: unknown };
 
@@ -27,13 +30,15 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json().catch(() => ({}));
+    const tipo = body?.tipo === "nota_credito" ? "nota_credito" : "factura";
     const receptor = (body?.receptor ?? {}) as Record<string, unknown>;
     const itemsRaw: ItemIn[] = Array.isArray(body?.items) ? body.items : [];
     const enviarEmail = !!body?.enviarEmail;
+    const ref = (body?.referencia ?? {}) as Record<string, unknown>;
 
     const nonEmpty = (v: unknown): v is string => typeof v === "string" && v.trim().length > 0;
 
-    // Receptor: obligatorios para una factura (DTE 33).
+    // Receptor: obligatorios para factura (33) y nota de crédito (61).
     if (!nonEmpty(receptor.rut) || !nonEmpty(receptor.razonSocial) || !nonEmpty(receptor.giro)
         || !nonEmpty(receptor.direccion) || !nonEmpty(receptor.comuna)) {
       return NextResponse.json({
@@ -59,19 +64,42 @@ export async function POST(req: NextRequest) {
 
     const montoNeto = items.reduce((s, it) => s + it.cantidad * it.precioUnitarioNeto, 0);
 
-    const result = await emitirFactura({
-      montoNeto,
-      items,
-      receptor: {
-        rut: String(receptor.rut).trim(),
-        razonSocial: String(receptor.razonSocial).trim(),
-        giro: String(receptor.giro).trim(),
-        direccion: String(receptor.direccion).trim(),
-        comuna: String(receptor.comuna).trim(),
-        ciudad: nonEmpty(receptor.ciudad) ? String(receptor.ciudad).trim() : undefined,
-        email: nonEmpty(receptor.email) ? String(receptor.email).trim() : undefined,
-      },
-    });
+    const receptorNorm = {
+      rut: String(receptor.rut).trim(),
+      razonSocial: String(receptor.razonSocial).trim(),
+      giro: String(receptor.giro).trim(),
+      direccion: String(receptor.direccion).trim(),
+      comuna: String(receptor.comuna).trim(),
+      ciudad: nonEmpty(receptor.ciudad) ? String(receptor.ciudad).trim() : undefined,
+      email: nonEmpty(receptor.email) ? String(receptor.email).trim() : undefined,
+    };
+
+    let result: { folio?: number; tipoDTE: number; montoNeto: number; iva: number; total: number; fecha: string; raw?: unknown };
+
+    if (tipo === "nota_credito") {
+      // Referencia obligatoria al documento que se corrige/anula.
+      const folioFactura = Math.round(Number(ref.folioFactura) || 0);
+      const codigo = Number(ref.codigo);
+      if (!folioFactura || folioFactura <= 0 || !nonEmpty(ref.fechaFactura) || ![1, 2, 3].includes(codigo) || !nonEmpty(ref.razon)) {
+        return NextResponse.json({
+          error: "Nota de crédito: faltan datos de la referencia (folio y fecha del documento, motivo y razón).",
+        }, { status: 400 });
+      }
+      result = await emitirNotaCredito({
+        referencia: {
+          folioFactura,
+          fechaFactura: String(ref.fechaFactura).trim(),
+          tipoDocRef: Number(ref.tipoDocRef) || 33,
+          codigo: codigo as 1 | 2 | 3,
+          razon: String(ref.razon).trim(),
+        },
+        receptor: receptorNorm,
+        montoNeto,
+        items,
+      });
+    } else {
+      result = await emitirFactura({ montoNeto, items, receptor: receptorNorm });
+    }
 
     if (!result.folio) {
       return NextResponse.json({ error: "SimpleFactura no devolvió un folio. Revisa que haya folios cargados.", raw: result.raw }, { status: 502 });
@@ -79,18 +107,20 @@ export async function POST(req: NextRequest) {
 
     // Enviar por correo (opcional, best-effort: no falla la emisión si el email no sale).
     let emailSent = false;
-    if (enviarEmail && nonEmpty(receptor.email)) {
-      try { await enviarPorEmail(result.folio, 33, String(receptor.email).trim()); emailSent = true; }
+    if (enviarEmail && receptorNorm.email) {
+      try { await enviarPorEmail(result.folio, result.tipoDTE, receptorNorm.email); emailSent = true; }
       catch (e) { console.warn("[facturacion-manual] email falló:", (e as Error).message); }
     }
 
     // PDF del DTE en base64 para descargar en el navegador (best-effort).
     let pdfBase64: string | null = null;
-    try { pdfBase64 = (await descargarPDF(result.folio, 33)).toString("base64"); }
+    try { pdfBase64 = (await descargarPDF(result.folio, result.tipoDTE)).toString("base64"); }
     catch (e) { console.warn("[facturacion-manual] PDF falló:", (e as Error).message); }
 
     return NextResponse.json({
       ok: true,
+      tipo,
+      tipoDTE: result.tipoDTE,
       folio: result.folio,
       montoNeto: result.montoNeto,
       iva: result.iva,
