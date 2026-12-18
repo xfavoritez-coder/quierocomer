@@ -552,8 +552,8 @@ function PanelPlato({ restaurantId, plato, receta, insumos, prepByIns, calc, onC
       {modo !== "no_descontar" && costo != null && (
         <div className="rc2-sec">
           <div className="rc2-st3">
-            <div><small>Precio sin IVA</small><b>{fmt(neto)}</b></div>
-            <div><small>Costo</small><b>{fmt(costo)}</b></div>
+            <div><small>Precio neto <span className="rc2-mut">· sin IVA</span></small><b>{fmt(neto)}</b></div>
+            <div><small>Costo neto</small><b>{fmt(costo)}</b></div>
             <div><small>Costo · meta {100 - META_MARGEN}%</small>{m != null && <MgPill m={m} />}</div>
           </div>
           {modo === "receta" && c.sinPrecio && <div className="rc2-warn">Un insumo no tiene precio: el costo real es más alto.</div>}
