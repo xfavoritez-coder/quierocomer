@@ -17,7 +17,9 @@ export const maxDuration = 300;
 const BASE = process.env.NEXT_PUBLIC_BASE_URL || "https://quierocomer.com";
 const MAX_TOTAL = 1000; // tope duro de envíos por corrida
 // Cortar antes del límite de Vercel (maxDuration) para no dejar envíos a medias.
-const TIME_BUDGET_MS = 270_000;
+// 235 s (antes 270): con 270 la corrida llegaba a ~295 s y desde el 14-12-2026 Vercel la cortaba en 300 s antes de
+// la fase 3 (atribuir quién volvió, sincronizar aperturas) y del registro en CronLog. Así quedan ~50 s para eso.
+const TIME_BUDGET_MS = 235_000;
 
 type Automation = RecoveryAutomation;
 
