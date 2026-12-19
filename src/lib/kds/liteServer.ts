@@ -128,6 +128,15 @@ export async function kdsOrders(restaurantId: string): Promise<{ pend: KdsOrderL
         { OR: [{ opsStage: "preparing" }, { AND: [{ opsStage: { not: "preparing" } }, doneInRange] }] },
       ],
     },
+    // SOLO las columnas que usa el KDS. Evita traer JSON pesado no usado (rawPayload de
+    // Toteat, courier, delifastTracking, addressParts…), que inflaba cada poll (cada 4s)
+    // y la lectura en la base. `items` sí se necesita (líneas de cocina).
+    select: {
+      id: true, createdAt: true, updatedAt: true, completedAt: true,
+      opsStage: true, opsReadyForDeliveryAt: true, opsDispatchedAt: true, opsDeliveredAt: true,
+      customerName: true, orderReference: true, items: true, posStatus: true,
+      isDelivery: true, deliveryFee: true, tableLabel: true, saleType: true,
+    },
     orderBy: { createdAt: "desc" },
     take: 400,
   });

@@ -220,7 +220,15 @@ export async function GET(req: NextRequest) {
   if (scope === "kds") {
     const nums = await dailyOrderNumbers(restaurantId, orders.map((o) => ({ id: o.id, createdAt: o.createdAt })));
     // Los pedidos de WhatsApp «por confirmar» no van a cocina hasta aceptarlos.
-    const withNum = orders.filter((o) => !(o.rawPayload && typeof o.rawPayload === "object" && !Array.isArray(o.rawPayload) && (o.rawPayload as Record<string, unknown>).waPendingAccept)).map((o) => ({ ...o, dailyNumber: nums[o.id] ?? null, driverTime, pickupTime, deliveryTime }));
+    const withNum = orders
+      .filter((o) => !(o.rawPayload && typeof o.rawPayload === "object" && !Array.isArray(o.rawPayload) && (o.rawPayload as Record<string, unknown>).waPendingAccept))
+      .map((o) => {
+        // El payload CRUDO de Toteat (rawPayload.document) es grande y el KDS NO lo usa.
+        // Quitarlo achica mucho la respuesta y acelera el board (igual que en "activos").
+        const rp = (o.rawPayload && typeof o.rawPayload === "object" && !Array.isArray(o.rawPayload)) ? (o.rawPayload as Record<string, unknown>) : {};
+        const { document: _rawDoc, ...rpLite } = rp;
+        return { ...o, rawPayload: rpLite, dailyNumber: nums[o.id] ?? null, driverTime, pickupTime, deliveryTime };
+      });
     return NextResponse.json({ orders: withNum, from: fromYmd, to: toYmd, today, localLat, localLng, driverTime, pickupTime, deliveryTime });
   }
 
