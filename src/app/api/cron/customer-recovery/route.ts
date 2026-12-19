@@ -200,7 +200,7 @@ export async function GET(req: NextRequest) {
     }
 
     // ── FASE 3: atribución de conversiones (post-envío, con margen bajo maxDuration) ──
-    const ATTR_DEADLINE_MS = 285_000;
+    const ATTR_DEADLINE_MS = 265_000; // antes 285 s: el 19-12 la corrida terminó a los 298 s (límite 300)
     for (const rest of eligible) {
       if (Date.now() - startMs > ATTR_DEADLINE_MS) break;
       try {
