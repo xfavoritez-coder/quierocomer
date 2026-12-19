@@ -121,10 +121,11 @@ function ageLabel(m: number): string {
 
 // Pill tipo deliveryhandroll: columna izquierda de color (N° arriba, tiempo
 // abajo) y columna derecha (nombre, dirección, estado de pago).
-function homePillHtml(num: number, color: string, name: string, address: string, age: string, paid: boolean) {
+function homePillHtml(num: number, color: string, name: string, address: string, age: string, paid: boolean, driver?: string | null) {
   const n = escapeHtml(name || "Cliente");
   const a = escapeHtml(address || "");
   const pay = paid ? `✅ Pagado` : `💰 Por pagar`;
+  const d = driver ? escapeHtml(driver) : "";
   return `<div class="qc-pill">
     <div class="qc-pill-left" style="background:${color}">
       <div class="qc-pill-num">${num}</div>
@@ -133,6 +134,7 @@ function homePillHtml(num: number, color: string, name: string, address: string,
     <div class="qc-pill-right">
       <div class="qc-pill-name">${n}</div>
       ${a ? `<div class="qc-pill-addr">${a}</div>` : ""}
+      ${d ? `<div class="qc-pill-driver" style="font-size:11px;font-weight:700;color:#2563eb;margin-top:2px">🚴 ${d}</div>` : ""}
       <div class="qc-pill-pay">${pay}</div>
     </div>
   </div>`;
@@ -281,7 +283,11 @@ export default function SeguimientoPage() {
         const emoji = "🏠";
         const num = numById.get(o.id) || 0;
         const shortAddr = (o.addressLine || "").split(",")[0].trim();
-        const tip = homePillHtml(num, color2, o.customerName || "Cliente", shortAddr, ageLabel(ageM), o.paid);
+        // Repartidor asignado: externo → marca (· nombre si lo trae); propio → nombre.
+        const driverLabel = brand
+          ? `${o.courierName}${o.driverName ? ` · ${o.driverName}` : ""}`
+          : (o.driverName || null);
+        const tip = homePillHtml(num, color2, o.customerName || "Cliente", shortAddr, ageLabel(ageM), o.paid, driverLabel);
         const homeIcon = L.divIcon({ html: homeIconHtml(color2, emoji), className: "", iconSize: [28, 28], iconAnchor: [14, 14] });
         // La info abre hacia AFUERA del local: casas a la izquierda del local → pill a la
         // izquierda; a la derecha → a la derecha. Así no se amontona todo en el centro.
