@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { parseStoreConfig } from "@/lib/ecommerce/store-config";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,8 +21,11 @@ export async function POST(req: NextRequest) {
   // Impresión de prueba: no hay pedido real; marcamos printTestAckAt en la config
   // para que la cola deje de ofrecer el ticket sintético.
   if (orderId.startsWith("test-")) {
-    const cfg = parseStoreConfig(restaurant.ecommerceStoreConfig);
-    const next = { ...cfg, printTestAckAt: new Date().toISOString() };
+    // Sobre el JSON crudo (no sobre parseStoreConfig, que bota las claves extra como los correos importados de
+    // Recuperación, anuncios o datos de transferencia).
+    const raw = restaurant.ecommerceStoreConfig && typeof restaurant.ecommerceStoreConfig === "object" && !Array.isArray(restaurant.ecommerceStoreConfig)
+      ? (restaurant.ecommerceStoreConfig as Record<string, unknown>) : {};
+    const next = { ...raw, printTestAckAt: new Date().toISOString() };
     await prisma.restaurant.update({ where: { id: restaurant.id }, data: { ecommerceStoreConfig: next as unknown as object } });
     return NextResponse.json({ ok: true });
   }

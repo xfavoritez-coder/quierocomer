@@ -77,7 +77,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   await prisma.restaurant.update({
     where: { id: branchId },
-    data: { ecommerceStoreConfig: { ...(branchCfg as unknown as object), branchName } as unknown as object },
+    // Sobre el JSON crudo + lo parseado: así no se pierden claves extra (correos importados de Recuperación, etc.).
+    data: { ecommerceStoreConfig: { ...((branch.ecommerceStoreConfig && typeof branch.ecommerceStoreConfig === "object" && !Array.isArray(branch.ecommerceStoreConfig)) ? branch.ecommerceStoreConfig as Record<string, unknown> : {}), ...(branchCfg as unknown as object), branchName } as unknown as object },
   });
 
   return NextResponse.json({ ok: true, branchId, branchName });

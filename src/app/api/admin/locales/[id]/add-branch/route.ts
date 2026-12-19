@@ -54,7 +54,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     let brandSlug = srcCfg.brandSlug;
     if (!brandSlug) {
       brandSlug = slugify(source.name);
-      await prisma.restaurant.update({ where: { id: source.id }, data: { ecommerceStoreConfig: { ...(srcCfg as unknown as object), brandSlug } as unknown as object } });
+      await prisma.restaurant.update({ where: { id: source.id }, data: { ecommerceStoreConfig: { ...((source.ecommerceStoreConfig && typeof source.ecommerceStoreConfig === "object" && !Array.isArray(source.ecommerceStoreConfig)) ? source.ecommerceStoreConfig as Record<string, unknown> : {}), ...(srcCfg as unknown as object), brandSlug } as unknown as object } });
     }
 
     // Slug único para el nuevo local.
